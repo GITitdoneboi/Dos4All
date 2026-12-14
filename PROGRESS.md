@@ -22,15 +22,17 @@ its verification and persistent commit evidence exist.
    release unless the rightsholder authorizes this use; a synthetic game
    remains the current packaging smoke test.
 5. **Touchscreen controls — initial profile defaults applied.** The selected
-   JSON profile seeds each generated game's initial WhereQ touch mode and
-   D-pad output; a Retroid run verified `POINT`/`WASD` preferences. Custom
-   coordinate transformations and the remaining mapping declarations are not
-   interpreted yet.
+   JSON profile seeds each generated game's initial WhereQ touch mode, D-pad,
+   and relative-mouse sensitivity; a Retroid run verified `POINT`/`WASD`
+   preferences. Custom coordinate transformations and remaining mapping
+   declarations are not interpreted yet.
 6. **`.jsdos` importer — initial ZIP-normalization tests pass; format coverage
    remains incomplete.** Actual user bundles have not yet been validated.
 7. **Automated Windows CLI packaging — initial debug path verified.** Package
    metadata, app label, signature, unit tests, and build report were checked
    for a synthetic game. Release signing has not been tested.
 8. **Additional game tests — not started.**
-9. **Separate Windows GUI — not started.**
+9. **Separate Windows GUI — initial implementation added.** Tkinter selects
+   inputs, profile and ABIs, and invokes the CLI; GUI interaction has not yet
+   been exercised in a visible Windows session.
 10. **Optimization and benchmarks — not started.**

@@ -10,7 +10,8 @@
   },
   "runtimeDefaults": {
     "gameMode": "HYBRID",
-    "dpad": "ARROWS"
+    "dpad": "ARROWS",
+    "mouseSensitivity": 1.0
   },
   "inputModes": [
     "direct-touch",

@@ -99,6 +99,15 @@ if ($control.schemaVersion -ne 1 -or
     $control.runtimeDefaults.dpad -notin @('ARROWS', 'NUMPAD', 'WASD', 'CUSTOM')) {
     throw 'Control profile must define schemaVersion 1, inputModes, and valid runtimeDefaults gameMode/dpad values.'
 }
+$sensitivity = 0.0
+if (-not [double]::TryParse(
+        [string] $control.runtimeDefaults.mouseSensitivity,
+        [Globalization.NumberStyles]::Float,
+        [Globalization.CultureInfo]::InvariantCulture,
+        [ref] $sensitivity
+    ) -or $sensitivity -lt 0.25 -or $sensitivity -gt 4.0) {
+    throw 'Control profile runtimeDefaults.mouseSensitivity must be between 0.25 and 4.0.'
+}
 
 $workRoot = Join-Path $repo "build\package-work\$GameId"
 $runtimeRoot = Join-Path $workRoot 'android'

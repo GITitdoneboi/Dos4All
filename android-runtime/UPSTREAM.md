@@ -13,7 +13,8 @@ The template's only runtime divergences are:
 2. `WhereqDosboxActivity` installs the packager's embedded `game.zip` into the
    app-private game library once on first launch, then launches it in that same
    DOSBox boot. It also applies validated DOSBox config overrides and seeds
-   the game's touch mode and D-pad from the profile's `runtimeDefaults`.
+   the game's touch mode, D-pad, and relative-mouse sensitivity from the
+   profile's `runtimeDefaults`.
    Installation failures are shown in the UI and logged.
 3. Package-generated app labels, source links, and privacy links point to the
    DOS2Android project. The upstream privacy test is adapted because its

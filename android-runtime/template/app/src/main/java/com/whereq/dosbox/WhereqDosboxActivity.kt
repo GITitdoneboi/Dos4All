@@ -285,7 +285,8 @@ class WhereqDosboxActivity : SDLActivity() {
         val runtimeDefaults = try {
             RuntimeControlDefaults.parse(
                 defaults.optString("gameMode", ""),
-                defaults.optString("dpad", "")
+                defaults.optString("dpad", ""),
+                defaults.optDouble("mouseSensitivity", Double.NaN)
             )
         } catch (e: IllegalArgumentException) {
             library.delete(bundle)
@@ -294,6 +295,7 @@ class WhereqDosboxActivity : SDLActivity() {
         val saved = prefs.edit()
             .putString(KEY_PROFILE_PREFIX + bundle.folder, runtimeDefaults.gameMode.name)
             .putString(KEY_DPAD_PREFIX + bundle.folder, runtimeDefaults.dpad.name)
+            .putFloat(KEY_MOUSE_SENSITIVITY_PREFIX + bundle.folder, runtimeDefaults.mouseSensitivity)
             .putBoolean(KEY_STANDALONE_GAME_INSTALLED, true)
             .putString(KEY_PENDING_LAUNCH, bundle.folder)
             .putInt(KEY_PENDING_STATE, 0)
@@ -412,6 +414,7 @@ class WhereqDosboxActivity : SDLActivity() {
         // Restore the per-game choice before showing, without notifying back, in
         // one shot (one layout pass).
         view.restoreState(loadGameProfile(), loadGameDpad(), loadGameRemaps())
+        view.setTrackSpeed(loadGameMouseSensitivity())
         // A game whose D-pad is the numeric keypad needs the guest's Num Lock
         // on, or the keypad arrives in its cursor form and moves nothing.
         if (view.currentDpad() == GameModeView.Dpad.NUMPAD) ensureGuestNumLock()
@@ -546,6 +549,10 @@ class WhereqDosboxActivity : SDLActivity() {
             .getString(gameKey(KEY_DPAD_PREFIX), null) ?: return GameModeView.Dpad.ARROWS
         return runCatching { GameModeView.Dpad.valueOf(name) }.getOrDefault(GameModeView.Dpad.ARROWS)
     }
+
+    private fun loadGameMouseSensitivity(): Float =
+        getSharedPreferences(LAUNCH_PREFS, MODE_PRIVATE)
+            .getFloat(gameKey(KEY_MOUSE_SENSITIVITY_PREFIX), 1.0f)
 
     /* --- per-game memory of the keypad ⇄ swap (arrows vs action keys) --- */
 
@@ -1936,6 +1943,7 @@ class WhereqDosboxActivity : SDLActivity() {
         /** Per-game Game Mode memory: the folder is appended to each prefix. */
         private const val KEY_PROFILE_PREFIX = "gm_profile_"
         private const val KEY_DPAD_PREFIX = "gm_dpad_"
+        private const val KEY_MOUSE_SENSITIVITY_PREFIX = "gm_mouse_sensitivity_"
         /** Per-game Game Mode button remaps, stored as a small JSON blob. */
         private const val KEY_REMAPS_PREFIX = "gm_remaps_"
         /** Per-game keypad ⇄ swap (arrows under the right thumb). */

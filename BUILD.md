@@ -144,8 +144,9 @@ Outputs are written to `output\<GameId>\`. The Android application ID is
 derived from the game ID unless `-ApplicationId` is supplied. The package
 embeds the selected control-profile JSON and applies its `runtimeDefaults`
 (`gameMode` and `dpad`) to that game's initial touch layout. The profile's
-coordinate and other `mapping` declarations are not yet interpreted by the
-runtime. The importer supports only its documented DOSBox config subset and
+relative-mouse `mouseSensitivity` is also applied to the trackball. Other
+coordinate and `mapping` declarations are not yet interpreted by the runtime.
+The importer supports only its documented DOSBox config subset and
 rejects custom `[autoexec]` commands; see its JSON report for unsupported
 features.
 
@@ -161,7 +162,8 @@ Release packaging requires explicit `WHEREQ_RELEASE_KEYSTORE`,
   -Release
 ```
 
-Do not pass signing secrets as command-line arguments or commit them. The
-initial package path is not a GUI and does not establish support for all DOS
-games or complete `.jsdos` compatibility. Test the generated APK using a fresh
-device package ID; keep Android permission prompts under the user's control.
+Do not pass signing secrets as command-line arguments or commit them. This
+initial workflow does not establish support for all DOS games or complete
+`.jsdos` compatibility. The separate Tkinter GUI is documented in
+[`gui/README.md`](gui/README.md). Test generated APKs with fresh device package
+IDs; keep Android permission prompts under the user's control.

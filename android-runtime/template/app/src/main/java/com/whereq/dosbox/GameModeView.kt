@@ -158,6 +158,11 @@ class GameModeView(context: Context) : FrameLayout(context) {
     /** Trackball pointer speed multiplier, cycled by the POINT "speed" chip. */
     private var trackSpeed = 1.0f
 
+    fun setTrackSpeed(speed: Float) {
+        require(speed.isFinite() && speed in 0.25f..4.0f)
+        trackSpeed = speed
+    }
+
     /** Scancodes currently held down, released on a rebuild so nothing sticks. */
     private val downKeys = HashSet<String>()
     private val scancodeCache = HashMap<String, Int>()

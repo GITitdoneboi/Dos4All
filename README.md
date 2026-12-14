@@ -11,10 +11,14 @@ redistribution permission is established.
 
 Provider interfaces, licensing boundaries, `.jsdos` layout, js-dos Player API,
 touch controls, and save hooks have been researched and recorded in
-[the compatibility matrix](documentation/PROVIDER_COMPATIBILITY.md). The first
-Android library app and local-runtime prototype are not yet implemented or
-verified. See [PROGRESS.md](PROGRESS.md) for the milestone sequence and
-[ARCHITECTURE.md](ARCHITECTURE.md) for the planned boundaries.
+[the compatibility matrix](documentation/PROVIDER_COMPATIBILITY.md). The
+Android app now imports and indexes complete local `.jsdos` ZIP bundles and
+builds with the pinned js-dos 8.5.4 WebView runtime packaged locally. Catalogue
+providers and real-game validation remain in progress. A synthetic bundle has
+been imported and launched offline in the x86_64 Android emulator; the Retroid
+screen was locked during this test, so no physical gameplay result is claimed.
+See [PROGRESS.md](PROGRESS.md) for verified milestones and
+[ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries.
 
 The preserved WhereQ-DOSBox baseline and synthetic standalone packaging work
 remain in repository history and legacy folders; the product direction is now
@@ -25,7 +29,7 @@ redistributable fixture under its posted license. See [LICENSING.md](LICENSING.m
 
 | Path | Purpose |
 |---|---|
-| `android-app/` | Dos4All Android library application (planned) |
+| `android-app/` | Dos4All Android library application and local bundle player |
 | `emulator/jsdos/` | js-dos runtime pin and integration |
 | `emulator/native/` | Optional native backend investigation |
 | `providers/` | Local, Internet Archive, and future provider adapters |

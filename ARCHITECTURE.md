@@ -39,6 +39,10 @@ flowchart LR
 - The initial backend is js-dos inside an Android WebView with all required
   JavaScript, worker, and WebAssembly runtime assets packaged locally. Game
   runtime launch must not silently fall back to a CDN.
+- The current Android app imports complete local `.jsdos`/ZIP bundles into
+  app-private storage, indexes them by SHA-256, and launches them through that
+  local runtime. Online providers, download management, and richer library
+  features are not implemented yet.
 - Local `.jsdos` bundles are ZIP archives with an embedded
   `.jsdos/dosbox.conf`; `.jsdos/jsdos.json` optionally carries player settings
   and mobile control layers. Dos4All should pass complete bundles to the

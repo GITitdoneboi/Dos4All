@@ -1,0 +1,110 @@
+[CmdletBinding()]
+param(
+    [string]$SourceDirectory = (Join-Path $PSScriptRoot '..\build\jsdos-8.5.4')
+)
+
+$ErrorActionPreference = 'Stop'
+$repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if (-not [System.IO.Path]::IsPathRooted($SourceDirectory)) {
+    $SourceDirectory = Join-Path $repositoryRoot $SourceDirectory
+}
+$sourceRoot = [System.IO.Path]::GetFullPath($SourceDirectory)
+$runtimeRoot = Join-Path $repositoryRoot 'build\dos4all-runtime'
+$repositoryUrl = 'https://github.com/caiiiycuk/js-dos.git'
+$pinnedCommit = 'f9ab5b3afc2f8bb748a8cd688d8d3603df270351'
+
+foreach ($command in @('git', 'node', 'corepack')) {
+    if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
+        throw "Required build tool '$command' was not found on PATH."
+    }
+}
+
+if (-not (Test-Path $sourceRoot)) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $sourceRoot -Parent) | Out-Null
+    & git clone --no-checkout $repositoryUrl $sourceRoot
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not clone the pinned js-dos source from $repositoryUrl"
+    }
+    & git -C $sourceRoot checkout --detach $pinnedCommit
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not check out pinned js-dos commit $pinnedCommit"
+    }
+}
+
+if (-not (Test-Path (Join-Path $sourceRoot '.git'))) {
+    throw "SourceDirectory is not a js-dos Git checkout: $sourceRoot"
+}
+$actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $pinnedCommit) {
+    throw "Expected js-dos commit $pinnedCommit, found '$actualCommit'."
+}
+
+Push-Location $sourceRoot
+try {
+    $jsDosVersion = (& node -p 'require("./package.json").version').Trim()
+    if ($LASTEXITCODE -ne 0 -or $jsDosVersion -ne '8.5.4') {
+        throw "Expected js-dos 8.5.4, found '$jsDosVersion'."
+    }
+
+    & corepack yarn install --frozen-lockfile
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Installing the pinned js-dos dependencies failed.'
+    }
+    $emulatorsVersion = (& node -p 'require("./node_modules/emulators/package.json").version').Trim()
+    if ($LASTEXITCODE -ne 0 -or $emulatorsVersion -ne '8.5.3') {
+        throw "Expected emulators 8.5.3, found '$emulatorsVersion'."
+    }
+
+    $emulatorDistribution = Join-Path $sourceRoot 'node_modules\emulators\dist'
+    $publicEmulators = Join-Path $sourceRoot 'public\emulators'
+    if (-not (Test-Path (Join-Path $emulatorDistribution 'wdosbox.wasm'))) {
+        throw "The pinned emulators package is missing its DOSBox WebAssembly runtime."
+    }
+    New-Item -ItemType Directory -Force -Path $publicEmulators | Out-Null
+    Copy-Item -Path (Join-Path $emulatorDistribution '*') -Destination $publicEmulators -Recurse -Force
+
+    & corepack yarn run build
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Building the pinned js-dos player failed.'
+    }
+
+    $jsDosBuild = Join-Path $sourceRoot 'dist'
+    foreach ($asset in @('js-dos.js', 'js-dos.css')) {
+        $sourceAsset = Join-Path $jsDosBuild $asset
+        if (-not (Test-Path $sourceAsset)) {
+            throw "The js-dos build did not produce required asset '$asset'."
+        }
+        New-Item -ItemType Directory -Force -Path $runtimeRoot | Out-Null
+        Copy-Item $sourceAsset -Destination $runtimeRoot -Force
+    }
+
+    $runtimeEmulators = Join-Path $runtimeRoot 'emulators'
+    New-Item -ItemType Directory -Force -Path $runtimeEmulators | Out-Null
+    Copy-Item -Path (Join-Path $emulatorDistribution '*') -Destination $runtimeEmulators -Recurse -Force
+
+    $licenses = Join-Path $runtimeRoot 'licenses'
+    New-Item -ItemType Directory -Force -Path $licenses | Out-Null
+    Copy-Item (Join-Path $sourceRoot 'node_modules\emulators\LICENSE') `
+        (Join-Path $licenses 'emulators-GPL-2.0.txt') -Force
+    Copy-Item (Join-Path $sourceRoot 'mcp\notices\libzip-LICENSE') `
+        (Join-Path $licenses 'libzip-LICENSE.txt') -Force
+}
+finally {
+    Pop-Location
+}
+
+foreach ($required in @(
+    'js-dos.js',
+    'js-dos.css',
+    'emulators\wdosbox.js',
+    'emulators\wdosbox.wasm',
+    'licenses\emulators-GPL-2.0.txt',
+    'licenses\libzip-LICENSE.txt'
+)) {
+    if (-not (Test-Path (Join-Path $runtimeRoot $required))) {
+        throw "Generated runtime is incomplete; missing '$required'."
+    }
+}
+
+Write-Output "Built local js-dos 8.5.4 runtime from $pinnedCommit"
+Write-Output "Runtime assets: $runtimeRoot"

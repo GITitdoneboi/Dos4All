@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="color-scheme" content="dark">
+  <title>Dos4All Player</title>
+  <link rel="stylesheet" href="../js-dos.css">
+  <link rel="stylesheet" href="player.css">
+</head>
+<body>
+  <header id="player-toolbar">
+    <button id="back-button" type="button" onclick="window.Dos4All.returnToLibrary()">Library</button>
+    <span id="game-title">Dos4All</span>
+  </header>
+  <main id="player-container">
+    <div id="player"></div>
+    <div id="player-error" role="alert" hidden></div>
+  </main>
+  <script type="module" src="../js-dos.js"></script>
+  <script type="module" src="player.js"></script>
+</body>
+</html>

@@ -86,6 +86,29 @@ Set-Location upstream\whereq-dosbox\android
 The Gradle output is
 `upstream\whereq-dosbox\android\app\build\outputs\apk\debug\app-debug.apk`.
 
+## Dos4All local-runtime debug APK
+
+The single-app Dos4All project builds its js-dos 8.5.4 runtime from the pinned
+source checkout and packages it locally; game bundles are not included. Install
+Node.js and Corepack, then run:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot'
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\build-tools\Build-JsDosRuntime.ps1
+Push-Location android-app
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+Pop-Location
+```
+
+The runtime source is checked out at
+`f9ab5b3afc2f8bb748a8cd688d8d3603df270351`; generated runtime assets are kept
+in ignored `build\dos4all-runtime`. The APK is written to
+`android-app\app\build\outputs\apk\debug\app-debug.apk`. Current tests cover
+complete-bundle validation, unsafe ZIP paths, import cleanup, and duplicate
+content. A successful build alone does not establish game compatibility or
+device performance.
+
 ## ARM64 artifact checks
 
 Use the NDK LLVM tools:
@@ -124,7 +147,10 @@ In another PowerShell session:
 Do not use `-no-window` for this baseline test: the current SDL port lost its
 surface during the emulator's initial landscape rotation in that mode.
 
-## Standalone game APK (initial CLI)
+## Legacy standalone APK workflow (not Dos4All packaging)
+
+The following archived workflow builds a separate APK per game. It is not the
+active Dos4All product path, which is one universal library application.
 
 The first Windows PowerShell packager accepts a game directory, ZIP, or
 `.jsdos` ZIP bundle. It normalizes files, rejects unsupported DOSBox settings,

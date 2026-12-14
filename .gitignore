@@ -1,5 +1,8 @@
 # Generated outputs and local credentials
 /build/
+/android-app/build/
+/android-app/.gradle/
+/android-app/app/build/
 output/*
 !output/README.md
 *.keystore

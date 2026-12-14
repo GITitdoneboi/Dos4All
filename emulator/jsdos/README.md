@@ -9,10 +9,20 @@ Dos4All's first backend is js-dos in a locally packaged Android WebView.
 - inspected js-dos source commit: `f9ab5b3afc2f8bb748a8cd688d8d3603df270351`
 - js-dos `emulators` dependency: `8.5.3`, upstream repository declares `GPL-2.0`
 
-The source checkout used for this inspection is in ignored `build/jsdos-research`;
-it is not a committed runtime or game bundle. Pin sources and package/build
-provenance before shipping runtime assets. Keep complete corresponding source
-and license notices available for distributed binaries.
+The source checkout used for inspection and the generated runtime are ignored
+build outputs, not committed runtime blobs or game bundles. Reproduce the local
+runtime with:
+
+```powershell
+.\build-tools\Build-JsDosRuntime.ps1
+```
+
+The script checks the exact source commit and dependency versions, builds
+js-dos, and stages its player, emulator JavaScript/WebAssembly, and license
+notices under `build\dos4all-runtime`. It requires Git, Node.js, and Corepack.
+The Android app consumes these generated assets; do not commit them. Keep
+complete corresponding source and license notices available for distributed
+binaries.
 
 ## Integration facts
 

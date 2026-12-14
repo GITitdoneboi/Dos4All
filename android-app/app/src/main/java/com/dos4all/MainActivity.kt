@@ -1,0 +1,379 @@
+package com.dos4all
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
+import java.io.ByteArrayInputStream
+import java.io.File
+import org.json.JSONObject
+
+class MainActivity : Activity() {
+    private lateinit var root: FrameLayout
+    private lateinit var home: View
+    private lateinit var player: android.webkit.WebView
+    private lateinit var library: LocalGameLibrary
+    private lateinit var bundleDirectory: File
+    private var playerReady = false
+    private var activeGame: LocalGame? = null
+    private var pendingGame: LocalGame? = null
+    private var importMessage: TextView? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        library = LocalGameLibrary(this)
+        bundleDirectory = File(filesDir, "game-bundles").apply {
+            if (!exists() && !mkdirs()) error("Could not create private game storage")
+        }
+        root = FrameLayout(this)
+        root.setBackgroundColor(0xFF11151C.toInt())
+        home = buildHome()
+        player = buildPlayer()
+        root.addView(home, FrameLayout.LayoutParams(-1, -1))
+        player.visibility = View.GONE
+        root.addView(player, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
+        applyImmersiveMode(false)
+        refreshLibrary()
+    }
+
+    override fun onDestroy() {
+        if (::player.isInitialized) {
+            player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
+            player.destroy()
+        }
+        super.onDestroy()
+    }
+
+    private fun buildHome(): View {
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(0xFF11151C.toInt())
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(28), dp(24), dp(32))
+        }
+        scroll.addView(column)
+
+        column.addView(text("Dos4All", 32f, 0xFFF4F6FA.toInt(), bold = true))
+        column.addView(text(
+            "Your DOS collection, ready to play.",
+            15f,
+            0xFFAAB3C1.toInt()
+        ), margin(top = 4, bottom = 22))
+
+        val importButton = button("Import .jsdos / ZIP bundle")
+        importButton.setOnClickListener { openBundlePicker() }
+        column.addView(importButton, margin(bottom = 20))
+
+        column.addView(text("YOUR LIBRARY", 12f, 0xFF75D6C1.toInt(), bold = true))
+        importMessage = text(
+            "Local bundles stay on this device. Online catalogues are being added.",
+            14f,
+            0xFF8F9AAA.toInt()
+        )
+        column.addView(importMessage, margin(top = 12, bottom = 8))
+        return scroll
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun buildPlayer(): android.webkit.WebView {
+        val loader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler(
+                "/bundles/",
+                WebViewAssetLoader.InternalStoragePathHandler(this, bundleDirectory)
+            )
+            .build()
+        return android.webkit.WebView(this).apply {
+            setBackgroundColor(0xFF11151C.toInt())
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.mediaPlaybackRequiresUserGesture = true
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            addJavascriptInterface(PlayerBridge(), "Dos4All")
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClientCompat() {
+                override fun shouldInterceptRequest(
+                    view: android.webkit.WebView,
+                    request: WebResourceRequest
+                ): WebResourceResponse {
+                    if (request.url.scheme != "https" ||
+                        request.url.host != "appassets.androidplatform.net"
+                    ) {
+                        return blockedResponse()
+                    }
+                    val response = loader.shouldInterceptRequest(request.url)
+                        ?: return missingAssetResponse()
+                    val headers = response.responseHeaders.orEmpty().toMutableMap()
+                    headers["Cross-Origin-Opener-Policy"] = "same-origin"
+                    headers["Cross-Origin-Embedder-Policy"] = "require-corp"
+                    response.responseHeaders = headers
+                    return response
+                }
+
+                override fun shouldOverrideUrlLoading(
+                    view: android.webkit.WebView,
+                    request: WebResourceRequest
+                ): Boolean = request.url.host != "appassets.androidplatform.net"
+
+                override fun onPageFinished(view: android.webkit.WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    if (url.endsWith("/assets/player/player.html")) {
+                        playerReady = true
+                        pendingGame?.let(::launchPendingGame)
+                    }
+                }
+            }
+            loadUrl("https://appassets.androidplatform.net/assets/player/player.html")
+        }
+    }
+
+    private fun refreshLibrary() {
+        val column = (home as ScrollView).getChildAt(0) as LinearLayout
+        while (column.childCount > 5) column.removeViewAt(5)
+        val games = try {
+            library.all()
+        } catch (e: Exception) {
+            showError("Could not read the library", e)
+            emptyList()
+        }
+        if (games.isEmpty()) {
+            column.addView(text(
+                "No games yet. Import a complete .jsdos bundle to get started.",
+                16f,
+                0xFFD4DAE3.toInt()
+            ), margin(top = 8))
+            return
+        }
+        games.forEach { game ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                setBackgroundColor(0xFF1C232D.toInt())
+            }
+            card.addView(text(game.title, 18f, 0xFFF4F6FA.toInt(), bold = true))
+            card.addView(text("Local bundle · ${game.fileName.take(12)}…", 12f, 0xFF9CA8B7.toInt()),
+                margin(top = 4, bottom = 10))
+            val play = button("Play")
+            play.setOnClickListener { playGame(game) }
+            card.addView(play)
+            column.addView(card, margin(top = 8))
+        }
+    }
+
+    private fun playGame(game: LocalGame) {
+        val file = File(bundleDirectory, game.fileName)
+        if (!file.isFile) {
+            showError("The bundle is missing", IllegalStateException(game.fileName))
+            return
+        }
+        activeGame = game
+        pendingGame = game
+        home.visibility = View.GONE
+        player.visibility = View.VISIBLE
+        applyImmersiveMode(true)
+        if (playerReady) launchPendingGame(game)
+    }
+
+    private fun launchPendingGame(game: LocalGame) {
+        pendingGame = null
+        val encodedId = JSONObject.quote(game.id)
+        val encodedUrl = JSONObject.quote(
+            "https://appassets.androidplatform.net/bundles/${Uri.encode(game.fileName)}"
+        )
+        player.evaluateJavascript(
+            "window.Dos4AllPlayer && window.Dos4AllPlayer.launch(" +
+                "$encodedUrl, $encodedId, ${JSONObject.quote(game.title)})",
+            null
+        )
+    }
+
+    private fun returnToLibrary() {
+        if (::player.isInitialized) {
+            player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
+            player.visibility = View.GONE
+        }
+        activeGame = null
+        pendingGame = null
+        home.visibility = View.VISIBLE
+        applyImmersiveMode(false)
+    }
+
+    private fun openBundlePicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
+                "application/zip",
+                "application/x-zip-compressed",
+                "application/octet-stream"
+            ))
+        }
+        startActivityForResult(intent, REQUEST_IMPORT)
+    }
+
+    @Deprecated("Handled for the Android document picker")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_IMPORT || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        importBundle(uri)
+    }
+
+    private fun importBundle(uri: Uri) {
+        importMessage?.text = "Importing bundle…"
+        Thread({
+            try {
+                val title = displayName(uri)
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("Could not open the selected file")
+                BundleImporter(bundleDirectory, library).import(input, title)
+                runOnUiThread {
+                    importMessage?.text = "Bundle imported and ready to play."
+                    refreshLibrary()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    importMessage?.text = "The bundle could not be imported."
+                    showError("Import failed", e)
+                }
+            }
+        }, "dos4all-import").start()
+    }
+
+    private fun displayName(uri: Uri): String {
+        contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) return cursor.getString(index)
+            }
+        }
+        return "DOS game.jsdos"
+    }
+
+    private fun showError(title: String, error: Exception) {
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(error.message ?: error.javaClass.simpleName)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun blockedResponse() = WebResourceResponse(
+        "text/plain",
+        "utf-8",
+        403,
+        "Blocked",
+        mapOf("Cache-Control" to "no-store"),
+        ByteArrayInputStream(ByteArray(0))
+    )
+
+    private fun missingAssetResponse() = WebResourceResponse(
+        "text/plain",
+        "utf-8",
+        404,
+        "Not Found",
+        mapOf("Cache-Control" to "no-store"),
+        ByteArrayInputStream(ByteArray(0))
+    )
+
+    private fun applyImmersiveMode(enabled: Boolean) {
+        window.setFlags(
+            if (enabled) WindowManager.LayoutParams.FLAG_FULLSCREEN else 0,
+            WindowManager.LayoutParams.FLAG_FULLSCREEN
+        )
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = if (enabled) {
+            View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        } else {
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        }
+    }
+
+    override fun onBackPressed() {
+        if (activeGame != null) {
+            returnToLibrary()
+        } else {
+            super.onBackPressed()
+        }
+    }
+
+    override fun onPause() {
+        if (activeGame != null && ::player.isInitialized) {
+            player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.setPaused(true)", null)
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (activeGame != null && ::player.isInitialized) {
+            player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.setPaused(false)", null)
+        }
+    }
+
+    private inner class PlayerBridge {
+        @JavascriptInterface
+        fun importBundle() {
+            runOnUiThread { openBundlePicker() }
+        }
+
+        @JavascriptInterface
+        fun returnToLibrary() {
+            runOnUiThread { returnToLibrary() }
+        }
+    }
+
+    private fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+
+    private fun button(label: String) = Button(this).apply {
+        text = label
+        isAllCaps = false
+        setTextColor(0xFF0B1718.toInt())
+        backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF75D6C1.toInt())
+        minHeight = dp(48)
+    }
+
+    private fun margin(top: Int = 0, bottom: Int = 0): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            setMargins(0, dp(top), 0, dp(bottom))
+        }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val REQUEST_IMPORT = 41
+    }
+}

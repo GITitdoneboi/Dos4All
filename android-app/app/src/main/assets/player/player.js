@@ -1,6 +1,105 @@
 import { createTouchMouseController, fitLetterboxedRect } from "./touch-mouse.js";
 import { readControlMode, writeControlMode } from "./control-preferences.js";
 import { axisDirections, gamepadInputs, keyChoices, readGamepadMapping, writeGamepadMapping } from "./gamepad.js";
+import { byteProgress, frameHasContent } from "./loading-progress.js";
+import { readSpeedMode, speedEvents, speedModes, writeSpeedMode } from "./speed-preferences.js";
+
+const loadingNode = document.getElementById("loading");
+const loadingTitle = document.getElementById("loading-title");
+const loadingPhase = document.getElementById("loading-phase");
+const loadingBar = document.getElementById("loading-bar");
+const loadingDetail = document.getElementById("loading-detail");
+let loadingStartedAt = 0;
+let loadingBytes = "";
+let loadingTimer = null;
+let timingOrigin = 0;
+
+function renderLoadingDetail() {
+  const seconds = Math.floor((performance.now() - loadingStartedAt) / 1000);
+  loadingDetail.textContent = [loadingBytes, `${seconds} s elapsed`].filter(Boolean).join(" · ");
+}
+
+function showLoading(title, phase, loaded = null, total = null) {
+  if (loadingNode.hidden) {
+    loadingStartedAt = performance.now();
+    loadingNode.hidden = false;
+  }
+  if (title) loadingTitle.textContent = title;
+  loadingPhase.textContent = phase;
+  const progress = loaded === null ? { fraction: null, text: "" } : byteProgress(loaded, total);
+  if (progress.fraction === null) {
+    loadingBar.removeAttribute("value");
+  } else {
+    loadingBar.max = 1;
+    loadingBar.value = progress.fraction;
+  }
+  loadingBytes = progress.text;
+  renderLoadingDetail();
+  if (loadingTimer === null) loadingTimer = setInterval(renderLoadingDetail, 500);
+}
+
+function hideLoading() {
+  loadingNode.hidden = true;
+  if (loadingTimer !== null) clearInterval(loadingTimer);
+  loadingTimer = null;
+}
+
+function markTiming(phase) {
+  console.info(`Dos4All timing: ${phase} +${Math.round(performance.now() - timingOrigin)}ms`);
+}
+
+function monitorStartup(ci, generation) {
+  let firstPicture = false;
+  let frames = 0;
+  let windowStart = performance.now();
+  const events = ci.events();
+  events.onFrameSize((width, height) => {
+    if (generation === launchGeneration) markTiming(`frame-size ${width}x${height}`);
+  });
+  events.onFrame((rgb, rgba) => {
+    if (generation !== launchGeneration) return;
+    frames++;
+    const now = performance.now();
+    if (now - windowStart >= 5000 && now - timingOrigin < 120000) {
+      markTiming(`frames/s ${(frames * 1000 / (now - windowStart)).toFixed(1)}`);
+      frames = 0;
+      windowStart = now;
+    }
+    if (!firstPicture && (frameHasContent(rgb, 3) || frameHasContent(rgba, 4))) {
+      firstPicture = true;
+      markTiming("first-picture");
+      hideLoading();
+    }
+  });
+  const statsTimer = setInterval(async () => {
+    if (generation !== launchGeneration || performance.now() - timingOrigin > 120000) {
+      clearInterval(statsTimer);
+      return;
+    }
+    const summary = await emulationStats(ci);
+    if (summary && generation === launchGeneration) markTiming(`emulation ${JSON.stringify(summary)}`);
+  }, 5000);
+}
+
+// Summarises js-dos's own CPU metrics: realtime < 1 means the host cannot keep up
+// with the configured emulated CPU; cyclesPerMs is the emulated CPU speed in use.
+async function emulationStats(ci = commandInterface) {
+  if (!ci) return null;
+  const stats = await ci.asyncifyStats();
+  const cpu = stats.cpuMetrics;
+  const sum = (values) => values.reduce((total, value) => total + value, 0);
+  return {
+    cyclesPerMs: cpu ? cpu.cpuMax : null,
+    emulatorSpeed: cpu ? cpu.emulatorSpeed : null,
+    cpuUsed: cpu ? cpu.cpuUsed : null,
+    realtime: cpu && sum(cpu.ticksScheduled) > 0
+      ? Number((sum(cpu.ticksDone) / sum(cpu.ticksScheduled)).toFixed(3))
+      : null,
+    framesPerSec: stats.framePerSec,
+    sleepPerSec: stats.sleepPerSec,
+    sleepMsPerSec: stats.sleepTimePerSec
+  };
+}
 
 const errorNode = document.getElementById("player-error");
 const titleNode = document.getElementById("game-title");
@@ -19,6 +118,49 @@ let activeGameId = null;
 let hostedSession = false;
 let gamepadMapping = null;
 let launchGeneration = 0;
+let originalCycles = null;
+
+const speedSelect = document.getElementById("speed-select");
+const speedStatus = document.getElementById("speed-status");
+for (const [mode, { label }] of Object.entries(speedModes)) {
+  speedSelect.append(new Option(label, mode));
+}
+
+function sendBackendEvents(events) {
+  if (!commandInterface) return false;
+  for (const event of events) {
+    commandInterface.sendBackendEvent({ type: "wc-trigger-event", event });
+  }
+  if (events.length > 0) console.info(`Dos4All speed: ${events.join(", ")}`);
+  return true;
+}
+
+// Captures the cycles the game's own configuration runs with before any override,
+// then applies the saved per-game speed (no events for "original").
+async function applySavedSpeed(ci, generation) {
+  try {
+    const stats = await emulationStats(ci);
+    if (generation !== launchGeneration) return;
+    originalCycles = stats?.cyclesPerMs ?? null;
+  } catch (error) {
+    console.warn("Dos4All could not read the original CPU speed", error);
+  }
+  const mode = readSpeedMode(localStorage, activeGameId);
+  speedSelect.value = mode;
+  if (mode !== "original") sendBackendEvents(speedEvents(mode, originalCycles));
+}
+
+function setSpeed(mode) {
+  if (!activeGameId) return;
+  writeSpeedMode(localStorage, activeGameId, mode);
+  speedSelect.value = mode;
+  const applied = sendBackendEvents(speedEvents(mode, originalCycles));
+  speedStatus.textContent = mode === "original"
+    ? "Using the game's own configuration."
+    : applied
+      ? "Applied. Some games run too fast or glitch above their intended speed."
+      : "Saved; it will apply when the game starts.";
+}
 const pressedPointers = new Map();
 const pressedKeyCounts = new Map();
 
@@ -272,8 +414,9 @@ async function saveOperation(mode, key, value) {
   });
 }
 
-async function stop() {
+async function stop(keepLoading = false) {
   const generation = ++launchGeneration;
+  if (!keepLoading) hideLoading();
   releaseAllKeys();
   hideDirectTouch();
   if (dosPlayer) {
@@ -285,6 +428,8 @@ async function stop() {
   paused = false;
   commandInterface = null;
   activeGameId = null;
+  originalCycles = null;
+  speedStatus.textContent = "";
   hostedSession = false;
   document.getElementById("save-button").hidden = false;
   document.getElementById("save-explanation").textContent =
@@ -393,7 +538,9 @@ async function saveProgress() {
 }
 
 async function launch(bundleUrl, gameId, title, dosboxConf = null) {
-  if (!(await stop())) return;
+  timingOrigin = performance.now();
+  showLoading(title || "DOS game", "Preparing game files…");
+  if (!(await stop(true))) return;
   const generation = launchGeneration;
   if (typeof window.Dos !== "function") {
     throw new Error("The packaged js-dos runtime is unavailable.");
@@ -418,6 +565,7 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
       throw error;
     }
     if (generation !== launchGeneration) return;
+    markTiming("archive-in-player");
   }
   activeGameId = gameId;
   hostedSession = dosboxConf !== null;
@@ -430,6 +578,7 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
   errorNode.hidden = true;
   try {
     gamepadMapping = readGamepadMapping(localStorage, gameId);
+    showLoading(null, "Loading the emulator runtime…");
     dosPlayer = window.Dos(document.getElementById("player"), {
       ...(hostedSession ? { dosboxConf, initFs } : { url: parsed.href }),
       pathPrefix: new URL("../emulators/", location.href).href,
@@ -451,13 +600,22 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
       theme: "dark",
       onEvent: (event, arg) => {
         if (generation !== launchGeneration) return;
-        if (event === "emu-ready") console.info("Dos4All: local js-dos runtime ready");
+        markTiming(event);
+        if (event === "emu-ready") {
+          console.info("Dos4All: local js-dos runtime ready");
+          showLoading(null, "Starting the DOS emulator…");
+        }
         if (event === "ci-ready") {
           commandInterface = arg;
+          showLoading(null, "DOS is running · waiting for the game's first picture…");
+          monitorStartup(arg, generation);
           restoreControlMode();
+          applySavedSpeed(arg, generation);
         }
+        if (event === "emu-error" || event === "bnd-error") hideLoading();
       }
     });
+    markTiming("player-created");
   } catch (error) {
     await stop();
     throw error;
@@ -465,10 +623,14 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
 }
 
 window.Dos4AllPlayer = {
+  emulationStats: () => emulationStats(),
+  setSpeed: (mode) => setSpeed(mode),
+  backendEvent: (event) => sendBackendEvents([event]),
   async launch(bundleUrl, gameId, title) {
     try {
       await launch(bundleUrl, gameId, title);
     } catch (error) {
+      hideLoading();
       errorNode.textContent = error?.message || "The bundle could not be started.";
       errorNode.hidden = false;
       console.error("Dos4All player launch failed", error);
@@ -478,6 +640,7 @@ window.Dos4AllPlayer = {
     try {
       await launch(bundleUrl, gameId, title, dosboxConf);
     } catch (error) {
+      hideLoading();
       errorNode.textContent = error?.message || "The online game could not be started.";
       errorNode.hidden = false;
       console.error("Dos4All online player launch failed", error);
@@ -485,6 +648,12 @@ window.Dos4AllPlayer = {
   },
   async stop() {
     await stop();
+  },
+  showLoading(title, phase, loaded = null, total = null) {
+    showLoading(title, phase, loaded, total);
+  },
+  hideLoading() {
+    hideLoading();
   },
   setPaused(paused) {
     setPaused(paused);

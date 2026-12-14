@@ -2,8 +2,22 @@
 
 ## Unreleased
 
+- RGB Classic Games launcher now shows all games in one continuously
+  scrolling grid with debounced search and visible-only thumbnail loading
+  (sampled RGB_565 decoding); the page-based pager was removed.
+- Added truthful loading phases and byte progress for catalogue fetch, game
+  archive download, runtime initialisation and wait-for-first-picture, plus
+  `Dos4AllTiming`/`Dos4All timing:` log lines for measurement.
+- js-dos 6 player-page `cycles` options are now carried into the generated
+  DOSBox configuration (js-dos 6 default `max` when omitted; the page's own
+  `cycles=` still wins). All 35 sampled RGB pages specify `cycles:"auto"`, so
+  this preserves their existing speed.
+- Added a per-game "Emulated CPU speed" choice in the pause menu: Original
+  (default, game config), 386 (fixed 8000), 486 (fixed 20000) and Max
+  (js-dos auto-adjust). Choices persist per game and apply via js-dos backend
+  events after start.
 - Added a home-screen "Play online" launcher for RGB Classic Games with site
-  screenshots, names, search, paging and random play; supported js-dos games
+  screenshots, names, search and random play; supported js-dos games
   launch in the local player, and Boxedwine or broken pages report unsupported.
 - Added an Alien Carnage online test using the local player and supplied
   startup settings, plus configurable per-game Android gamepad mappings.

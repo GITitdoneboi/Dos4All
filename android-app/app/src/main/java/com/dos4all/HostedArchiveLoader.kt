@@ -12,7 +12,7 @@ internal class HostedArchiveLoader(
         it.openConnection() as HttpURLConnection
     }
 ) {
-    fun load(url: String): ByteArray {
+    fun load(url: String, onProgress: (loaded: Long, total: Long) -> Unit = { _, _ -> }): ByteArray {
         val connection = connectionFactory(URL(url)).apply {
             connectTimeout = 10_000
             readTimeout = 30_000
@@ -27,7 +27,9 @@ internal class HostedArchiveLoader(
             if (connection.contentLengthLong > MAX_BYTES) {
                 throw IOException("The online archive exceeds the 64 MiB limit")
             }
+            val total = connection.contentLengthLong
             val output = ByteArrayOutputStream()
+            onProgress(0, total)
             connection.inputStream.use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
@@ -37,6 +39,7 @@ internal class HostedArchiveLoader(
                         throw IOException("The online archive exceeds the 64 MiB limit")
                     }
                     output.write(buffer, 0, count)
+                    onProgress(output.size().toLong(), total)
                 }
             }
             val bytes = output.toByteArray()

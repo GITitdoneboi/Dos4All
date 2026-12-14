@@ -31,15 +31,19 @@ internal class ClassicDosGamesCatalog(
     },
     private val userAgent: String = "Dos4All"
 ) {
-    fun fetchGames(): List<ClassicDosGame> =
-        parseOnlineCatalog(fetch(ClassicDosGamesProvider.onlineCatalogUrl, MAX_PAGE_BYTES).decodeToString())
+    fun fetchGames(onProgress: (loaded: Long, total: Long) -> Unit = { _, _ -> }): List<ClassicDosGame> =
+        parseOnlineCatalog(fetch(ClassicDosGamesProvider.onlineCatalogUrl, MAX_PAGE_BYTES, onProgress).decodeToString())
 
     fun fetchLaunch(game: ClassicDosGame): ClassicDosLaunch =
         parsePlayerPage(game.playerPageUrl, fetch(game.playerPageUrl, MAX_PAGE_BYTES).decodeToString())
 
     fun fetchThumbnail(url: String): ByteArray = fetch(url, MAX_THUMBNAIL_BYTES)
 
-    private fun fetch(url: String, maxBytes: Int): ByteArray {
+    private fun fetch(
+        url: String,
+        maxBytes: Int,
+        onProgress: (loaded: Long, total: Long) -> Unit = { _, _ -> }
+    ): ByteArray {
         if (!ClassicDosGamesProvider.isAllowedPageUrl(url)) throw IOException("Blocked non-provider URL")
         val connection = connectionFactory(URL(url)).apply {
             connectTimeout = 10_000
@@ -52,7 +56,9 @@ internal class ClassicDosGamesCatalog(
             if (connection.responseCode !in 200..299) {
                 throw IOException("RGB Classic Games returned HTTP ${connection.responseCode}")
             }
+            val total = connection.contentLengthLong
             val output = ByteArrayOutputStream()
+            onProgress(0, total)
             connection.inputStream.use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
@@ -60,6 +66,7 @@ internal class ClassicDosGamesCatalog(
                     if (count < 0) break
                     if (count > maxBytes - output.size()) throw IOException("Provider response is too large")
                     output.write(buffer, 0, count)
+                    onProgress(output.size().toLong(), total)
                 }
             }
             return output.toByteArray()
@@ -76,6 +83,10 @@ internal class ClassicDosGamesCatalog(
         private val captionPattern = Regex("""<figcaption>\s*<a [^>]*>([^<]+)</a>""")
         private val onlineLinkPattern = Regex("""<a href="(/online/[^"]+\.html)">""")
         private val extractPattern = Regex("""fs\.extract\(\s*"([^"]+)"\s*\)""")
+        private val cyclesOptionPattern = Regex("""\bcycles\s*:\s*["']([^"']*)["']""")
+        private val cyclesLinePattern = Regex("""(?im)^\s*cycles\s*=""")
+        /** js-dos 6 `DosBoxConfigDefaults.cycles`, used when a player page omits `cycles`. */
+        private const val JSDOS6_DEFAULT_CYCLES = "max"
         private val confPattern =
             Regex("""fs\.createFile\(\s*"dosbox\.conf"\s*,\s*`((?:[^`\\]|\\[\s\S])*)`\s*\)""")
         private val mainPattern = Regex(
@@ -135,16 +146,29 @@ internal class ClassicDosGamesCatalog(
             if (commandLines.isEmpty()) {
                 throw UnsupportedOnlineGameException("The player page has an empty startup command.")
             }
+            val options = script.substringBefore(".ready(")
+            val cycles = cyclesOptionPattern.find(options)?.groupValues?.get(1)?.trim()
+                ?.takeIf { it.isNotEmpty() && '\n' !in it }
+                ?: JSDOS6_DEFAULT_CYCLES
             return ClassicDosLaunch(
                 archiveUrl = archiveUrl,
-                dosboxConf = buildDosboxConf(conf, commandLines),
+                dosboxConf = buildDosboxConf(conf, commandLines, cycles),
                 batchStartup = commandLines.size > 1
             )
         }
 
-        /** Converts js-dos 6 `-conf` plus `-c` arguments into a js-dos 8 configuration. */
-        fun buildDosboxConf(conf: String, commandLines: List<String>): String {
-            val normalized = conf.replace("\r\n", "\n").replace('\r', '\n')
+        /**
+         * Converts js-dos 6 `-conf` plus `-c` arguments into a js-dos 8 configuration.
+         *
+         * js-dos 6 writes its `cycles` option (default `max`) into a base user config
+         * that the page's own `-conf` file overrides, so [cycles] is only applied when
+         * the page configuration does not already set `cycles`.
+         */
+        fun buildDosboxConf(conf: String, commandLines: List<String>, cycles: String? = null): String {
+            val normalized = applyBaseCycles(
+                conf.replace("\r\n", "\n").replace('\r', '\n'),
+                cycles
+            )
             val autoexecIndex = normalized.indexOf("[autoexec]", ignoreCase = true)
             val head = if (autoexecIndex < 0) normalized else normalized.substring(0, autoexecIndex)
             val existing = if (autoexecIndex < 0) {
@@ -158,6 +182,17 @@ internal class ClassicDosGamesCatalog(
                 append("[autoexec]\n")
                 (existing + listOf("mount c .", "c:") + commandLines).forEach { append(it).append('\n') }
             }.trimEnd()
+        }
+
+        private fun applyBaseCycles(conf: String, cycles: String?): String {
+            if (cycles == null || cyclesLinePattern.containsMatchIn(conf)) return conf
+            val lines = conf.lines().toMutableList()
+            val cpuIndex = lines.indexOfFirst { it.trim().equals("[cpu]", ignoreCase = true) }
+            if (cpuIndex >= 0) {
+                lines.add(cpuIndex + 1, "cycles=$cycles")
+                return lines.joinToString("\n")
+            }
+            return "[cpu]\ncycles=$cycles\n\n$conf"
         }
 
         private fun isOnlineArchiveUrl(url: String): Boolean {

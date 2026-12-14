@@ -62,9 +62,26 @@ class ClassicDosGamesCatalogTest {
         assertEquals("https://www.classicdosgames.com/online/zip/synth.zip", launch.archiveUrl)
         assertFalse(launch.batchStartup)
         assertEquals(
-            "[cpu]\ncore=simple\n\n[autoexec]\n@ECHO OFF\nmount c .\nc:\nsynth.exe -v",
+            "[cpu]\ncycles=max\ncore=simple\n\n[autoexec]\n@ECHO OFF\nmount c .\nc:\nsynth.exe -v",
             launch.dosboxConf
         )
+    }
+
+    @Test
+    fun appliesPageCyclesOptionUnlessSourceConfSetsCycles() {
+        val auto = ClassicDosGamesCatalog.parsePlayerPage(
+            PLAYER_URL,
+            playerPage("synth.exe", options = "{ wdosboxUrl: \"wdosbox.js\", cycles: \"auto\" }")
+        )
+        assertTrue(auto.dosboxConf.startsWith("[cpu]\ncycles=auto\ncore=simple"))
+
+        val sourceWins = ClassicDosGamesCatalog.buildDosboxConf(
+            "[cpu]\ncycles=fixed 4000\ncycleup=10", listOf("game.exe"), "max"
+        )
+        assertTrue(sourceWins.startsWith("[cpu]\ncycles=fixed 4000\ncycleup=10\n"))
+
+        val noCpu = ClassicDosGamesCatalog.buildDosboxConf("[gus]\ngus=true", listOf("game.exe"), "max")
+        assertTrue(noCpu.startsWith("[cpu]\ncycles=max\n\n[gus]\ngus=true"))
     }
 
     @Test
@@ -97,9 +114,13 @@ class ClassicDosGamesCatalogTest {
         }
     }
 
-    private fun playerPage(command: String, archive: String = "zip/synth.zip") = """
+    private fun playerPage(
+        command: String,
+        archive: String = "zip/synth.zip",
+        options: String = "{ wdosboxUrl: \"wdosbox.js\" }"
+    ) = """
         <script>
-        Dos(document.getElementById("jsdos"), { wdosboxUrl: "wdosbox.js" }).ready(function (fs, main) {
+        Dos(document.getElementById("jsdos"), $options).ready(function (fs, main) {
             fs.extract("$archive").then(function () {
                 fs.createFile("dosbox.conf", `[cpu]
         core=simple

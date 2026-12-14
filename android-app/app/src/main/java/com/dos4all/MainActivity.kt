@@ -8,6 +8,11 @@ import android.content.Intent
 import android.hardware.input.InputManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.widget.ProgressBar
 import android.text.InputType
 import android.text.InputFilter
 import android.text.TextUtils
@@ -78,13 +83,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var classicQuery: EditText
     private lateinit var classicStatus: TextView
     private lateinit var classicGrid: GridLayout
-    private lateinit var classicPager: LinearLayout
     private val classicCatalog = ClassicDosGamesCatalog(userAgent = "Dos4All/${BuildConfig.VERSION_NAME}")
     private var classicGames: List<ClassicDosGame> = emptyList()
-    private var classicPage = 0
+    private val classicCards = HashMap<String, View>()
+    private var classicCardWidth = 0
+    private lateinit var classicProgress: ProgressBar
+    private val classicSearchHandler = Handler(Looper.getMainLooper())
+    private val classicSearchRefresh = Runnable { showClassicGames() }
     private var classicLoadGeneration = 0
     private val thumbnailExecutor = Executors.newFixedThreadPool(4)
-    private val thumbnailCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+    private val thumbnailCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private var importMessage: TextView? = null
@@ -170,8 +178,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                    classicPage = 0
-                    showClassicGames()
+                    classicSearchHandler.removeCallbacks(classicSearchRefresh)
+                    classicSearchHandler.postDelayed(classicSearchRefresh, 200)
                 }
                 override fun afterTextChanged(s: Editable?) = Unit
             })
@@ -195,11 +203,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
         column.addView(classicSearchRow, margin(bottom = 8))
         classicStatus = text("Loading online games…", 13f, 0xFF8F9AAA.toInt())
-        column.addView(classicStatus, margin(bottom = 8))
+        column.addView(classicStatus, margin(bottom = 4))
+        classicProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true
+        }
+        column.addView(classicProgress, margin(bottom = 8))
         classicGrid = GridLayout(this)
-        column.addView(classicGrid)
-        classicPager = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        column.addView(classicPager, margin(top = 8, bottom = 20))
+        column.addView(classicGrid, margin(bottom = 20))
+        scroll.viewTreeObserver.addOnScrollChangedListener { loadVisibleThumbnails() }
 
         column.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
         column.addView(text(
@@ -672,19 +683,37 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun loadClassicGames() {
         val generation = ++classicLoadGeneration
         classicStatus.text = "Loading online games…"
+        classicProgress.visibility = View.VISIBLE
+        classicProgress.isIndeterminate = true
         Thread({
             try {
-                val games = classicCatalog.fetchGames()
+                var lastUpdate = 0L
+                val games = classicCatalog.fetchGames { loaded, total ->
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastUpdate < 150 && loaded != total) return@fetchGames
+                    lastUpdate = now
+                    runOnUiThread {
+                        if (generation != classicLoadGeneration) return@runOnUiThread
+                        classicStatus.text = "Loading online game list… " + formatTransfer(loaded, total)
+                        if (total > 0) {
+                            classicProgress.isIndeterminate = false
+                            classicProgress.max = 1000
+                            classicProgress.progress = (loaded * 1000 / total).toInt()
+                        }
+                    }
+                }
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == classicLoadGeneration) {
+                        classicProgress.visibility = View.GONE
                         classicGames = games
-                        classicPage = 0
+                        classicCards.clear()
                         showClassicGames()
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == classicLoadGeneration) {
+                        classicProgress.visibility = View.GONE
                         classicStatus.text = "Could not load the online game list: " +
                             (e.message ?: e.javaClass.simpleName) + ". Tap to retry."
                         classicStatus.setOnClickListener { loadClassicGames() }
@@ -697,43 +726,25 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun showClassicGames() {
         if (!::classicGrid.isInitialized) return
         classicGrid.removeAllViews()
-        classicPager.removeAllViews()
         if (classicGames.isEmpty()) return
         classicStatus.setOnClickListener(null)
         val query = classicQuery.text.toString().trim()
         val matches = classicGames.filter { it.title.contains(query, ignoreCase = true) }
-        val pageCount = ((matches.size + CLASSIC_PAGE_SIZE - 1) / CLASSIC_PAGE_SIZE).coerceAtLeast(1)
-        classicPage = classicPage.coerceIn(0, pageCount - 1)
         classicStatus.text = if (matches.isEmpty()) {
             "No online games match this search."
         } else {
-            "${matches.size} online games · page ${classicPage + 1} of $pageCount · source: RGB Classic Games"
+            "${matches.size} online games · source: RGB Classic Games"
         }
         val columns = launcherColumnCount()
-        classicGrid.columnCount = columns
         val contentWidthDp = (resources.configuration.screenWidthDp - 48).coerceAtLeast(1)
         val cardWidth = dp(contentWidthDp / columns - 8)
-        matches.drop(classicPage * CLASSIC_PAGE_SIZE).take(CLASSIC_PAGE_SIZE).forEachIndexed { index, game ->
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(6), dp(6), dp(6), dp(8))
-                setBackgroundColor(0xFF1C232D.toInt())
-                isClickable = true
-                isFocusable = true
-                contentDescription = "Play ${game.title}"
-                setOnClickListener { confirmClassicLaunch(game) }
-            }
-            val image = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(0xFF27343E.toInt())
-                contentDescription = "Screenshot of ${game.title}"
-            }
-            card.addView(image, LinearLayout.LayoutParams(-1, (cardWidth - dp(12)) * 3 / 4))
-            card.addView(text(game.title, 14f, 0xFFF4F6FA.toInt(), bold = true).apply {
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-            }, margin(top = 6))
-            card.addView(text("▶ Play · ${game.licenseClass}", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
+        if (columns != classicGrid.columnCount || cardWidth != classicCardWidth) {
+            classicCards.clear()
+            classicCardWidth = cardWidth
+        }
+        classicGrid.columnCount = columns
+        matches.forEachIndexed { index, game ->
+            val card = classicCards.getOrPut(game.id) { classicCard(game, cardWidth) }
             classicGrid.addView(card, GridLayout.LayoutParams(
                 GridLayout.spec(index / columns),
                 GridLayout.spec(index % columns)
@@ -742,21 +753,50 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 height = ViewGroup.LayoutParams.WRAP_CONTENT
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             })
-            game.thumbnailUrl?.let { loadThumbnail(it, image) }
         }
-        if (pageCount > 1) {
-            if (classicPage > 0) {
-                val previous = button("Previous")
-                previous.setOnClickListener { classicPage--; showClassicGames() }
-                classicPager.addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f))
-            }
-            if (classicPage < pageCount - 1) {
-                val next = button("Next")
-                next.setOnClickListener { classicPage++; showClassicGames() }
-                classicPager.addView(next, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                    if (classicPage > 0) setMargins(dp(8), 0, 0, 0)
-                })
-            }
+        classicGrid.post { loadVisibleThumbnails() }
+    }
+
+    private fun classicCard(game: ClassicDosGame, cardWidth: Int): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(6), dp(6), dp(8))
+            setBackgroundColor(0xFF1C232D.toInt())
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Play ${game.title}"
+            setOnClickListener { confirmClassicLaunch(game) }
+        }
+        val image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(0xFF27343E.toInt())
+            contentDescription = "Screenshot of ${game.title}"
+            tag = game.thumbnailUrl?.let { PendingThumbnail(it) }
+        }
+        card.addView(image, LinearLayout.LayoutParams(-1, (cardWidth - dp(12)) * 3 / 4))
+        card.addView(text(game.title, 14f, 0xFFF4F6FA.toInt(), bold = true).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }, margin(top = 6))
+        card.addView(text("▶ Play · ${game.licenseClass}", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
+        return card
+    }
+
+    // Artwork is fetched only for cards on or near the screen so the full grid stays light.
+    private fun loadVisibleThumbnails() {
+        if (!::classicGrid.isInitialized || home.visibility != View.VISIBLE) return
+        val viewport = android.graphics.Rect()
+        if (!home.getGlobalVisibleRect(viewport)) return
+        val margin = viewport.height() / 2
+        val location = IntArray(2)
+        for (i in 0 until classicGrid.childCount) {
+            val card = classicGrid.getChildAt(i) as? ViewGroup ?: continue
+            val image = card.getChildAt(0) as? ImageView ?: continue
+            val pending = image.tag as? PendingThumbnail ?: continue
+            card.getLocationOnScreen(location)
+            val top = location[1]
+            if (top + card.height < viewport.top - margin || top > viewport.bottom + margin) continue
+            loadThumbnail(pending.url, image)
         }
     }
 
@@ -769,15 +809,31 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             target.setImageBitmap(it)
             return
         }
-        thumbnailExecutor.execute {
-            val bitmap = try {
-                classicCatalog.fetchThumbnail(url).let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-            } catch (_: Exception) {
-                null
-            } ?: return@execute
-            thumbnailCache.put(url, bitmap)
-            runOnUiThread { if (target.tag == url) target.setImageBitmap(bitmap) }
+        val targetWidth = target.width.takeIf { it > 0 } ?: classicCardWidth
+        try {
+            thumbnailExecutor.execute {
+                val bitmap = try {
+                    decodeThumbnail(classicCatalog.fetchThumbnail(url), targetWidth)
+                } catch (_: Exception) {
+                    null
+                } ?: return@execute
+                thumbnailCache.put(url, bitmap)
+                runOnUiThread { if (target.tag == url) target.setImageBitmap(bitmap) }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            target.tag = PendingThumbnail(url)
         }
+    }
+
+    private fun decodeThumbnail(bytes: ByteArray, targetWidth: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (targetWidth > 0 && bounds.outWidth / (sample * 2) >= targetWidth) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.RGB_565
+        })
     }
 
     private fun confirmClassicLaunch(game: ClassicDosGame) {
@@ -802,11 +858,32 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun playClassicGame(game: ClassicDosGame) {
         val generation = ++hostedLoadGeneration
-        classicStatus.text = "Loading ${game.title}…"
+        val title = "${game.title} - RGB Classic Games"
+        val started = SystemClock.elapsedRealtime()
+        fun timing(phase: String) =
+            Log.i(TIMING_TAG, "${game.id} $phase +${SystemClock.elapsedRealtime() - started}ms")
+        activeHostedGame = true
+        home.visibility = View.GONE
+        player.visibility = View.VISIBLE
+        applyImmersiveMode(true)
+        showPlayerLoading(title, "Reading the game's player page…")
         Thread({
             try {
                 val launch = classicCatalog.fetchLaunch(game)
-                val bytes = HostedArchiveLoader(cacheDir).load(launch.archiveUrl)
+                timing("player-page")
+                var lastUpdate = 0L
+                val bytes = HostedArchiveLoader(cacheDir).load(launch.archiveUrl) { loaded, total ->
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastUpdate >= 150 || loaded == total) {
+                        lastUpdate = now
+                        runOnUiThread {
+                            if (generation == hostedLoadGeneration) {
+                                showPlayerLoading(title, "Downloading the game archive…", loaded, total)
+                            }
+                        }
+                    }
+                }
+                timing("archive-downloaded ${bytes.size} bytes")
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
                         hostedArchiveName = "classic-${generation}.zip"
@@ -814,22 +891,18 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         pendingHostedLaunch = HostedLaunch(
                             archiveName = hostedArchiveName!!,
                             gameId = "classicdosgames:${game.id}",
-                            title = "${game.title} - RGB Classic Games",
+                            title = title,
                             dosboxConf = launch.dosboxConf
                         )
-                        activeHostedGame = true
                         pendingHostedGame = true
-                        home.visibility = View.GONE
-                        player.visibility = View.VISIBLE
-                        applyImmersiveMode(true)
-                        showClassicGames()
                         if (playerReady) launchPendingHostedGame()
                     }
                 }
             } catch (e: Exception) {
+                timing("failed ${e.javaClass.simpleName}")
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
-                        showClassicGames()
+                        returnToLibrary()
                         AlertDialog.Builder(this)
                             .setTitle("${game.title} can't start in Dos4All")
                             .setMessage(e.message ?: e.javaClass.simpleName)
@@ -840,6 +913,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             }
         }, "dos4all-hosted-game").start()
+    }
+
+    private fun showPlayerLoading(title: String, phase: String, loaded: Long? = null, total: Long? = null) {
+        if (!playerReady) return
+        val bytes = if (loaded == null) "null, null" else "$loaded, ${total?.takeIf { it > 0 } ?: "null"}"
+        player.evaluateJavascript(
+            "window.Dos4AllPlayer && window.Dos4AllPlayer.showLoading(" +
+                "${JSONObject.quote(title)}, ${JSONObject.quote(phase)}, $bytes)",
+            null
+        )
     }
 
     private fun launchPendingHostedGame() {
@@ -1124,9 +1207,20 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
         private const val REQUEST_IMPORT = 41
         private const val ARCHIVE_PAGE_SIZE = 20
-        private const val CLASSIC_PAGE_SIZE = 24
+        private const val TIMING_TAG = "Dos4AllTiming"
         private const val PREFERENCES = "dos4all-online"
         private const val ONLINE_NOTICE_ACCEPTED = "classic-online-notice-accepted"
+    }
+
+    private data class PendingThumbnail(val url: String)
+
+    private fun formatTransfer(loaded: Long, total: Long): String {
+        fun size(bytes: Long) = when {
+            bytes >= 1024 * 1024 -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
+            bytes >= 1024 -> "${bytes / 1024} KB"
+            else -> "$bytes B"
+        }
+        return if (total > 0) "${size(loaded)} of ${size(total)}" else "${size(loaded)} received"
     }
 
     private data class HostedLaunch(

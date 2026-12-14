@@ -75,6 +75,10 @@ The WhereQ native baseline remains available only as an optional reference.
    place on the connected ARM64 Retroid; installed and local SHA-256 both
    equal `8a33523f1a138d65189d4c5c4d3b2b6d23861ebecf14696f08998f894ad52162`.
    The device was locked, so no physical gameplay was tested.
+   Speed diagnosis (emulator only): the RGB pages' own `cycles:"auto"` fixes
+   real-mode games at 3000 cycles/ms; the host is not the limit at that
+   setting. A per-game pause-menu speed override (Original/386/486/Max) now
+   exists, defaulting to the game's configuration; see COMPATIBILITY.md.
 9. **Permitted downloads, storage policy, and offline launch — not started.**
 10. **Favourites and recents — implemented for imported local games.**
     Favorite IDs and the 25 most recently launched game IDs persist separately

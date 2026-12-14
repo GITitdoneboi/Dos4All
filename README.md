@@ -24,6 +24,8 @@ initial standalone APK packaging path:
 The universal synthetic smoke APK reached DOSBox's first rendered frame on the
 Retroid Pocket 6 (ARM64) and an x86_64 emulator. Android's notification
 permission prompt appeared only after DOSBox started and was left unanswered.
+The selected control profile also seeds each game's initial touch mode and
+D-pad output; coordinate mappings are not yet interpreted.
 Alien Carnage is not bundled because its posted freeware terms restrict
 re-using the game materials in another project.
 

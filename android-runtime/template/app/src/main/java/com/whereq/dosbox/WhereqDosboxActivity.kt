@@ -270,7 +270,30 @@ class WhereqDosboxActivity : SDLActivity() {
         val bundle = assets.open("$STANDALONE_ASSET_DIR/$STANDALONE_BUNDLE_ASSET").use {
             library.install(it, getString(R.string.app_name))
         }
+        val controls = try {
+            assets.open("$STANDALONE_ASSET_DIR/$STANDALONE_CONTROLS_ASSET").use {
+                JSONObject(String(it.readBytes(), Charsets.UTF_8))
+            }
+        } catch (e: org.json.JSONException) {
+            library.delete(bundle)
+            throw IOException("the packaged control profile is invalid", e)
+        }
+        val defaults = controls.optJSONObject("runtimeDefaults") ?: run {
+            library.delete(bundle)
+            throw IOException("the packaged control profile has no runtime defaults")
+        }
+        val runtimeDefaults = try {
+            RuntimeControlDefaults.parse(
+                defaults.optString("gameMode", ""),
+                defaults.optString("dpad", "")
+            )
+        } catch (e: IllegalArgumentException) {
+            library.delete(bundle)
+            throw IOException("the packaged control profile has unsupported runtime defaults", e)
+        }
         val saved = prefs.edit()
+            .putString(KEY_PROFILE_PREFIX + bundle.folder, runtimeDefaults.gameMode.name)
+            .putString(KEY_DPAD_PREFIX + bundle.folder, runtimeDefaults.dpad.name)
             .putBoolean(KEY_STANDALONE_GAME_INSTALLED, true)
             .putString(KEY_PENDING_LAUNCH, bundle.folder)
             .putInt(KEY_PENDING_STATE, 0)
@@ -1957,6 +1980,7 @@ class WhereqDosboxActivity : SDLActivity() {
         private const val STANDALONE_ASSET_DIR = "dos2android"
         private const val STANDALONE_BUNDLE_ASSET = "game.zip"
         private const val STANDALONE_METADATA_ASSET = "game.json"
+        private const val STANDALONE_CONTROLS_ASSET = "controls.json"
 
         /** Request code of the system file picker. */
         private const val REQUEST_PICK_ZIP = 1

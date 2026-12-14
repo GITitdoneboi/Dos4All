@@ -14,7 +14,7 @@
 | Physical ARM64 execution | Verified, Retroid Pocket 6 | Android 13 device loaded `lib/arm64/libdosbox.so`; DOSBox configuration and first frame logged |
 | ZIP/directory importer | Partially verified | Seven Python tests pass for normalization, config validation, and unsafe archive cases |
 | `.jsdos` import | Initial adapter only | Synthetic ZIP-shaped `.jsdos` test passes; real bundles and format edge cases remain unverified |
-| Custom control profiles | Not applied | JSON profile is embedded as metadata; runtime mapping integration remains future work |
+| Touch-profile defaults | Partially verified | `POINT` and `WASD` values seeded per-game preferences on Retroid; coordinate mapping declarations are not interpreted |
 | Release signing | Not tested | Smoke build used the debug key; no release credentials were supplied |
 | Save persistence in packaged games | Not verified by DOS2Android | Upstream has per-game files and save-state support; generated-game save lifecycle needs tests |
 | Alien Carnage assets | Not bundled | The linked freeware license prohibits using game materials in other projects; rightsholder permission is needed |

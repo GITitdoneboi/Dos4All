@@ -142,10 +142,12 @@ $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot'
 
 Outputs are written to `output\<GameId>\`. The Android application ID is
 derived from the game ID unless `-ApplicationId` is supplied. The package
-embeds the selected control-profile JSON, but the current runtime does not yet
-apply custom profiles. The importer supports only its documented DOSBox config
-subset and rejects custom `[autoexec]` commands; see its JSON report for
-unsupported features.
+embeds the selected control-profile JSON and applies its `runtimeDefaults`
+(`gameMode` and `dpad`) to that game's initial touch layout. The profile's
+coordinate and other `mapping` declarations are not yet interpreted by the
+runtime. The importer supports only its documented DOSBox config subset and
+rejects custom `[autoexec]` commands; see its JSON report for unsupported
+features.
 
 Release packaging requires explicit `WHEREQ_RELEASE_KEYSTORE`,
 `WHEREQ_RELEASE_STORE_PASS`, `WHEREQ_RELEASE_ALIAS`, and

@@ -8,6 +8,10 @@
     "aspectRatio": "4:3",
     "coordinates": "display-content"
   },
+  "runtimeDefaults": {
+    "gameMode": "HYBRID",
+    "dpad": "ARROWS"
+  },
   "inputModes": [
     "direct-touch",
     "paddle",

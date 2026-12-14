@@ -93,8 +93,11 @@ try {
 }
 if ($control.schemaVersion -ne 1 -or
     $control.PSObject.Properties.Name -notcontains 'inputModes' -or
-    @($control.inputModes).Count -eq 0) {
-    throw 'Control profile must use schemaVersion 1 and define at least one input mode.'
+    @($control.inputModes).Count -eq 0 -or
+    $control.PSObject.Properties.Name -notcontains 'runtimeDefaults' -or
+    $control.runtimeDefaults.gameMode -notin @('HYBRID', 'ACTION', 'POINT') -or
+    $control.runtimeDefaults.dpad -notin @('ARROWS', 'NUMPAD', 'WASD', 'CUSTOM')) {
+    throw 'Control profile must define schemaVersion 1, inputModes, and valid runtimeDefaults gameMode/dpad values.'
 }
 
 $workRoot = Join-Path $repo "build\package-work\$GameId"

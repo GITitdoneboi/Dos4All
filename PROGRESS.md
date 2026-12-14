@@ -21,8 +21,11 @@ its verification and persistent commit evidence exist.
    says game materials may not be used in other projects. Do not embed that
    release unless the rightsholder authorizes this use; a synthetic game
    remains the current packaging smoke test.
-5. **Touchscreen coordinate mapping — not started.** The current JSON profile
-   is bundled as metadata only and is not applied by the runtime.
+5. **Touchscreen controls — initial profile defaults applied.** The selected
+   JSON profile seeds each generated game's initial WhereQ touch mode and
+   D-pad output; a Retroid run verified `POINT`/`WASD` preferences. Custom
+   coordinate transformations and the remaining mapping declarations are not
+   interpreted yet.
 6. **`.jsdos` importer — initial ZIP-normalization tests pass; format coverage
    remains incomplete.** Actual user bundles have not yet been validated.
 7. **Automated Windows CLI packaging — initial debug path verified.** Package

@@ -47,20 +47,23 @@ The WhereQ native baseline remains available only as an optional reference.
    Play action; Archive entries open at the provider because direct bundle
    acquisition and item rights are not yet established.
 8. **Fallback touch controls — partial.** Bundle-defined js-dos controls remain
-   available; an opt-in JSON-profiled virtual keyboard can send directional
-   and action key events through js-dos. Its panel/profile loaded and toggled
-   on the x86_64 emulator, but key-event effects in a game were not verified.
-   Direct-touch coordinate mapping, paddle,
-   gamepad/mouse profiles, external input remapping, and per-game overrides
-   remain incomplete.
+   available. An opt-in JSON-profiled virtual keyboard sends directional and
+   action keys; an optional pointer mode maps the letterboxed game area to
+   normalized mouse coordinates, supports click/drag, and turns a stationary
+   long press into right click. Unit tests cover geometry, event balance, and
+   long-press cancellation. The emulator loaded and toggled both modes with a
+   synthetic bundle; actual mouse effects inside a game remain unverified.
+   Paddle profiles, external gamepad remapping, and per-game overrides remain
+   incomplete.
 9. **Permitted downloads, storage policy, and offline launch — not started.**
 10. **Favourites and recents — implemented for imported local games.**
     Favorite IDs and the 25 most recently launched game IDs persist separately
     from bundle bytes and saves. Additional providers remain outstanding.
 11. **UI/performance validation and optional native comparison — in progress.**
     The emulator library layout, favorite toggle, recent filter, fallback
-    controls panel, pause/resume, and save-progress feedback were smoke-tested.
-    No physical-device gameplay or performance measurements are available.
+    keyboard/pointer modes, pause/resume, save-progress feedback, and returning
+    to the library after gameplay were smoke-tested. No physical-device
+    gameplay or performance measurements are available.
 12. **Signed installable Dos4All APK — not started.** The current artifact is a
    debug APK; release signing and distribution checks remain future work.
 

@@ -104,6 +104,9 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 Push-Location android-app
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 Pop-Location
+node --check android-app\app\src\main\assets\player\player.js
+node --check android-app\app\src\main\assets\player\touch-mouse.js
+node --test tests\control-profile.test.mjs tests\touch-mouse.test.mjs
 ```
 
 The runtime source is checked out at
@@ -113,12 +116,14 @@ in ignored `build\dos4all-runtime`. The APK is written to
 complete-bundle validation, unsafe ZIP paths, import cleanup, duplicate
 content, local library removal, Internet Archive search parsing, query
 encoding, provider capabilities, input validation, HTTP errors, persistence
-of favorite and recent game IDs, and the fallback control profile. The Android
-15 x86_64 emulator smoke test confirmed local launch, pause/resume,
-fallback-control visibility, and save-progress feedback; save persistence with
-changed game files remains unverified. A live Hexxagon search confirmed the
-documented Advanced Search response shape. A successful build alone does not
-establish game compatibility or device performance.
+of favorite and recent game IDs, the fallback control profile, and direct-touch
+letterbox mapping/click/drag/long-press behavior. The Android 15 x86_64
+emulator smoke test confirmed local launch, pause/resume, fallback keyboard
+and pointer mode loading, save-progress feedback, and return to the library;
+game effects from pointer input and save persistence with changed files remain
+unverified. A live Hexxagon search confirmed the documented Advanced Search
+response shape. A successful build alone does not establish game compatibility
+or device performance.
 
 ## Optional native ARM64 artifact checks
 

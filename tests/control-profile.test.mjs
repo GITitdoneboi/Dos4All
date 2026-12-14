@@ -37,6 +37,9 @@ test("fallback mode is opt-in and does not replace bundle control layers", () =>
     profile.mapping["bundle-defined-touch"].target,
     "jsdos-control-layers"
   );
+  assert.ok(profile.inputModes.includes("direct-touch"));
+  assert.equal(profile.directTouch.mouseButton, 0);
+  assert.equal(profile.directTouch.rightClickButton, 1);
   assert.ok(!profile.inputModes.includes("paddle"));
   assert.ok(!profile.inputModes.includes("external-gamepad"));
 });

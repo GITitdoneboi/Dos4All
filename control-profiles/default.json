@@ -13,7 +13,7 @@
     "dpad": "ARROWS",
     "mouseSensitivity": 1.0
   },
-  "inputModes": ["bundle-defined-touch", "virtual-keyboard", "external-keyboard"],
+  "inputModes": ["bundle-defined-touch", "virtual-keyboard", "direct-touch", "external-keyboard"],
   "mapping": {
     "bundle-defined-touch": {
       "source": "jsdos-bundle",
@@ -24,10 +24,22 @@
       "target": "dos-keyboard",
       "fallbackOnly": true
     },
+    "direct-touch": {
+      "source": "app-pointer-overlay",
+      "target": "dos-mouse",
+      "coordinates": "letterboxed-normalized",
+      "longPressRightClick": true
+    },
     "external-keyboard": {
       "source": "android-keyboard",
       "target": "dos-keyboard"
     }
+  },
+  "directTouch": {
+    "mouseButton": 0,
+    "rightClickButton": 1,
+    "longPressMs": 500,
+    "movementThreshold": 8
   },
   "fallbackControls": [
     { "id": "up", "label": "▲", "keyCode": 265, "group": "dpad", "column": 2, "row": 1 },

@@ -73,6 +73,18 @@ body {
   display: none;
 }
 
+#direct-touch {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: transparent;
+  touch-action: none;
+}
+
+#direct-touch[hidden] {
+  display: none;
+}
+
 .touch-cluster {
   display: grid;
   gap: 7px;

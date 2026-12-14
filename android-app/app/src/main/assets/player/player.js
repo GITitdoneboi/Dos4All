@@ -1,11 +1,18 @@
+import { createTouchMouseController, fitLetterboxedRect } from "./touch-mouse.js";
+
 const errorNode = document.getElementById("player-error");
 const titleNode = document.getElementById("game-title");
+const touchFallback = document.getElementById("touch-fallback");
+const directTouch = document.getElementById("direct-touch");
+const controlsButton = document.getElementById("controls-button");
+const pointerButton = document.getElementById("pointer-button");
 const database = "dos4all-player";
 const storeName = "game-saves";
 let dosPlayer = null;
 let commandInterface = null;
 let paused = false;
 let touchProfile = null;
+let touchMouseController = null;
 const pressedPointers = new Map();
 const pressedKeyCounts = new Map();
 
@@ -28,6 +35,16 @@ async function loadTouchProfile() {
       throw new Error("The packaged fallback touch profile contains an invalid control.");
     }
     ids.add(control.id);
+  }
+  const directTouchProfile = profile.directTouch;
+  if (!Array.isArray(profile.inputModes) || !profile.inputModes.includes("direct-touch") ||
+      !directTouchProfile || directTouchProfile.mouseButton !== 0 ||
+      directTouchProfile.rightClickButton !== 1 ||
+      !Number.isInteger(directTouchProfile.longPressMs) ||
+      directTouchProfile.longPressMs < 250 || directTouchProfile.longPressMs > 1500 ||
+      !Number.isFinite(directTouchProfile.movementThreshold) ||
+      directTouchProfile.movementThreshold <= 0) {
+    throw new Error("The packaged direct-touch profile is invalid.");
   }
   touchProfile = profile;
   return touchProfile;
@@ -84,6 +101,13 @@ function releaseAllKeys() {
   pressedKeyCounts.clear();
 }
 
+function hideDirectTouch() {
+  touchMouseController?.releaseAll();
+  touchMouseController = null;
+  directTouch.hidden = true;
+  pointerButton.textContent = "Pointer";
+}
+
 document.addEventListener("pointerdown", (event) => {
   const button = event.target.closest("[data-key-code]");
   if (!button) return;
@@ -93,7 +117,33 @@ document.addEventListener("pointerdown", (event) => {
 });
 document.addEventListener("pointerup", (event) => releasePointer(event.pointerId));
 document.addEventListener("pointercancel", (event) => releasePointer(event.pointerId));
-window.addEventListener("blur", releaseAllKeys);
+directTouch.addEventListener("pointerdown", (event) => {
+  if (!touchMouseController) return;
+  event.preventDefault();
+  directTouch.setPointerCapture(event.pointerId);
+  touchMouseController.pointerDown(
+    event.pointerId,
+    event.clientX,
+    event.clientY,
+    event.pointerType,
+    event.button
+  );
+});
+directTouch.addEventListener("pointermove", (event) => {
+  if (!touchMouseController) return;
+  event.preventDefault();
+  touchMouseController.pointerMove(event.pointerId, event.clientX, event.clientY);
+});
+directTouch.addEventListener("pointerup", (event) => {
+  touchMouseController?.pointerUp(event.pointerId, event.clientX, event.clientY);
+});
+directTouch.addEventListener("pointercancel", (event) => {
+  touchMouseController?.pointerUp(event.pointerId, event.clientX, event.clientY);
+});
+window.addEventListener("blur", () => {
+  releaseAllKeys();
+  touchMouseController?.releaseAll();
+});
 
 function openSaveDatabase() {
   return new Promise((resolve, reject) => {
@@ -136,6 +186,7 @@ async function saveOperation(mode, key, value) {
 
 async function stop() {
   releaseAllKeys();
+  hideDirectTouch();
   if (dosPlayer) {
     const current = dosPlayer;
     dosPlayer = null;
@@ -143,8 +194,8 @@ async function stop() {
   }
   paused = false;
   commandInterface = null;
-  document.getElementById("touch-fallback").hidden = true;
-  document.getElementById("controls-button").textContent = "Controls";
+  touchFallback.hidden = true;
+  controlsButton.textContent = "Controls";
   document.getElementById("pause-menu").hidden = true;
   document.getElementById("pause-button").textContent = "Pause";
   document.getElementById("player").replaceChildren();
@@ -156,8 +207,9 @@ function setPaused(value) {
   paused = Boolean(value);
   if (paused) {
     releaseAllKeys();
-    document.getElementById("touch-fallback").hidden = true;
-    document.getElementById("controls-button").textContent = "Controls";
+    hideDirectTouch();
+    touchFallback.hidden = true;
+    controlsButton.textContent = "Controls";
   }
   dosPlayer.setPaused(paused);
   document.getElementById("pause-menu").hidden = !paused;
@@ -167,24 +219,55 @@ function setPaused(value) {
 async function toggleControls() {
   try {
     if (!dosPlayer || paused) return;
-    const container = document.getElementById("touch-fallback");
-    if (!container.hidden) {
+    if (!touchFallback.hidden) {
       releaseAllKeys();
-      container.hidden = true;
-      document.getElementById("controls-button").textContent = "Controls";
+      touchFallback.hidden = true;
+      controlsButton.textContent = "Controls";
       return;
     }
     if (!commandInterface) {
       throw new Error("The game input interface is not ready yet.");
     }
     const profile = await loadTouchProfile();
+    hideDirectTouch();
     renderTouchControls(profile);
-    container.hidden = false;
-    document.getElementById("controls-button").textContent = "Hide controls";
+    touchFallback.hidden = false;
+    controlsButton.textContent = "Hide controls";
   } catch (error) {
     errorNode.textContent = error?.message || "Could not load touch controls.";
     errorNode.hidden = false;
     console.error("Dos4All touch controls failed", error);
+  }
+}
+
+async function toggleDirectTouch() {
+  try {
+    if (!dosPlayer || paused) return;
+    if (!directTouch.hidden) {
+      hideDirectTouch();
+      return;
+    }
+    if (!commandInterface) {
+      throw new Error("The game input interface is not ready yet.");
+    }
+    const profile = await loadTouchProfile();
+    releaseAllKeys();
+    touchFallback.hidden = true;
+    controlsButton.textContent = "Controls";
+    touchMouseController = createTouchMouseController(
+      commandInterface,
+      () => {
+        const bounds = document.getElementById("player").getBoundingClientRect();
+        return fitLetterboxedRect(bounds, commandInterface.width(), commandInterface.height());
+      },
+      profile.directTouch
+    );
+    directTouch.hidden = false;
+    pointerButton.textContent = "Hide pointer";
+  } catch (error) {
+    errorNode.textContent = error?.message || "Could not load direct-touch controls.";
+    errorNode.hidden = false;
+    console.error("Dos4All direct-touch controls failed", error);
   }
 }
 
@@ -270,6 +353,9 @@ window.Dos4AllPlayer = {
   },
   toggleControls() {
     return toggleControls();
+  },
+  toggleDirectTouch() {
+    return toggleDirectTouch();
   },
   saveProgress() {
     return saveProgress();

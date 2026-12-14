@@ -51,6 +51,10 @@ flowchart LR
 - Cache/downloaded bundle bytes and per-game save data are separate stores.
   Removing a cached game must not delete its saves unless the user explicitly
   chooses that action.
+- The default control profile preserves bundle-defined js-dos layers and adds
+  optional app-level keyboard and direct-touch mouse modes. Pointer input is
+  normalized against the letterboxed game viewport; paddle, external gamepad
+  mapping, and per-game control overrides remain future work.
 - Online catalogue availability is not a grant to download, cache, or
   redistribute the game. Provider rights and game-content rights are separate
   capability checks.

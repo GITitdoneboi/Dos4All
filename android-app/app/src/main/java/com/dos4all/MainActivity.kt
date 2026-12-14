@@ -709,7 +709,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun returnToLibrary() {
-            runOnUiThread { returnToLibrary() }
+            runOnUiThread { this@MainActivity.returnToLibrary() }
         }
     }
 

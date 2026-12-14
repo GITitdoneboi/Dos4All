@@ -21,7 +21,7 @@ Provider research and supported interfaces are in
 | Commercial game compatibility | Not verified | No third-party game bundle was used |
 | Pause/resume UI | Smoke-tested on Android 15 x86_64 emulator | Player paused and resumed with the synthetic bundle |
 | Save-progress action | Smoke-tested on Android 15 x86_64 emulator | js-dos save action returned feedback; no changed game files were available to test persistence |
-| Fallback touch controls | UI smoke-tested on Android 15 x86_64 emulator | JSON profile loaded and controls toggled; game response to key events is not verified |
+| Fallback touch controls | UI smoke-tested on Android 15 x86_64 emulator | Virtual-key and pointer modes loaded and toggled; direct-touch mapping/gesture unit tests pass; game response to input is not verified |
 | Audio, save persistence with changed files, performance | Not verified | Requires a compatible game that changes files and broader device testing |
 | Online providers and downloads | In progress | The Internet Archive read API is the first provider; no game download is enabled without per-item rights and bundle checks |
 | Release APK | Not available | Current 13 MiB artifact is a debug/test APK, not suitable for release distribution |

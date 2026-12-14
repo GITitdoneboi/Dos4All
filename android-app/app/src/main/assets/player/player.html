@@ -13,11 +13,13 @@
     <button id="back-button" type="button" onclick="window.Dos4All.returnToLibrary()">Library</button>
     <span id="game-title">Dos4All</span>
     <button id="controls-button" type="button" onclick="window.Dos4AllPlayer.toggleControls()">Controls</button>
+    <button id="pointer-button" type="button" onclick="window.Dos4AllPlayer.toggleDirectTouch()">Pointer</button>
     <button id="pause-button" type="button" onclick="window.Dos4AllPlayer.togglePause()">Pause</button>
   </header>
   <main id="player-container">
     <div id="player"></div>
     <div id="touch-fallback" aria-label="Fallback touch controls" hidden></div>
+    <div id="direct-touch" aria-label="Direct touch mouse" hidden></div>
     <div id="player-error" role="alert" hidden></div>
     <section id="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
       <div id="pause-panel">

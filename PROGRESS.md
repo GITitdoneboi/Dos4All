@@ -1,8 +1,9 @@
 # Dos4All progress
 
 The single-app library scope and “Dos4All” name replace the earlier per-game
-APK-generator plan. Previous verified baseline commits and optional native
-research are preserved. Legacy packager/GUI code is not being extended.
+APK-generator plan. Previous verified baseline commits remain in history; the
+legacy packager and Windows GUI files have been removed from the active tree.
+The WhereQ native baseline remains available only as an optional reference.
 
 1. **Research provider interfaces — complete.** Official js-dos docs, DOS.Zone
    public pages/robots rules, Internet Archive Search/Metadata APIs, and
@@ -26,16 +27,24 @@ research are preserved. Legacy packager/GUI code is not being extended.
    performance evidence. The Retroid Pocket 6 accepted a fresh APK install,
    but its lock screen remained active, so no physical UI/gameplay result is
    claimed. Temporary fixture files were removed.
-5. **First online provider — planned: Internet Archive APIs.** Search and
-   metadata APIs are documented; per-item rights and bundle compatibility must
-   gate acquisition/launch. DOS.Zone and other sites remain link-only pending
-   supported catalogue interfaces and content permissions.
-6. **Catalogue UI, filters, deduplication, and one-tap launch — not started.**
-7. **Touch controls and per-game overrides — not started in the new app.**
-8. **Permitted downloads, storage policy, and offline launch — not started.**
-9. **Favourites, recents, and additional providers — not started.**
-10. **UI/performance validation and optional native comparison — not started.**
-11. **Signed installable Dos4All APK — not started.** The current artifact is a
+5. **First online provider — initial Internet Archive search implemented.**
+   The documented Advanced Search API returns source-linked metadata. Provider
+   parsing, input bounds, HTTP errors, and non-acquisition capabilities have
+   focused JVM tests; a live Hexxagon query confirmed the API response shape.
+   Rights remain unverified and bundle downloads are disabled.
+6. **Initial catalogue UI — implemented, broader discovery incomplete.** The
+   home screen supports title search, paginated result cards, metadata and
+   item-specific rights notices, and opening source pages. Genre/year filters,
+   artwork, sorting, favourites, and recent/popular sections are not yet
+   implemented.
+7. **Provider one-tap launch — not enabled.** Local imported bundles have a
+   Play action; Archive entries open at the provider because direct bundle
+   acquisition and item rights are not yet established.
+8. **Touch controls and per-game overrides — not started in the new app.**
+9. **Permitted downloads, storage policy, and offline launch — not started.**
+10. **Favourites, recents, and additional providers — not started.**
+11. **UI/performance validation and optional native comparison — not started.**
+12. **Signed installable Dos4All APK — not started.** The current artifact is a
    debug APK; release signing and distribution checks remain future work.
 
 Research and licensing details are in `documentation/PROVIDER_COMPATIBILITY.md`

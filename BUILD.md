@@ -1,9 +1,11 @@
-# Building DOS2Android
+# Dos4All build and verification
 
-## Baseline status
+## Optional native reference baseline
 
-The current verified baseline is the unmodified WhereQ-DOSBox source at
+The preserved WhereQ-DOSBox reference is the unmodified source at
 `1c9a6f995a238fd64666422f52660e9efc48edd6` (release `1.0.0.27`).
+It is not the current Dos4All player; the active Android app packages js-dos
+locally as described below.
 
 On 2026-12-14, this Windows host successfully built:
 
@@ -53,7 +55,10 @@ To inspect a prepared machine without downloading anything:
 .\build-tools\Bootstrap-AndroidSdk.ps1 -VerifyOnly
 ```
 
-## Native build
+## Optional native reference build
+
+These commands build the preserved WhereQ-DOSBox reference app, not the current
+Dos4All player.
 
 Build the required production ABI:
 
@@ -73,7 +78,7 @@ downloads SDL2 only when absent and checks its SHA-256 against the pinned
 Gradle stages every native ABI already present below `build\android`; on a
 fresh machine, only the ABIs passed to the script are present.
 
-## Original APK
+## Optional native reference APK
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot'
@@ -106,10 +111,12 @@ The runtime source is checked out at
 in ignored `build\dos4all-runtime`. The APK is written to
 `android-app\app\build\outputs\apk\debug\app-debug.apk`. Current tests cover
 complete-bundle validation, unsafe ZIP paths, import cleanup, and duplicate
-content. A successful build alone does not establish game compatibility or
-device performance.
+content, along with Internet Archive search parsing, query encoding, provider
+capabilities, input validation, and HTTP errors. A live Hexxagon search
+confirmed the documented Advanced Search response shape. A successful build
+alone does not establish game compatibility or device performance.
 
-## ARM64 artifact checks
+## Optional native ARM64 artifact checks
 
 Use the NDK LLVM tools:
 
@@ -122,7 +129,7 @@ $ndk = "$env:ANDROID_HOME\ndk\30.0.16248370\toolchains\llvm\prebuilt\windows-x86
 Expected ELF header: `ELF64`, `AArch64`. Expected exports include `SDL_main`
 and `JNI_OnLoad`.
 
-## Android emulator check
+## Optional native emulator check
 
 ```powershell
 $sdk = "$env:LOCALAPPDATA\Android\Sdk"
@@ -146,50 +153,3 @@ In another PowerShell session:
 
 Do not use `-no-window` for this baseline test: the current SDL port lost its
 surface during the emulator's initial landscape rotation in that mode.
-
-## Legacy standalone APK workflow (not Dos4All packaging)
-
-The following archived workflow builds a separate APK per game. It is not the
-active Dos4All product path, which is one universal library application.
-
-The first Windows PowerShell packager accepts a game directory, ZIP, or
-`.jsdos` ZIP bundle. It normalizes files, rejects unsupported DOSBox settings,
-copies the runtime template into an isolated build directory, embeds the game,
-and produces a signed debug APK plus a JSON build report:
-
-```powershell
-$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot'
-.\packager\Package-DosGame.ps1 `
-  -InputPath 'C:\Games\MyGame' `
-  -GameId my-game `
-  -Title 'My DOS Game' `
-  -Abis arm64-v8a,x86_64
-```
-
-Outputs are written to `output\<GameId>\`. The Android application ID is
-derived from the game ID unless `-ApplicationId` is supplied. The package
-embeds the selected control-profile JSON and applies its `runtimeDefaults`
-(`gameMode` and `dpad`) to that game's initial touch layout. The profile's
-relative-mouse `mouseSensitivity` is also applied to the trackball. Other
-coordinate and `mapping` declarations are not yet interpreted by the runtime.
-The importer supports only its documented DOSBox config subset and
-rejects custom `[autoexec]` commands; see its JSON report for unsupported
-features.
-
-Release packaging requires explicit `WHEREQ_RELEASE_KEYSTORE`,
-`WHEREQ_RELEASE_STORE_PASS`, `WHEREQ_RELEASE_ALIAS`, and
-`WHEREQ_RELEASE_KEY_PASS` environment variables:
-
-```powershell
-.\packager\Package-DosGame.ps1 `
-  -InputPath 'C:\Games\MyGame.zip' `
-  -GameId my-game `
-  -Title 'My DOS Game' `
-  -Release
-```
-
-Do not pass signing secrets as command-line arguments or commit them. This
-initial workflow does not establish support for all DOS games or complete
-`.jsdos` compatibility. The separate Tkinter GUI is documented in
-[`gui/README.md`](gui/README.md). Test generated APKs with fresh device package
-IDs; keep Android permission prompts under the user's control.

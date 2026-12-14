@@ -6,8 +6,10 @@
   Android DOS game library and player.
 - Researched documented provider APIs, `.jsdos` bundle/player integration,
   mobile controls, persistence hooks, and provider/content-rights boundaries.
-- Preserved earlier native and generator commits as legacy evidence; no
-  standalone game APK packaging or Windows GUI work is being extended.
+- Removed the legacy per-game packager and Windows GUI from the active tree;
+  their earlier commits remain in Git history.
+- Added the initial Dos4All local-bundle importer, offline js-dos WebView
+  runtime build, and synthetic emulator launch verification.
 - Added an unmodified, versioned WhereQ-DOSBox 1.0.0.27 source baseline.
 - Recorded GPL-2.0 provenance and reference-project licensing/capability
   research.

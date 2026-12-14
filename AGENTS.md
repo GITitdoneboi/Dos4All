@@ -29,8 +29,8 @@
   actually tested; distinguish it from emulator results.
 - Record real benchmark evidence with tool versions, host, ABI, and device
   type. Never infer performance from compilation.
-- The legacy `packager/` and `gui/` work is historical context; do not extend
-  per-game APK packaging or the standalone Windows GUI under the current scope.
+- Do not add a per-game APK generator or standalone Windows GUI. The product is
+  one universal Android library application.
 - Commit only verified milestones. Include the
   `Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>`
   trailer unless the user asks otherwise.

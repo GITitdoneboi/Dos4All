@@ -1,72 +1,35 @@
-# Legacy DOS2Android compatibility evidence
+# Dos4All compatibility evidence
 
-This file records the earlier per-game APK generator/native-runtime baseline.
-It is not verification of the new Dos4All single-app library product. Current
-provider/runtime findings are in
+This matrix separates current Dos4All evidence from the optional native
+WhereQ-DOSBox reference. Compile success is not a game-compatibility result.
+Provider research and supported interfaces are in
 [documentation/PROVIDER_COMPATIBILITY.md](documentation/PROVIDER_COMPATIBILITY.md).
 
-## Verification matrix
+## Current Dos4All app
 
-| Scope | Status | Evidence |
+| Capability | Status | Evidence and limits |
 |---|---|---|
-| WhereQ source build, ARM64 | Verified | NDK r30 produced ELF64 AArch64 `libdosbox.so`; exports `SDL_main` and `JNI_OnLoad` |
-| Original Gradle APK | Verified | `:app:assembleDebug` succeeded for `com.whereq.dosbox` |
-| Original unit tests | Verified | `:app:testDebugUnitTest` succeeded |
-| APK signing | Verified | `apksigner verify` accepted v1 and v2 debug signatures |
-| Android emulator execution | Verified, x86_64 only | Android 15 Pixel 6 x86_64 AVD remained in `WhereqDosboxActivity`; DOS prompt and touch keyboard were visible |
-| Universal standalone APK | Verified, synthetic input only | ARM64 and x86_64 native libraries included; package ID and debug signature checked |
-| Packaged first launch | Verified, synthetic input only | Embedded batch game installed on first launch; DOSBox loaded its config and rendered a frame |
-| Physical ARM64 execution | Verified, Retroid Pocket 6 | Android 13 device loaded `lib/arm64/libdosbox.so`; DOSBox configuration and first frame logged |
-| ZIP/directory importer | Partially verified | Seven Python tests pass for normalization, config validation, and unsafe archive cases |
-| `.jsdos` import | Initial adapter only | Synthetic ZIP-shaped `.jsdos` test passes; real bundles and format edge cases remain unverified |
-| Touch-profile defaults | Partially verified | `POINT`, `WASD`, and relative-mouse sensitivity are profile-backed; other coordinate mapping declarations remain unapplied |
-| Windows GUI | Initial implementation | Tkinter frontend delegates to the PowerShell CLI; compile and slug tests pass, end-to-end GUI interaction not tested |
-| Release signing | Not tested | Smoke build used the debug key; no release credentials were supplied |
-| Save persistence in packaged games | Not verified by DOS2Android | Upstream has per-game files and save-state support; generated-game save lifecycle needs tests |
-| Alien Carnage assets | Not bundled | The linked freeware license prohibits using game materials in other projects; rightsholder permission is needed |
+| Android app identity | Verified | One package ID, `com.dos4all.library`; no per-game packages |
+| Local `.jsdos` import | Verified | Complete ZIP accepted only with `.jsdos/dosbox.conf`; size, expanded bytes, entry count, and unsafe paths are checked |
+| Duplicate detection | Verified | Imported bytes receive a SHA-256 identity; repeated content reuses the library entry |
+| Bundled runtime | Verified | js-dos 8.5.4 and emulators 8.5.3 are generated from pinned source and packaged as local JS/WASM assets |
+| Synthetic game launch | Verified on Android 15 x86_64 emulator | Temporary DOS program imported and displayed; emulator Wi-Fi and mobile data were disabled during relaunch |
+| Library persistence | Verified on Android 15 x86_64 emulator | Imported test entry survived app force-stop/restart |
+| Retroid Pocket 6 | Partial install evidence only | Android 13/arm64-v8a accepted a fresh APK install and activity start; lock screen remained active, so UI/gameplay was not tested |
+| Commercial game compatibility | Not verified | No third-party game bundle was used |
+| Audio, save persistence, touch input, performance | Not verified | Player save hooks and default js-dos controls exist, but these behaviors need game/device tests |
+| Online providers and downloads | In progress | The Internet Archive read API is the first provider; no game download is enabled without per-item rights and bundle checks |
+| Release APK | Not available | Current 13 MiB artifact is a debug/test APK, not suitable for release distribution |
 
-## Reference findings
+## Optional native reference backend
 
-### WhereQ-DOSBox
+The preserved WhereQ-DOSBox baseline was previously built for ARM64 and
+x86_64, and the original native application was smoke-tested on an Android 15
+x86_64 emulator and Retroid Pocket 6. Those results apply only to the
+WhereQ-based reference build; they do not establish Dos4All runtime behavior.
+See [BUILD.md](BUILD.md) and `android-runtime/UPSTREAM.md`.
 
-- Native Android DOSBox + SDL2 runtime in `libdosbox.so`.
-- GPL-2.0.
-- Gradle/Kotlin Android layer with AndroidX and coroutines.
-- Supports ARM64, ARMv7, and x86_64 builds.
-- Existing ZIP bundle workflow, touch keyboard, direct touch mouse, external
-  keyboard, save states, immersive mode, and remappable controls.
-- Selected as the production base because the emulator and app are already
-  native and the runtime does not depend on a browser or CDN.
-
-### js-dos / DOS.Zone
-
-- js-dos 8.5.4 is a GPL-2.0 browser/Node frontend for WebAssembly DOSBox and
-  DOSBox-X backends.
-- DOS.Zone confirms mobile and offline browser packaging as a use case.
-- Useful for `.jsdos` structure and profile research, not selected as the native
-  Android runtime because the requirement is an offline native APK and
-  WhereQ already satisfies the emulator layer.
-
-### DOS Browser Player
-
-- GPL-2.0-only TypeScript wrapper pinned to js-dos/emulators packages.
-- Strong reference for bundle identity, checksum-pinned runtimes, local saves,
-  backup validation, and game profiles.
-- Browser-only, so not an Android emulator replacement.
-
-### DOSBox Pure
-
-- GPL-2.0-or-later libretro core; active upstream is on Codeberg.
-- Strong reference for direct ZIP mounting, save-delta files, touch mouse
-  modes, joystick mappings, DOSBox config loading, and automated gamepad
-  detection.
-- Not selected as the first runtime because it introduces a libretro frontend
-  dependency, while WhereQ already has a complete standalone SDL Android app.
-
-## Known baseline limitation
-
-The x86_64 emulator test requires a visible emulator surface. In `-no-window`
-mode the original SDL app lost its window during the initial orientation change
-and logged `Could not set windowed video mode ... Invalid window`. This does not
-establish a physical-device failure and has not been generalized beyond that
-test mode.
+The current app is based on js-dos in a local WebView, not the native reference.
+The js-dos v8 mobile documentation marks mobile support as work in progress;
+v7 mobile configurations are supported by the v8 player, but real-game
+compatibility and physical-device input still require validation.

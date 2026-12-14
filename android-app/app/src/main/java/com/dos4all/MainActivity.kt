@@ -2,10 +2,13 @@ package com.dos4all
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
+import android.text.TextUtils
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -14,12 +17,16 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import com.dos4all.providers.CatalogEntry
+import com.dos4all.providers.CatalogPage
+import com.dos4all.providers.InternetArchiveProvider
 import java.io.ByteArrayInputStream
 import java.io.File
 import org.json.JSONObject
@@ -30,10 +37,16 @@ class MainActivity : Activity() {
     private lateinit var player: android.webkit.WebView
     private lateinit var library: LocalGameLibrary
     private lateinit var bundleDirectory: File
+    private lateinit var archiveQuery: EditText
+    private lateinit var archiveResults: LinearLayout
+    private lateinit var localGames: LinearLayout
+    private val archiveProvider = InternetArchiveProvider()
     private var playerReady = false
     private var activeGame: LocalGame? = null
     private var pendingGame: LocalGame? = null
     private var importMessage: TextView? = null
+    private var currentArchiveQuery = ""
+    private var archiveSearchGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,6 +67,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        archiveSearchGeneration++
         if (::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
             player.destroy()
@@ -83,13 +97,51 @@ class MainActivity : Activity() {
         importButton.setOnClickListener { openBundlePicker() }
         column.addView(importButton, margin(bottom = 20))
 
+        column.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
+        column.addView(text(
+            "Search DOS records; results open on archive.org. Rights are item-specific, so in-app downloads are disabled.",
+            14f,
+            0xFFAAB3C1.toInt()
+        ), margin(top = 8, bottom = 8))
+        val searchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        archiveQuery = EditText(this).apply {
+            hint = "Search game titles"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            setTextColor(0xFFF4F6FA.toInt())
+            setHintTextColor(0xFF8F9AAA.toInt())
+            setPadding(dp(12), 0, dp(12), 0)
+            setBackgroundColor(0xFF1C232D.toInt())
+            setOnEditorActionListener { _, _, _ ->
+                searchArchive()
+                true
+            }
+        }
+        searchRow.addView(archiveQuery, LinearLayout.LayoutParams(0, dp(52), 1f))
+        val searchButton = button("Search")
+        searchButton.setOnClickListener { searchArchive() }
+        searchRow.addView(searchButton, LinearLayout.LayoutParams(dp(96), dp(52)).apply {
+            setMargins(dp(8), 0, 0, 0)
+        })
+        column.addView(searchRow, margin(bottom = 8))
+        archiveResults = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        column.addView(archiveResults, margin(bottom = 20))
+
         column.addView(text("YOUR LIBRARY", 12f, 0xFF75D6C1.toInt(), bold = true))
         importMessage = text(
-            "Local bundles stay on this device. Online catalogues are being added.",
+            "Complete local .jsdos bundles stay on this device.",
             14f,
             0xFF8F9AAA.toInt()
         )
         column.addView(importMessage, margin(top = 12, bottom = 8))
+        localGames = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        column.addView(localGames)
         return scroll
     }
 
@@ -151,8 +203,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshLibrary() {
-        val column = (home as ScrollView).getChildAt(0) as LinearLayout
-        while (column.childCount > 5) column.removeViewAt(5)
+        localGames.removeAllViews()
         val games = try {
             library.all()
         } catch (e: Exception) {
@@ -160,7 +211,7 @@ class MainActivity : Activity() {
             emptyList()
         }
         if (games.isEmpty()) {
-            column.addView(text(
+            localGames.addView(text(
                 "No games yet. Import a complete .jsdos bundle to get started.",
                 16f,
                 0xFFD4DAE3.toInt()
@@ -179,7 +230,106 @@ class MainActivity : Activity() {
             val play = button("Play")
             play.setOnClickListener { playGame(game) }
             card.addView(play)
-            column.addView(card, margin(top = 8))
+            localGames.addView(card, margin(top = 8))
+        }
+    }
+
+    private fun searchArchive(page: Int = 1) {
+        val query = if (page == 1) archiveQuery.text.toString().trim() else currentArchiveQuery
+        if (query.isBlank()) {
+            archiveResults.removeAllViews()
+            archiveResults.addView(text("Enter a game title to search.", 14f, 0xFFD4DAE3.toInt()))
+            return
+        }
+
+        currentArchiveQuery = query
+        val generation = ++archiveSearchGeneration
+        archiveResults.removeAllViews()
+        archiveResults.addView(text("Searching Internet Archive…", 14f, 0xFFAAB3C1.toInt()))
+        Thread({
+            try {
+                val result = archiveProvider.search(query, page, ARCHIVE_PAGE_SIZE)
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
+                        showArchiveResults(result)
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
+                        archiveResults.removeAllViews()
+                        archiveResults.addView(text(
+                            "Internet Archive search failed: ${e.message ?: e.javaClass.simpleName}",
+                            14f,
+                            0xFFFFB4A9.toInt()
+                        ))
+                    }
+                }
+            }
+        }, "dos4all-archive-search").start()
+    }
+
+    private fun showArchiveResults(page: CatalogPage) {
+        archiveResults.removeAllViews()
+        archiveResults.addView(text(
+            "${page.totalResults} records · page ${page.page}",
+            12f,
+            0xFF8F9AAA.toInt()
+        ), margin(bottom = 8))
+        if (page.entries.isEmpty()) {
+            archiveResults.addView(text("No matching DOS titles were found.", 14f, 0xFFD4DAE3.toInt()))
+        }
+        page.entries.forEach { entry ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                setBackgroundColor(0xFF1C232D.toInt())
+            }
+            card.addView(text(entry.title, 17f, 0xFFF4F6FA.toInt(), bold = true))
+            val metadata = listOfNotNull(entry.creator, entry.year).joinToString(" · ")
+            if (metadata.isNotBlank()) {
+                card.addView(text(metadata, 12f, 0xFF9CA8B7.toInt()), margin(top = 4))
+            }
+            entry.description?.let { description ->
+                card.addView(text(description, 13f, 0xFFD4DAE3.toInt()).apply {
+                    maxLines = 3
+                    ellipsize = TextUtils.TruncateAt.END
+                }, margin(top = 8))
+            }
+            val rightsNote = entry.rightsLabel?.let { "Rights metadata: $it · not verified" }
+                ?: "Rights not assessed · in-app download disabled"
+            card.addView(text(rightsNote, 12f, 0xFFFFD18A.toInt()), margin(top = 8, bottom = 8))
+            val open = button("Open on Internet Archive")
+            open.setOnClickListener { openArchivePage(entry) }
+            card.addView(open)
+            archiveResults.addView(card, margin(bottom = 8))
+        }
+
+        if (page.page > 1 || page.page.toLong() * page.pageSize < page.totalResults) {
+            val pager = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            if (page.page > 1) {
+                val previous = button("Previous")
+                previous.setOnClickListener { searchArchive(page.page - 1) }
+                pager.addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            if (page.page.toLong() * page.pageSize < page.totalResults) {
+                val next = button("Next")
+                next.setOnClickListener { searchArchive(page.page + 1) }
+                pager.addView(next, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    if (page.page > 1) setMargins(dp(8), 0, 0, 0)
+                })
+            }
+            archiveResults.addView(pager, margin(top = 8))
+        }
+    }
+
+    private fun openArchivePage(entry: CatalogEntry) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(entry.sourceUrl)))
+        } catch (e: ActivityNotFoundException) {
+            showError("Could not open Internet Archive", e)
         }
     }
 
@@ -375,5 +525,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_IMPORT = 41
+        private const val ARCHIVE_PAGE_SIZE = 20
     }
 }

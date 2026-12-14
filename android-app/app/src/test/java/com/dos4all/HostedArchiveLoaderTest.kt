@@ -50,12 +50,12 @@ class HostedArchiveLoaderTest {
     fun rejectsHttpErrorsAndOversizedDeclaredOrStreamedContent() {
         val directory = temporaryFolder.newFolder()
         val error = FakeConnection(ByteArray(0), status = 403)
-        val declared = FakeConnection(ByteArray(0), length = 32L * 1024 * 1024 + 1)
+        val declared = FakeConnection(ByteArray(0), length = 64L * 1024 * 1024 + 1)
         val streamed = FakeConnection(
             ByteArray(0),
             length = -1,
             stream = object : InputStream() {
-                private var remaining = 32 * 1024 * 1024 + 1
+                private var remaining = 64 * 1024 * 1024 + 1
                 override fun read(): Int = if (remaining-- > 0) 0 else -1
                 override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                     if (remaining == 0) return -1

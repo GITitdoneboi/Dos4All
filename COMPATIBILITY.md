@@ -18,7 +18,9 @@ Provider research and supported interfaces are in
 | Responsive library card layout | Verified on Android 15 x86_64 emulator | A single landscape card stayed within a bounded cover-grid width |
 | Favorites and recent filter | Verified on Android 15 x86_64 emulator | Favorite persisted across APK update/restart; launched game appeared in Recent |
 | Retroid Pocket 6 | Partial install evidence only | Android 13/arm64-v8a accepted the revised debug APK as an in-place update with matching SHA-256; lock screen remained active, so UI/gameplay was not tested |
-| Alien Carnage | Intro displayed on Android 15 x86_64 emulator | Published freeware ZIP and supplied startup settings launched in the local player; gameplay, audio and physical-device behavior remain unverified |
+| Alien Carnage | Title screen displayed on Android 15 x86_64 emulator via launcher | Published freeware ZIP and player-page startup settings launched in the local player; gameplay, audio and physical-device behavior remain unverified |
+| Captain Comic | Start menu displayed on Android 15 x86_64 emulator via launcher | Gameplay, audio and physical-device behavior unverified |
+| RGB Classic Games launcher | Parser survey of live site; 2 games launched on emulator | 376 catalog games; 347 compatible js-dos pages (14 batch startups unverified); 22 Boxedwine and 7 missing/broken pages reported as unsupported; Alien Force message verified |
 | Pause/resume UI | Smoke-tested on Android 15 x86_64 emulator | Player paused and resumed with the synthetic bundle |
 | Save-progress action | Smoke-tested on Android 15 x86_64 emulator | js-dos save action returned feedback; no changed game files were available to test persistence |
 | Fallback touch controls | UI smoke-tested on Android 15 x86_64 emulator | Virtual-key and pointer modes loaded and toggled; direct-touch mapping/gesture unit tests pass; game response to input is not verified |

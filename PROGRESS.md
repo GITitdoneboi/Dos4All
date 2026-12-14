@@ -32,13 +32,19 @@ The WhereQ native baseline remains available only as an optional reference.
    result is claimed. Temporary fixture files were removed.
 5. **Online providers — initial integrations.** Internet Archive's documented
    search API supports title/year search and browsing records marked for
-   DOSBox; results open on Archive. RGB Classic Games' published online
-   catalog remains available in a separate WebView. Its Alien Carnage test
-   fetches the published ZIP and launches it in the local js-dos player with
-   the site owner's supplied startup settings. The Android 15 x86_64 emulator
-   displayed the game's intro without the site interface. This online session
-   requires internet and does not yet save progress; audio, gameplay and
-   physical-device behavior remain unverified.
+   DOSBox; results open on Archive. RGB Classic Games (owner-authorized test)
+   now feeds a home-screen launcher: `online.html` is parsed into cards with
+   the site's screenshot and name, and each game's js-dos 6 player page is
+   parsed for its archive, `dosbox.conf` and startup command, then launched in
+   the local js-dos 8 player. A parser survey of the live site found 376
+   games: 347 with a compatible js-dos page (14 using multi-line batch
+   startups, unverified), 22 using the unsupported Boxedwine player, and 7
+   missing or broken pages; unsupported games show a clear message with an
+   "Open on site" option. On the Android 15 x86_64 emulator, Alien Carnage
+   reached its title screen and Captain Comic its start menu, and Alien Force
+   showed the Boxedwine message. Other games are parsed but not individually
+   verified. Online sessions require internet and do not yet save progress;
+   audio, gameplay and physical-device behavior remain unverified.
    Internet Archive bundle downloads remain disabled.
 6. **Initial catalogue UI — implemented, broader discovery incomplete.** The
    home screen supports title search, paginated result cards, metadata and
@@ -49,7 +55,7 @@ The WhereQ native baseline remains available only as an optional reference.
    Genre filtering, licensed artwork, and integrated discovery across providers remain
    incomplete; popularity is not invented.
 7. **Provider one-tap launch — partial.** Local bundles launch in the offline
-   player. RGB Classic Games' Alien Carnage action uses the local player with
+   player. RGB Classic Games launcher cards use the local player with
    session-only archive bytes; Archive entries open at the provider. No
    provider download is added to the offline library.
 8. **Fallback touch controls — partial.** Bundle-defined js-dos controls remain

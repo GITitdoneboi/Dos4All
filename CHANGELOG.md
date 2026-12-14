@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a home-screen "Play online" launcher for RGB Classic Games with site
+  screenshots, names, search, paging and random play; supported js-dos games
+  launch in the local player, and Boxedwine or broken pages report unsupported.
 - Added an Alien Carnage online test using the local player and supplied
   startup settings, plus configurable per-game Android gamepad mappings.
   Online-session saves and physical gamepad verification remain unavailable.

@@ -35,10 +35,17 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import com.dos4all.providers.CatalogEntry
 import com.dos4all.providers.CatalogPage
+import com.dos4all.providers.ClassicDosGame
+import com.dos4all.providers.ClassicDosGamesCatalog
 import com.dos4all.providers.ClassicDosGamesProvider
 import com.dos4all.providers.InternetArchiveProvider
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import android.widget.ImageView
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.util.concurrent.Executors
 import org.json.JSONObject
 
 class MainActivity : Activity(), InputManager.InputDeviceListener {
@@ -63,9 +70,23 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var activeGame: LocalGame? = null
     private var pendingGame: LocalGame? = null
     @Volatile private var hostedArchive: ByteArray? = null
+    @Volatile private var hostedArchiveName: String? = null
+    private var pendingHostedLaunch: HostedLaunch? = null
     private var activeHostedGame = false
     private var pendingHostedGame = false
     private var hostedLoadGeneration = 0
+    private lateinit var classicQuery: EditText
+    private lateinit var classicStatus: TextView
+    private lateinit var classicGrid: GridLayout
+    private lateinit var classicPager: LinearLayout
+    private val classicCatalog = ClassicDosGamesCatalog(userAgent = "Dos4All/${BuildConfig.VERSION_NAME}")
+    private var classicGames: List<ClassicDosGame> = emptyList()
+    private var classicPage = 0
+    private var classicLoadGeneration = 0
+    private val thumbnailExecutor = Executors.newFixedThreadPool(4)
+    private val thumbnailCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
     private var importMessage: TextView? = null
     private var currentArchiveQuery = ""
     private var currentArchiveYear: Int? = null
@@ -90,11 +111,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         getSystemService(InputManager::class.java).registerInputDeviceListener(this, null)
         applyImmersiveMode(false)
         refreshLibrary()
+        loadClassicGames()
     }
 
     override fun onDestroy() {
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(this)
         archiveSearchGeneration++
+        classicLoadGeneration++
+        thumbnailExecutor.shutdownNow()
         hostedLoadGeneration++
         hostedArchive = null
         if (::player.isInitialized) {
@@ -126,30 +150,56 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         importButton.setOnClickListener { openBundlePicker() }
         column.addView(importButton, margin(bottom = 20))
 
-        column.addView(text("RGB CLASSIC GAMES", 12f, 0xFF75D6C1.toInt(), bold = true))
+        column.addView(text("PLAY ONLINE · RGB CLASSIC GAMES", 12f, 0xFF75D6C1.toInt(), bold = true))
         column.addView(text(
-            "Alien Carnage can start in Dos4All using the site's original ZIP. Other games open on the site.",
+            "Tap a game to start it in Dos4All's player using the site's own archive and startup settings.",
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
-        val classicBrowse = button("Browse RGB Classic Games online")
-        classicBrowse.setOnClickListener {
+        val classicSearchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        classicQuery = EditText(this).apply {
+            hint = "Search online games"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            setTextColor(0xFFF4F6FA.toInt())
+            setHintTextColor(0xFF8F9AAA.toInt())
+            setPadding(dp(12), 0, dp(12), 0)
+            setBackgroundColor(0xFF1C232D.toInt())
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    classicPage = 0
+                    showClassicGames()
+                }
+                override fun afterTextChanged(s: Editable?) = Unit
+            })
+        }
+        classicSearchRow.addView(classicQuery, LinearLayout.LayoutParams(0, dp(48), 1f))
+        val classicRandom = button("Random")
+        classicRandom.setOnClickListener {
+            classicGames.randomOrNull()?.let(::confirmClassicLaunch)
+        }
+        classicSearchRow.addView(
+            classicRandom,
+            LinearLayout.LayoutParams(dp(96), dp(48)).apply { setMargins(dp(6), 0, 0, 0) }
+        )
+        val classicSite = button("Site")
+        classicSite.setOnClickListener {
             openClassicDosGames(ClassicDosGamesProvider.onlineCatalogUrl)
         }
-        column.addView(classicBrowse, margin(bottom = 8))
-        val classicAlien = button("Play Alien Carnage in Dos4All")
-        classicAlien.setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("Online test session")
-                .setMessage(
-                    "Dos4All will load the original archive from RGB Classic Games using the site's " +
-                        "startup settings. Internet is required; saving progress in this mode is not yet supported."
-                )
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Play") { _, _ -> playHostedAlienCarnage() }
-                .show()
-        }
-        column.addView(classicAlien, margin(bottom = 20))
+        classicSearchRow.addView(
+            classicSite,
+            LinearLayout.LayoutParams(dp(72), dp(48)).apply { setMargins(dp(6), 0, 0, 0) }
+        )
+        column.addView(classicSearchRow, margin(bottom = 8))
+        classicStatus = text("Loading online games…", 13f, 0xFF8F9AAA.toInt())
+        column.addView(classicStatus, margin(bottom = 8))
+        classicGrid = GridLayout(this)
+        column.addView(classicGrid)
+        classicPager = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        column.addView(classicPager, margin(top = 8, bottom = 20))
 
         column.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
         column.addView(text(
@@ -284,7 +334,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .addPathHandler("/hosted/") { path ->
-                if (path == "alien-carnage.zip") {
+                if (path == hostedArchiveName) {
                     hostedArchive?.let {
                         WebResourceResponse("application/zip", null, ByteArrayInputStream(it))
                     }
@@ -619,29 +669,173 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         if (playerReady) launchPendingGame(game)
     }
 
-    private fun playHostedAlienCarnage() {
-        val generation = ++hostedLoadGeneration
-        importMessage?.text = "Loading Alien Carnage from RGB Classic Games..."
+    private fun loadClassicGames() {
+        val generation = ++classicLoadGeneration
+        classicStatus.text = "Loading online games…"
         Thread({
             try {
-                val bytes = HostedArchiveLoader(cacheDir).load(ClassicDosGamesProvider.alienCarnageArchiveUrl)
+                val games = classicCatalog.fetchGames()
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && generation == classicLoadGeneration) {
+                        classicGames = games
+                        classicPage = 0
+                        showClassicGames()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && generation == classicLoadGeneration) {
+                        classicStatus.text = "Could not load the online game list: " +
+                            (e.message ?: e.javaClass.simpleName) + ". Tap to retry."
+                        classicStatus.setOnClickListener { loadClassicGames() }
+                    }
+                }
+            }
+        }, "dos4all-classic-catalog").start()
+    }
+
+    private fun showClassicGames() {
+        if (!::classicGrid.isInitialized) return
+        classicGrid.removeAllViews()
+        classicPager.removeAllViews()
+        if (classicGames.isEmpty()) return
+        classicStatus.setOnClickListener(null)
+        val query = classicQuery.text.toString().trim()
+        val matches = classicGames.filter { it.title.contains(query, ignoreCase = true) }
+        val pageCount = ((matches.size + CLASSIC_PAGE_SIZE - 1) / CLASSIC_PAGE_SIZE).coerceAtLeast(1)
+        classicPage = classicPage.coerceIn(0, pageCount - 1)
+        classicStatus.text = if (matches.isEmpty()) {
+            "No online games match this search."
+        } else {
+            "${matches.size} online games · page ${classicPage + 1} of $pageCount · source: RGB Classic Games"
+        }
+        val columns = launcherColumnCount()
+        classicGrid.columnCount = columns
+        val contentWidthDp = (resources.configuration.screenWidthDp - 48).coerceAtLeast(1)
+        val cardWidth = dp(contentWidthDp / columns - 8)
+        matches.drop(classicPage * CLASSIC_PAGE_SIZE).take(CLASSIC_PAGE_SIZE).forEachIndexed { index, game ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(6), dp(6), dp(6), dp(8))
+                setBackgroundColor(0xFF1C232D.toInt())
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Play ${game.title}"
+                setOnClickListener { confirmClassicLaunch(game) }
+            }
+            val image = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(0xFF27343E.toInt())
+                contentDescription = "Screenshot of ${game.title}"
+            }
+            card.addView(image, LinearLayout.LayoutParams(-1, (cardWidth - dp(12)) * 3 / 4))
+            card.addView(text(game.title, 14f, 0xFFF4F6FA.toInt(), bold = true).apply {
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }, margin(top = 6))
+            card.addView(text("▶ Play · ${game.licenseClass}", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
+            classicGrid.addView(card, GridLayout.LayoutParams(
+                GridLayout.spec(index / columns),
+                GridLayout.spec(index % columns)
+            ).apply {
+                width = cardWidth
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            })
+            game.thumbnailUrl?.let { loadThumbnail(it, image) }
+        }
+        if (pageCount > 1) {
+            if (classicPage > 0) {
+                val previous = button("Previous")
+                previous.setOnClickListener { classicPage--; showClassicGames() }
+                classicPager.addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+            if (classicPage < pageCount - 1) {
+                val next = button("Next")
+                next.setOnClickListener { classicPage++; showClassicGames() }
+                classicPager.addView(next, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    if (classicPage > 0) setMargins(dp(8), 0, 0, 0)
+                })
+            }
+        }
+    }
+
+    private fun launcherColumnCount(): Int =
+        ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 150).coerceIn(2, 6)
+
+    private fun loadThumbnail(url: String, target: ImageView) {
+        target.tag = url
+        thumbnailCache.get(url)?.let {
+            target.setImageBitmap(it)
+            return
+        }
+        thumbnailExecutor.execute {
+            val bitmap = try {
+                classicCatalog.fetchThumbnail(url).let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            } catch (_: Exception) {
+                null
+            } ?: return@execute
+            thumbnailCache.put(url, bitmap)
+            runOnUiThread { if (target.tag == url) target.setImageBitmap(bitmap) }
+        }
+    }
+
+    private fun confirmClassicLaunch(game: ClassicDosGame) {
+        val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
+        if (preferences.getBoolean(ONLINE_NOTICE_ACCEPTED, false)) {
+            playClassicGame(game)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Online play")
+            .setMessage(
+                "Dos4All loads each game's original archive and startup settings from RGB Classic Games. " +
+                    "Internet is required, nothing is installed, and saving progress in this mode is not yet supported."
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Play") { _, _ ->
+                preferences.edit().putBoolean(ONLINE_NOTICE_ACCEPTED, true).apply()
+                playClassicGame(game)
+            }
+            .show()
+    }
+
+    private fun playClassicGame(game: ClassicDosGame) {
+        val generation = ++hostedLoadGeneration
+        classicStatus.text = "Loading ${game.title}…"
+        Thread({
+            try {
+                val launch = classicCatalog.fetchLaunch(game)
+                val bytes = HostedArchiveLoader(cacheDir).load(launch.archiveUrl)
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
+                        hostedArchiveName = "classic-${generation}.zip"
                         hostedArchive = bytes
+                        pendingHostedLaunch = HostedLaunch(
+                            archiveName = hostedArchiveName!!,
+                            gameId = "classicdosgames:${game.id}",
+                            title = "${game.title} - RGB Classic Games",
+                            dosboxConf = launch.dosboxConf
+                        )
                         activeHostedGame = true
                         pendingHostedGame = true
                         home.visibility = View.GONE
                         player.visibility = View.VISIBLE
                         applyImmersiveMode(true)
-                        importMessage?.text = "Complete local .jsdos bundles stay on this device."
+                        showClassicGames()
                         if (playerReady) launchPendingHostedGame()
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
-                        importMessage?.text = "Could not load the online game."
-                        showError("Could not load Alien Carnage", e)
+                        showClassicGames()
+                        AlertDialog.Builder(this)
+                            .setTitle("${game.title} can't start in Dos4All")
+                            .setMessage(e.message ?: e.javaClass.simpleName)
+                            .setNegativeButton("Close", null)
+                            .setPositiveButton("Open on site") { _, _ -> openClassicDosGames(game.playerPageUrl) }
+                            .show()
                     }
                 }
             }
@@ -650,12 +844,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun launchPendingHostedGame() {
         pendingHostedGame = false
+        val launch = pendingHostedLaunch ?: return
         player.evaluateJavascript(
             "window.Dos4AllPlayer && window.Dos4AllPlayer.launchHosted(" +
-                "${JSONObject.quote("https://appassets.androidplatform.net/hosted/alien-carnage.zip")}," +
-                "${JSONObject.quote("classicdosgames:alien-carnage-freeware")}," +
-                "${JSONObject.quote("Alien Carnage - RGB Classic Games")}," +
-                "${JSONObject.quote(ClassicDosGamesProvider.alienCarnageDosboxConf)})",
+                "${JSONObject.quote("https://appassets.androidplatform.net/hosted/${launch.archiveName}")}," +
+                "${JSONObject.quote(launch.gameId)}," +
+                "${JSONObject.quote(launch.title)}," +
+                "${JSONObject.quote(launch.dosboxConf)})",
             null
         )
     }
@@ -697,7 +892,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         pendingGame = null
         activeHostedGame = false
         pendingHostedGame = false
+        pendingHostedLaunch = null
         hostedArchive = null
+        hostedArchiveName = null
         home.visibility = View.VISIBLE
         applyImmersiveMode(false)
     }
@@ -927,7 +1124,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
         private const val REQUEST_IMPORT = 41
         private const val ARCHIVE_PAGE_SIZE = 20
+        private const val CLASSIC_PAGE_SIZE = 24
+        private const val PREFERENCES = "dos4all-online"
+        private const val ONLINE_NOTICE_ACCEPTED = "classic-online-notice-accepted"
     }
+
+    private data class HostedLaunch(
+        val archiveName: String,
+        val gameId: String,
+        val title: String,
+        val dosboxConf: String
+    )
 
     private enum class LibraryFilter(val label: String) {
         ALL("All"),

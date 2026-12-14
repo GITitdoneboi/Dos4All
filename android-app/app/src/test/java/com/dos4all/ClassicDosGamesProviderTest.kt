@@ -7,11 +7,12 @@ import org.junit.Test
 
 class ClassicDosGamesProviderTest {
     @Test
-    fun exposesProviderHostedPagesWithoutClaimingDownloadOrOfflineSupport() {
+    fun exposesOnlineLauncherWithoutClaimingDownloadOrOfflineSupport() {
         val provider = ClassicDosGamesProvider
         assertTrue(provider.capabilities.externalPlay)
         assertTrue(provider.capabilities.cleanPlayerLaunch)
-        assertFalse(provider.capabilities.search)
+        assertTrue(provider.capabilities.search)
+        assertTrue(provider.capabilities.artwork)
         assertFalse(provider.capabilities.bundleAcquisition)
         assertFalse(provider.capabilities.offlineLaunch)
     }

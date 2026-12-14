@@ -16,10 +16,14 @@ Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally. Internet
 Archive title/year search, paginated metadata cards, and source-page links are
 implemented; downloads remain disabled until item rights and bundle
-compatibility are verified. Dos4All can open RGB Classic Games' online catalog.
-For the owner's Alien Carnage test, it fetches the published archive for the
-current session and starts it in the local player using the supplied startup
-settings. This online test requires internet and does not yet save progress.
+compatibility are verified. The home screen shows a "Play online" launcher
+built from RGB Classic Games' online catalog (owner-authorized test), with
+each game's site screenshot and name. Tapping a card reads that game's js-dos
+player page, fetches the published archive for the current session, and starts
+it in the local player using the page's startup settings, without the site
+interface. Games using the site's Windows (Boxedwine) player or without a
+compatible js-dos page show a clear unsupported message. Online play requires
+internet and does not yet save progress.
 The local collection also has favorites, recent
 games, title search, sorting, and random play. Real-game validation remains in
 progress. A synthetic bundle has been imported and launched offline in the
@@ -29,7 +33,8 @@ and gestures have focused automated tests, but their effect in a game and save
 persistence with changed files remain unverified. A keyboard/pointer mode
 choice is saved per local game; automated persistence tests pass, and the
 emulator restored pointer mode after relaunching the same synthetic bundle.
-Alien Carnage's intro appeared in the local player on the Android emulator;
+Through the launcher, Alien Carnage reached its title screen and Captain Comic
+its start menu in the local player on the Android emulator;
 an injected controller Start press and release reached the js-dos keyboard API.
 Gamepad bindings can be changed per game, but the defaults are generic and
 physical gameplay and game-specific bindings remain unverified.

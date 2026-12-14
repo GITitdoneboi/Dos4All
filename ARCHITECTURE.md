@@ -42,9 +42,11 @@ flowchart LR
 - The current Android app imports complete local `.jsdos`/ZIP bundles into
   app-private storage, indexes them by SHA-256, and launches them through that
   local runtime. The initial Internet Archive provider offers read-only title
-  search and external item links. A specific RGB Classic Games online test
-  loads its ZIP into memory and passes the supplied startup configuration to
-  the local player. General download management remains unimplemented.
+  search and external item links. The RGB Classic Games provider
+  (`ClassicDosGamesCatalog`) parses the site's online catalog and each js-dos 6
+  player page, converts its single-archive startup into a js-dos 8
+  `dosbox.conf` autoexec, loads the ZIP into memory, and passes it to the
+  local player. Unsupported page shapes are rejected explicitly. General download management remains unimplemented.
 - Local `.jsdos` bundles are ZIP archives with an embedded
   `.jsdos/dosbox.conf`; `.jsdos/jsdos.json` optionally carries player settings
   and mobile control layers. Dos4All should pass complete bundles to the

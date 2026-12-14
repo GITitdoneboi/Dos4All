@@ -25,7 +25,7 @@ internal class HostedArchiveLoader(
                 throw IOException("Provider returned HTTP ${connection.responseCode}")
             }
             if (connection.contentLengthLong > MAX_BYTES) {
-                throw IOException("The online archive exceeds the 32 MiB limit")
+                throw IOException("The online archive exceeds the 64 MiB limit")
             }
             val output = ByteArrayOutputStream()
             connection.inputStream.use { input ->
@@ -34,7 +34,7 @@ internal class HostedArchiveLoader(
                     val count = input.read(buffer)
                     if (count < 0) break
                     if (count > MAX_BYTES - output.size()) {
-                        throw IOException("The online archive exceeds the 32 MiB limit")
+                        throw IOException("The online archive exceeds the 64 MiB limit")
                     }
                     output.write(buffer, 0, count)
                 }
@@ -56,6 +56,6 @@ internal class HostedArchiveLoader(
     }
 
     companion object {
-        private const val MAX_BYTES = 32 * 1024 * 1024
+        private const val MAX_BYTES = 64 * 1024 * 1024
     }
 }

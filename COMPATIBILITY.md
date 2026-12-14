@@ -15,9 +15,14 @@ Provider research and supported interfaces are in
 | Bundled runtime | Verified | js-dos 8.5.4 and emulators 8.5.3 are generated from pinned source and packaged as local JS/WASM assets |
 | Synthetic game launch | Verified on Android 15 x86_64 emulator | Temporary DOS program imported and displayed; emulator Wi-Fi and mobile data were disabled during relaunch |
 | Library persistence | Verified on Android 15 x86_64 emulator | Imported test entry survived app force-stop/restart |
+| Responsive library card layout | Verified on Android 15 x86_64 emulator | A single landscape card stayed within a bounded cover-grid width |
+| Favorites and recent filter | Verified on Android 15 x86_64 emulator | Favorite persisted across APK update/restart; launched game appeared in Recent |
 | Retroid Pocket 6 | Partial install evidence only | Android 13/arm64-v8a accepted a fresh APK install and activity start; lock screen remained active, so UI/gameplay was not tested |
 | Commercial game compatibility | Not verified | No third-party game bundle was used |
-| Audio, save persistence, touch input, performance | Not verified | Player save hooks and default js-dos controls exist, but these behaviors need game/device tests |
+| Pause/resume UI | Smoke-tested on Android 15 x86_64 emulator | Player paused and resumed with the synthetic bundle |
+| Save-progress action | Smoke-tested on Android 15 x86_64 emulator | js-dos save action returned feedback; no changed game files were available to test persistence |
+| Fallback touch controls | UI smoke-tested on Android 15 x86_64 emulator | JSON profile loaded and controls toggled; game response to key events is not verified |
+| Audio, save persistence with changed files, performance | Not verified | Requires a compatible game that changes files and broader device testing |
 | Online providers and downloads | In progress | The Internet Archive read API is the first provider; no game download is enabled without per-item rights and bundle checks |
 | Release APK | Not available | Current 13 MiB artifact is a debug/test APK, not suitable for release distribution |
 

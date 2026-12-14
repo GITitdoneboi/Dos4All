@@ -23,6 +23,7 @@ android {
     sourceSets {
         main {
             assets.srcDir(rootProject.file('../build/dos4all-runtime'))
+            assets.srcDir(rootProject.file('../control-profiles'))
         }
     }
 

@@ -110,12 +110,15 @@ The runtime source is checked out at
 `f9ab5b3afc2f8bb748a8cd688d8d3603df270351`; generated runtime assets are kept
 in ignored `build\dos4all-runtime`. The APK is written to
 `android-app\app\build\outputs\apk\debug\app-debug.apk`. Current tests cover
-complete-bundle validation, unsafe ZIP paths, import cleanup, and duplicate
-content, along with Internet Archive search parsing, query encoding, provider
-capabilities, title/year query encoding, input validation, HTTP errors, and
-persistence of favorite and recent game IDs. A live Hexxagon search confirmed
-the documented Advanced Search response shape. A successful build alone does not establish game
-compatibility or device performance.
+complete-bundle validation, unsafe ZIP paths, import cleanup, duplicate
+content, local library removal, Internet Archive search parsing, query
+encoding, provider capabilities, input validation, HTTP errors, persistence
+of favorite and recent game IDs, and the fallback control profile. The Android
+15 x86_64 emulator smoke test confirmed local launch, pause/resume,
+fallback-control visibility, and save-progress feedback; save persistence with
+changed game files remains unverified. A live Hexxagon search confirmed the
+documented Advanced Search response shape. A successful build alone does not
+establish game compatibility or device performance.
 
 ## Optional native ARM64 artifact checks
 

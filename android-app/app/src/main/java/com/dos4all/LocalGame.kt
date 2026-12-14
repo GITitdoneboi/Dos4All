@@ -14,14 +14,32 @@ internal interface LocalGameCatalog {
     fun all(): List<LocalGame>
     fun find(id: String): LocalGame?
     fun add(game: LocalGame)
+    fun remove(id: String)
 }
 
-internal class LocalGameLibrary(context: Context) : LocalGameCatalog {
-    private val preferences = context.getSharedPreferences("dos4all-library", Context.MODE_PRIVATE)
+internal class LocalGameLibrary(
+    private val loadSerialized: () -> String,
+    private val saveSerialized: (String) -> Unit
+) : LocalGameCatalog {
+    constructor(context: Context) : this(
+        loadSerialized = {
+            context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_GAMES, "[]") ?: "[]"
+        },
+        saveSerialized = { serialized ->
+            check(
+                context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_GAMES, serialized)
+                    .commit()
+            ) {
+                "Could not save the game library"
+            }
+        }
+    )
 
     override fun all(): List<LocalGame> {
-        val raw = preferences.getString(KEY_GAMES, "[]") ?: "[]"
-        val json = JSONArray(raw)
+        val json = JSONArray(loadSerialized())
         return (0 until json.length()).map { index ->
             val row = json.getJSONObject(index)
             LocalGame(
@@ -36,6 +54,14 @@ internal class LocalGameLibrary(context: Context) : LocalGameCatalog {
 
     override fun add(game: LocalGame) {
         val games = all().filterNot { it.id == game.id } + game
+        save(games)
+    }
+
+    override fun remove(id: String) {
+        save(all().filterNot { it.id == id })
+    }
+
+    private fun save(games: List<LocalGame>) {
         val json = JSONArray()
         games.forEach { item ->
             json.put(
@@ -45,12 +71,11 @@ internal class LocalGameLibrary(context: Context) : LocalGameCatalog {
                     .put("fileName", item.fileName)
             )
         }
-        check(preferences.edit().putString(KEY_GAMES, json.toString()).commit()) {
-            "Could not save the game library"
-        }
+        saveSerialized(json.toString())
     }
 
     companion object {
+        private const val PREFERENCES_NAME = "dos4all-library"
         private const val KEY_GAMES = "games"
     }
 }

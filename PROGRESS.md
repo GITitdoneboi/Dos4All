@@ -18,15 +18,18 @@ The WhereQ native baseline remains available only as an optional reference.
    flow, SHA-256 deduplication, ZIP path/size validation, and an isolated
    WebView player shell. The pinned 8.5.4 runtime and emulator WASM build into
    app assets; external WebView requests are blocked. Focused JVM tests pass
-   and a debug APK builds.
+   and a debug APK builds. Imported bundles can be removed with confirmation;
+   removal leaves their separate save data intact.
 4. **Launch a configured bundle — synthetic offline smoke test passed.** A
    temporary 372-byte `.jsdos` fixture imported, launched, and displayed its
    DOS program in the Android 15 x86_64 emulator with Wi-Fi and mobile data
-   disabled. The library entry survived app restart. This is runtime plumbing
-   evidence, not commercial-game compatibility, audio, save-persistence, or
-   performance evidence. The Retroid Pocket 6 accepted a fresh APK install,
-   but its lock screen remained active, so no physical UI/gameplay result is
-   claimed. Temporary fixture files were removed.
+   disabled. The library entry survived app restart. Pause/resume and the
+   progress-save action were exercised; the save action reported success, but
+   no changed DOS files were available to verify persistence across relaunch.
+   This is runtime plumbing evidence, not commercial-game compatibility,
+   audio, or performance evidence. The Retroid Pocket 6 accepted a fresh APK
+   install, but its lock screen remained active, so no physical UI/gameplay
+   result is claimed. Temporary fixture files were removed.
 5. **First online provider — initial Internet Archive search implemented.**
    The documented Advanced Search API returns source-linked metadata. Provider
    parsing, input bounds, HTTP errors, and non-acquisition capabilities have
@@ -43,12 +46,21 @@ The WhereQ native baseline remains available only as an optional reference.
 7. **Provider one-tap launch — not enabled.** Local imported bundles have a
    Play action; Archive entries open at the provider because direct bundle
    acquisition and item rights are not yet established.
-8. **Touch controls and per-game overrides — not started in the new app.**
+8. **Fallback touch controls — partial.** Bundle-defined js-dos controls remain
+   available; an opt-in JSON-profiled virtual keyboard can send directional
+   and action key events through js-dos. Its panel/profile loaded and toggled
+   on the x86_64 emulator, but key-event effects in a game were not verified.
+   Direct-touch coordinate mapping, paddle,
+   gamepad/mouse profiles, external input remapping, and per-game overrides
+   remain incomplete.
 9. **Permitted downloads, storage policy, and offline launch — not started.**
 10. **Favourites and recents — implemented for imported local games.**
     Favorite IDs and the 25 most recently launched game IDs persist separately
     from bundle bytes and saves. Additional providers remain outstanding.
-11. **UI/performance validation and optional native comparison — not started.**
+11. **UI/performance validation and optional native comparison — in progress.**
+    The emulator library layout, favorite toggle, recent filter, fallback
+    controls panel, pause/resume, and save-progress feedback were smoke-tested.
+    No physical-device gameplay or performance measurements are available.
 12. **Signed installable Dos4All APK — not started.** The current artifact is a
    debug APK; release signing and distribution checks remain future work.
 

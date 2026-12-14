@@ -376,14 +376,25 @@ class MainActivity : Activity() {
                 }
             }
             card.addView(favorite, margin(bottom = 8))
+            val remove = button("Remove from device")
+            remove.setOnClickListener {
+                AlertDialog.Builder(this)
+                    .setTitle("Remove ${game.title}?")
+                    .setMessage("The local bundle will be removed. Saved game files will be kept.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Remove") { _, _ -> removeGame(game) }
+                    .show()
+            }
+            card.addView(remove, margin(bottom = 8))
             val play = button("Play")
             play.setOnClickListener { playGame(game) }
             card.addView(play)
             val params = GridLayout.LayoutParams(
                 GridLayout.spec(index / columns),
-                GridLayout.spec(index % columns, 1f)
+                GridLayout.spec(index % columns)
             ).apply {
-                width = 0
+                val contentWidthDp = (resources.configuration.screenWidthDp - 48).coerceAtLeast(1)
+                width = dp(contentWidthDp / columns - 8)
                 height = ViewGroup.LayoutParams.WRAP_CONTENT
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             }
@@ -520,6 +531,7 @@ class MainActivity : Activity() {
             showError("The bundle is missing", IllegalStateException(game.fileName))
             return
         }
+
         try {
             activityState.recordLaunch(game.id)
         } catch (e: Exception) {
@@ -532,6 +544,20 @@ class MainActivity : Activity() {
         player.visibility = View.VISIBLE
         applyImmersiveMode(true)
         if (playerReady) launchPendingGame(game)
+    }
+
+    private fun removeGame(game: LocalGame) {
+        val file = File(bundleDirectory, game.fileName)
+        if (file.exists() && !file.delete()) {
+            showError("Could not remove the local bundle", IllegalStateException(game.fileName))
+            return
+        }
+        try {
+            library.remove(game.id)
+            refreshLibrary()
+        } catch (e: Exception) {
+            showError("The bundle was removed but the library could not be updated", e)
+        }
     }
 
     private fun launchPendingGame(game: LocalGame) {
@@ -655,7 +681,7 @@ class MainActivity : Activity() {
 
     override fun onBackPressed() {
         if (activeGame != null) {
-            returnToLibrary()
+            player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.togglePause()", null)
         } else {
             super.onBackPressed()
         }

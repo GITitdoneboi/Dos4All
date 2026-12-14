@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "default",
-  "name": "DOS touchscreen and gamepad",
+  "name": "DOS touch and keyboard fallback",
   "logicalDisplay": {
     "width": 640,
-    "height": 400,
+    "height": 480,
     "aspectRatio": "4:3",
     "coordinates": "display-content"
   },
@@ -13,40 +13,28 @@
     "dpad": "ARROWS",
     "mouseSensitivity": 1.0
   },
-  "inputModes": [
-    "direct-touch",
-    "paddle",
-    "gamepad",
-    "relative-mouse",
-    "external-keyboard",
-    "external-gamepad"
-  ],
+  "inputModes": ["bundle-defined-touch", "virtual-keyboard", "external-keyboard"],
   "mapping": {
-    "direct-touch": {
-      "source": "touch",
-      "target": "dos-mouse-absolute",
-      "clipToDisplayedGame": true
+    "bundle-defined-touch": {
+      "source": "jsdos-bundle",
+      "target": "jsdos-control-layers"
     },
-    "relative-mouse": {
-      "source": "touch-drag",
-      "target": "dos-mouse-relative",
-      "sensitivity": 1.0
-    },
-    "paddle": {
-      "source": "left-stick",
-      "target": "dos-joystick-0"
-    },
-    "gamepad": {
-      "source": "android-gamepad",
-      "target": "dos-joystick-0"
+    "virtual-keyboard": {
+      "source": "app-touch-overlay",
+      "target": "dos-keyboard",
+      "fallbackOnly": true
     },
     "external-keyboard": {
       "source": "android-keyboard",
       "target": "dos-keyboard"
-    },
-    "external-gamepad": {
-      "source": "android-gamepad",
-      "target": "dos-gamepad-mapper"
     }
-  }
+  },
+  "fallbackControls": [
+    { "id": "up", "label": "▲", "keyCode": 265, "group": "dpad", "column": 2, "row": 1 },
+    { "id": "left", "label": "◀", "keyCode": 263, "group": "dpad", "column": 1, "row": 2 },
+    { "id": "down", "label": "▼", "keyCode": 264, "group": "dpad", "column": 2, "row": 2 },
+    { "id": "right", "label": "▶", "keyCode": 262, "group": "dpad", "column": 3, "row": 2 },
+    { "id": "fire", "label": "A", "keyCode": 32, "group": "actions", "column": 1, "row": 1 },
+    { "id": "confirm", "label": "Enter", "keyCode": 257, "group": "actions", "column": 2, "row": 1 }
+  ]
 }

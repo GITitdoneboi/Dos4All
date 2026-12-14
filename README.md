@@ -19,8 +19,10 @@ implemented; downloads remain disabled until item rights and bundle
 compatibility are verified. The local collection also has favorites, recent
 games, title search, sorting, and random play. Real-game validation remains in
 progress. A synthetic bundle has been imported and launched offline in the
-x86_64 Android emulator; the Retroid screen was locked during this test, so no
-physical gameplay result is claimed.
+x86_64 Android emulator; pause/resume, save-progress feedback, and the optional
+fallback-control panel were also smoke-tested. Game response to touch input and
+save persistence with changed files remain unverified. The Retroid screen was
+locked during this test, so no physical gameplay result is claimed.
 See [PROGRESS.md](PROGRESS.md) for verified milestones and
 [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries.
 

@@ -91,5 +91,9 @@ class JsdosBundleImporterTest {
             games.removeAll { it.id == game.id }
             games += game
         }
+
+        override fun remove(id: String) {
+            games.removeAll { it.id == id }
+        }
     }
 }

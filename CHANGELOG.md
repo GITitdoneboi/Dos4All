@@ -13,9 +13,11 @@
   `cycles=` still wins). All 35 sampled RGB pages specify `cycles:"auto"`, so
   this preserves their existing speed.
 - Added a per-game "Emulated CPU speed" choice in the pause menu: Original
-  (default, game config), 386 (fixed 8000), 486 (fixed 20000) and Max
-  (js-dos auto-adjust). Choices persist per game and apply via js-dos backend
-  events after start.
+  (default, game config), 386 (fixed 8000) and 486 (fixed 20000). Choices
+  persist per game and apply via js-dos backend events after start. The
+  former Max override is disabled with an on-screen notice because it stalled
+  SkyRoads on a Retroid Pocket 6; existing Max selections use the game's
+  configuration until the user chooses another setting.
 - Added a home-screen "Play online" launcher for RGB Classic Games with site
   screenshots, names, search and random play; supported js-dos games
   launch in the local player, and Boxedwine or broken pages report unsupported.

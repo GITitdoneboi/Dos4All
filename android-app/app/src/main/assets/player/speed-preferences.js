@@ -5,8 +5,7 @@ const keyPrefix = "dos4all-cpu-speed:";
 export const speedModes = Object.freeze({
   original: { label: "Original (game config)", events: [] },
   "386": { label: "386 · fixed 8000 cycles", events: ["auto_adjust:0", "cycles:8000"] },
-  "486": { label: "486 · fixed 20000 cycles", events: ["auto_adjust:0", "cycles:20000"] },
-  max: { label: "Max · as fast as this device allows", events: ["auto_adjust:1"] }
+  "486": { label: "486 · fixed 20000 cycles", events: ["auto_adjust:0", "cycles:20000"] }
 });
 
 function storageKey(gameId) {
@@ -16,9 +15,13 @@ function storageKey(gameId) {
   return `${keyPrefix}${encodeURIComponent(gameId)}`;
 }
 
-export function readSpeedMode(storage, gameId) {
+export function readSpeedPreference(storage, gameId) {
   const mode = storage.getItem(storageKey(gameId));
-  return mode !== null && Object.hasOwn(speedModes, mode) ? mode : "original";
+  if (mode === "max") return { mode: "original", disabledMax: true };
+  return {
+    mode: mode !== null && Object.hasOwn(speedModes, mode) ? mode : "original",
+    disabledMax: false
+  };
 }
 
 export function writeSpeedMode(storage, gameId, mode) {

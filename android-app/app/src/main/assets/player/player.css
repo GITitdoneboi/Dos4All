@@ -57,6 +57,26 @@ body {
   position: relative;
 }
 
+#speed-notice:not([hidden]) {
+  position: absolute;
+  z-index: 20;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(90%, 600px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #b88e44;
+  border-radius: 10px;
+  background: #1c232d;
+}
+
+#speed-notice button {
+  font: inherit;
+}
+
 #touch-fallback {
   position: absolute;
   inset: 0;

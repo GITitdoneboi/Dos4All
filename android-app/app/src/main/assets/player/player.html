@@ -19,6 +19,10 @@
   </header>
   <main id="player-container">
     <div id="player"></div>
+    <div id="speed-notice" role="status" hidden>
+      <span>The previous Max setting is disabled because it can stall games. Using the game's configuration.</span>
+      <button type="button" onclick="this.parentElement.hidden = true" aria-label="Dismiss speed notice">Dismiss</button>
+    </div>
     <div id="touch-fallback" aria-label="Fallback touch controls" hidden></div>
     <div id="direct-touch" aria-label="Direct touch mouse" hidden></div>
     <div id="player-error" role="alert" hidden></div>

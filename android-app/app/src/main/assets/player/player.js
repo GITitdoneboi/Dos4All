@@ -2,7 +2,7 @@ import { createTouchMouseController, fitLetterboxedRect } from "./touch-mouse.js
 import { readControlMode, writeControlMode } from "./control-preferences.js";
 import { axisDirections, gamepadInputs, keyChoices, readGamepadMapping, writeGamepadMapping } from "./gamepad.js";
 import { byteProgress, frameHasContent } from "./loading-progress.js";
-import { readSpeedMode, speedEvents, speedModes, writeSpeedMode } from "./speed-preferences.js";
+import { readSpeedPreference, speedEvents, speedModes, writeSpeedMode } from "./speed-preferences.js";
 
 const loadingNode = document.getElementById("loading");
 const loadingTitle = document.getElementById("loading-title");
@@ -81,8 +81,7 @@ function monitorStartup(ci, generation) {
   }, 5000);
 }
 
-// Summarises js-dos's own CPU metrics: realtime < 1 means the host cannot keep up
-// with the configured emulated CPU; cyclesPerMs is the emulated CPU speed in use.
+// Reports js-dos CPU metrics without interpreting its tick ratio as host realtime.
 async function emulationStats(ci = commandInterface) {
   if (!ci) return null;
   const stats = await ci.asyncifyStats();
@@ -92,7 +91,7 @@ async function emulationStats(ci = commandInterface) {
     cyclesPerMs: cpu ? cpu.cpuMax : null,
     emulatorSpeed: cpu ? cpu.emulatorSpeed : null,
     cpuUsed: cpu ? cpu.cpuUsed : null,
-    realtime: cpu && sum(cpu.ticksScheduled) > 0
+    tickRatio: cpu && sum(cpu.ticksScheduled) > 0
       ? Number((sum(cpu.ticksDone) / sum(cpu.ticksScheduled)).toFixed(3))
       : null,
     framesPerSec: stats.framePerSec,
@@ -122,6 +121,7 @@ let originalCycles = null;
 
 const speedSelect = document.getElementById("speed-select");
 const speedStatus = document.getElementById("speed-status");
+const speedNotice = document.getElementById("speed-notice");
 for (const [mode, { label }] of Object.entries(speedModes)) {
   speedSelect.append(new Option(label, mode));
 }
@@ -145,8 +145,13 @@ async function applySavedSpeed(ci, generation) {
   } catch (error) {
     console.warn("Dos4All could not read the original CPU speed", error);
   }
-  const mode = readSpeedMode(localStorage, activeGameId);
+  if (generation !== launchGeneration) return;
+  const { mode, disabledMax } = readSpeedPreference(localStorage, activeGameId);
   speedSelect.value = mode;
+  speedStatus.textContent = disabledMax
+    ? "The previous Max setting is disabled because it can stall games. The game configuration is in use."
+    : "";
+  speedNotice.hidden = !disabledMax;
   if (mode !== "original") sendBackendEvents(speedEvents(mode, originalCycles));
 }
 
@@ -430,6 +435,7 @@ async function stop(keepLoading = false) {
   activeGameId = null;
   originalCycles = null;
   speedStatus.textContent = "";
+  speedNotice.hidden = true;
   hostedSession = false;
   document.getElementById("save-button").hidden = false;
   document.getElementById("save-explanation").textContent =

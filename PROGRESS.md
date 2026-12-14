@@ -30,22 +30,26 @@ The WhereQ native baseline remains available only as an optional reference.
    audio, or performance evidence. The Retroid Pocket 6 accepted a fresh APK
    install, but its lock screen remained active, so no physical UI/gameplay
    result is claimed. Temporary fixture files were removed.
-5. **First online provider — initial Internet Archive search implemented.**
-   The documented Advanced Search API returns source-linked metadata. Provider
-   parsing, input bounds, HTTP errors, and non-acquisition capabilities have
-   focused JVM tests; a live Hexxagon query confirmed the API response shape.
-   Rights remain unverified and bundle downloads are disabled.
+5. **Online providers — initial integrations.** Internet Archive's documented
+   search API supports title/year search and browsing records marked for
+   DOSBox; results open on Archive. RGB Classic Games' published online
+   catalog and Alien Carnage player open in a separate in-app WebView. The
+   Android 15 x86_64 emulator displayed the site's Alien Carnage intro; touch,
+   audio, saves, and physical-device gameplay were not verified. These online
+   players require internet and do not use the packaged offline runtime.
+   Internet Archive bundle downloads remain disabled.
 6. **Initial catalogue UI — implemented, broader discovery incomplete.** The
    home screen supports title search, paginated result cards, metadata and
    item-specific rights notices, and opening source pages. The local library
    has a responsive grid with neutral no-art placeholders, title search,
    alphabetical/import order, and random launch from the currently filtered
    local collection. Archive results support an optional exact-year filter.
-   Genre filtering, licensed artwork, and provider-wide discovery remain
+   Genre filtering, licensed artwork, and integrated discovery across providers remain
    incomplete; popularity is not invented.
-7. **Provider one-tap launch — not enabled.** Local imported bundles have a
-   Play action; Archive entries open at the provider because direct bundle
-   acquisition and item rights are not yet established.
+7. **Provider one-tap launch — partial.** Local bundles launch in the offline
+   player. RGB Classic Games' Alien Carnage action opens the provider-hosted
+   player in-app; Archive entries open at the provider. Neither integration
+   imports provider bundles into the local player.
 8. **Fallback touch controls — partial.** Bundle-defined js-dos controls remain
    available. An opt-in JSON-profiled virtual keyboard sends directional and
    action keys; an optional pointer mode maps the letterboxed game area to

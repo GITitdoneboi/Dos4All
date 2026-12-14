@@ -17,10 +17,15 @@ No catalogue pages were crawled, game files downloaded, or game assets added.
 
 ### Product implications
 
-- Implement Local and Internet Archive as separate providers. Internet Archive
-  search/metadata can populate browse results, while launch/download capabilities
-  remain disabled unless rights and a compatible bundle format are verified.
-- Keep DOS.Zone, ClassicReload, PlayDOSGames, and Classic DOS Games as
+- Internet Archive search can browse records advertising `emulator:dosbox`;
+  results open on the provider's canonical item page, not the offline player.
+  Bundle acquisition remains disabled.
+- The user identified RGB Classic Games as their site and requested a test.
+  Its published online catalog and Alien Carnage player are opened in a
+  separate online WebView; this does not ingest the catalog or bundle files
+  for offline use. The site's player, runtime, and controls remain separate
+  from the locally packaged js-dos backend.
+- Keep DOS.Zone, ClassicReload, and PlayDOSGames as
   link-only providers until their supported API, integration terms, and content
   rights are established. Do not replace missing APIs with scraping.
 - Normalize only fields actually supplied. Keep source records and alternate

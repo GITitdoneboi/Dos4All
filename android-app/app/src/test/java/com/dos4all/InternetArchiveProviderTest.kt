@@ -21,7 +21,7 @@ class InternetArchiveProviderTest {
             {"response":{"numFound":12,"docs":[
               {"identifier":"game-1992","title":"Game","year":1992,
                "creator":["Studio","Author"],"description":" DOS adventure ",
-               "mediatype":"software","rights":"Freeware","licenseurl":"https://example.test/rights"},
+               "mediatype":"software","emulator":"dosbox","rights":"Freeware","licenseurl":"https://example.test/rights"},
               {"identifier":"game-1992","title":"Duplicate","mediatype":"software"},
               {"identifier":"bad/id","title":"Unsafe","mediatype":"software"},
               {"identifier":"music","title":"Not a game","mediatype":"audio"}
@@ -50,6 +50,7 @@ class InternetArchiveProviderTest {
         assertEquals("https://example.test/rights", entry.licenseUrl)
         assertEquals("https://archive.org/details/game-1992", entry.sourceUrl)
         assertEquals(RightsStatus.UNKNOWN, entry.rightsStatus)
+        assertTrue(entry.hostedDosPlayer)
 
         val params = requestedUrl!!.query.split("&").associate {
             val parts = it.split("=", limit = 2)
@@ -65,6 +66,31 @@ class InternetArchiveProviderTest {
                 "AND title:\"Game \\\"X\\\"\" AND year:1992",
             params["q"]
         )
+    }
+
+    @Test
+    fun browsesHostedDosGamesUsingProviderEmulatorMetadata() {
+        var requestedUrl: URL? = null
+        val response = """
+            {"response":{"numFound":2,"docs":[
+              {"identifier":"hosted","title":"Hosted","mediatype":"software","emulator":"dosbox"},
+              {"identifier":"other","title":"Other","mediatype":"software"}
+            ]}}
+        """.trimIndent()
+        val provider = InternetArchiveProvider { url ->
+            requestedUrl = url
+            FakeConnection(url, 200, response)
+        }
+
+        val page = provider.browseHosted(page = 2, pageSize = 10)
+
+        assertEquals(2, page.page)
+        assertTrue(page.entries[0].hostedDosPlayer)
+        assertFalse(page.entries[1].hostedDosPlayer)
+        assertEquals("https://archive.org/details/hosted", page.entries[0].sourceUrl)
+        val decodedQuery = URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
+        assertTrue(decodedQuery.contains("q=collection:softwarelibrary_msdos_games AND mediatype:software AND emulator:dosbox"))
+        assertTrue(decodedQuery.contains("fl[]=emulator"))
     }
 
     @Test

@@ -31,6 +31,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import com.dos4all.providers.CatalogEntry
 import com.dos4all.providers.CatalogPage
+import com.dos4all.providers.ClassicDosGamesProvider
 import com.dos4all.providers.InternetArchiveProvider
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -60,6 +61,7 @@ class MainActivity : Activity() {
     private var importMessage: TextView? = null
     private var currentArchiveQuery = ""
     private var currentArchiveYear: Int? = null
+    private var browsingHostedArchive = false
     private var archiveSearchGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,9 +114,26 @@ class MainActivity : Activity() {
         importButton.setOnClickListener { openBundlePicker() }
         column.addView(importButton, margin(bottom = 20))
 
+        column.addView(text("RGB CLASSIC GAMES", 12f, 0xFF75D6C1.toInt(), bold = true))
+        column.addView(text(
+            "Play on the provider's website inside Dos4All. Internet is required; controls depend on the site.",
+            14f,
+            0xFFAAB3C1.toInt()
+        ), margin(top = 8, bottom = 8))
+        val classicBrowse = button("Browse RGB Classic Games online")
+        classicBrowse.setOnClickListener {
+            openClassicDosGames(ClassicDosGamesProvider.onlineCatalogUrl)
+        }
+        column.addView(classicBrowse, margin(bottom = 8))
+        val classicAlien = button("Play Alien Carnage on RGB Classic Games")
+        classicAlien.setOnClickListener {
+            openClassicDosGames(ClassicDosGamesProvider.alienCarnagePlayerUrl)
+        }
+        column.addView(classicAlien, margin(bottom = 20))
+
         column.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
         column.addView(text(
-            "Search DOS records; results open on archive.org. Rights are item-specific, so in-app downloads are disabled.",
+            "Browse or search Internet Archive. Online games open on the provider's site and require internet.",
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
@@ -155,6 +174,9 @@ class MainActivity : Activity() {
             setMargins(dp(6), 0, 0, 0)
         })
         column.addView(searchRow, margin(bottom = 8))
+        val browseHosted = button("Browse online DOS games")
+        browseHosted.setOnClickListener { searchArchive(browse = true) }
+        column.addView(browseHosted, margin(bottom = 8))
         archiveResults = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -406,19 +428,24 @@ class MainActivity : Activity() {
         ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 220)
             .coerceIn(1, 4)
 
-    private fun searchArchive(page: Int = 1) {
+    private fun searchArchive(page: Int = 1, browse: Boolean = false) {
+        if (page == 1) browsingHostedArchive = browse
         val query = if (page == 1) archiveQuery.text.toString().trim() else currentArchiveQuery
-        if (query.isBlank()) {
+        if (!browsingHostedArchive && query.isBlank()) {
+            archiveSearchGeneration++
             archiveResults.removeAllViews()
             archiveResults.addView(text("Enter a game title to search.", 14f, 0xFFD4DAE3.toInt()))
             return
         }
-        val year = if (page == 1) {
+        val year = if (browsingHostedArchive) {
+            null
+        } else if (page == 1) {
             val input = archiveYear.text.toString().trim()
             if (input.isEmpty()) {
                 null
             } else {
                 input.toIntOrNull()?.takeIf { it in 1..9999 } ?: run {
+                    archiveSearchGeneration++
                     archiveResults.removeAllViews()
                     archiveResults.addView(text(
                         "Enter a year between 1 and 9999.",
@@ -435,11 +462,16 @@ class MainActivity : Activity() {
         currentArchiveQuery = query
         currentArchiveYear = year
         val generation = ++archiveSearchGeneration
+        val hosted = browsingHostedArchive
         archiveResults.removeAllViews()
         archiveResults.addView(text("Searching Internet Archive…", 14f, 0xFFAAB3C1.toInt()))
         Thread({
             try {
-                val result = archiveProvider.search(query, page, ARCHIVE_PAGE_SIZE, year)
+                val result = if (hosted) {
+                    archiveProvider.browseHosted(page, ARCHIVE_PAGE_SIZE)
+                } else {
+                    archiveProvider.search(query, page, ARCHIVE_PAGE_SIZE, year)
+                }
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
                         showArchiveResults(result)
@@ -491,7 +523,7 @@ class MainActivity : Activity() {
             val rightsNote = entry.rightsLabel?.let { "Rights metadata: $it · not verified" }
                 ?: "Rights not assessed · in-app download disabled"
             card.addView(text(rightsNote, 12f, 0xFFFFD18A.toInt()), margin(top = 8, bottom = 8))
-            val open = button("Open on Internet Archive")
+            val open = button(if (entry.hostedDosPlayer) "Play on Internet Archive" else "Open on Internet Archive")
             open.setOnClickListener { openArchivePage(entry) }
             card.addView(open)
             archiveResults.addView(card, margin(bottom = 8))
@@ -518,10 +550,20 @@ class MainActivity : Activity() {
     }
 
     private fun openArchivePage(entry: CatalogEntry) {
+        openProviderPage(entry.sourceUrl, "Internet Archive")
+    }
+
+    private fun openClassicDosGames(url: String) {
+        startActivity(Intent(this, ClassicDosGamesActivity::class.java).apply {
+            putExtra(ClassicDosGamesActivity.EXTRA_URL, url)
+        })
+    }
+
+    private fun openProviderPage(url: String, provider: String) {
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(entry.sourceUrl)))
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (e: ActivityNotFoundException) {
-            showError("Could not open Internet Archive", e)
+            showError("Could not open $provider", e)
         }
     }
 

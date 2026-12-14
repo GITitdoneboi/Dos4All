@@ -25,7 +25,8 @@ data class CatalogEntry(
     val sourceUrl: String,
     val rightsLabel: String?,
     val licenseUrl: String?,
-    val rightsStatus: RightsStatus = RightsStatus.UNKNOWN
+    val rightsStatus: RightsStatus = RightsStatus.UNKNOWN,
+    val hostedDosPlayer: Boolean = false
 )
 
 data class CatalogPage(

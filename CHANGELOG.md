@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an online RGB Classic Games catalog/player view and Internet Archive
+  browsing for DOSBox-hosted records, separate from the offline player.
 - Replaced the per-game APK generator product scope with Dos4All, one universal
   Android DOS game library and player.
 - Researched documented provider APIs, `.jsdos` bundle/player integration,

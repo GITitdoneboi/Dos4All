@@ -1,5 +1,6 @@
 package com.dos4all.providers
 
+import com.dos4all.BuildConfig
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -32,34 +33,44 @@ internal class InternetArchiveProvider(
         if (normalizedQuery.length > MAX_QUERY_LENGTH) {
             throw IllegalArgumentException("Search text must be $MAX_QUERY_LENGTH characters or fewer")
         }
+        return request(normalizedQuery, page, pageSize, year, hostedOnly = false)
+    }
+
+    fun browseHosted(page: Int, pageSize: Int): CatalogPage =
+        request("", page, pageSize, year = null, hostedOnly = true)
+
+    private fun request(query: String, page: Int, pageSize: Int, year: Int?, hostedOnly: Boolean): CatalogPage {
         require(page >= 1) { "Page must be at least 1" }
         require(pageSize in 1..MAX_PAGE_SIZE) { "Page size must be between 1 and $MAX_PAGE_SIZE" }
         require(year == null || year in 1..MAX_YEAR) { "Year must be between 1 and $MAX_YEAR" }
 
-        val url = searchUrl(normalizedQuery, page, pageSize, year)
+        val url = searchUrl(query, page, pageSize, year, hostedOnly)
         val connection = connectionFactory(url).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             instanceFollowRedirects = false
             requestMethod = "GET"
             setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "Dos4All/${BuildConfig.VERSION_NAME}")
         }
         try {
             if (connection.responseCode !in 200..299) {
                 throw IOException("Internet Archive search returned HTTP ${connection.responseCode}")
             }
             val payload = connection.inputStream.use(::readBoundedResponse)
-            return parseSearchResponse(normalizedQuery, page, pageSize, year, payload)
+            return parseSearchResponse(query, page, pageSize, year, payload)
         } finally {
             connection.disconnect()
         }
     }
 
-    private fun searchUrl(query: String, page: Int, pageSize: Int, year: Int?): URL {
+    private fun searchUrl(query: String, page: Int, pageSize: Int, year: Int?, hostedOnly: Boolean): URL {
         val escapedQuery = query.replace("\\", "\\\\").replace("\"", "\\\"")
         val yearClause = year?.let { " AND year:$it" }.orEmpty()
-        val criteria = "collection:$MSDOS_COLLECTION AND mediatype:software " +
-            "AND title:\"$escapedQuery\"$yearClause"
+        val titleClause = if (query.isEmpty()) "" else " AND title:\"$escapedQuery\""
+        val hostedClause = if (hostedOnly) " AND emulator:dosbox" else ""
+        val criteria = "collection:$MSDOS_COLLECTION AND mediatype:software" +
+            "$titleClause$yearClause$hostedClause"
         val parameters = mutableListOf(
             "q=${encode(criteria)}",
             "rows=$pageSize",
@@ -98,7 +109,8 @@ internal class InternetArchiveProvider(
                 description = document.textValue("description"),
                 sourceUrl = "$DETAILS_BASE_URL/${encodePathSegment(identifier)}",
                 rightsLabel = document.textValue("rights"),
-                licenseUrl = document.textValue("licenseurl")
+                licenseUrl = document.textValue("licenseurl"),
+                hostedDosPlayer = document.textValue("emulator") == "dosbox"
             )
         }.distinctBy(CatalogEntry::id)
         return CatalogPage(
@@ -164,6 +176,7 @@ internal class InternetArchiveProvider(
             "creator",
             "description",
             "mediatype",
+            "emulator",
             "rights",
             "licenseurl"
         )

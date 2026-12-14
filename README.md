@@ -16,7 +16,10 @@ Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally. Internet
 Archive title/year search, paginated metadata cards, and source-page links are
 implemented; downloads remain disabled until item rights and bundle
-compatibility are verified. The local collection also has favorites, recent
+compatibility are verified. Dos4All also opens RGB Classic Games' online
+catalog and its Alien Carnage player in a separate online WebView; the
+provider's player requires internet and does not use Dos4All's offline
+runtime or fallback controls. The local collection also has favorites, recent
 games, title search, sorting, and random play. Real-game validation remains in
 progress. A synthetic bundle has been imported and launched offline in the
 x86_64 Android emulator; pause/resume, save-progress feedback, and optional

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "id": "default",
+  "name": "DOS touchscreen and gamepad",
+  "logicalDisplay": {
+    "width": 640,
+    "height": 400,
+    "aspectRatio": "4:3",
+    "coordinates": "display-content"
+  },
+  "inputModes": [
+    "direct-touch",
+    "paddle",
+    "gamepad",
+    "relative-mouse",
+    "external-keyboard",
+    "external-gamepad"
+  ],
+  "mapping": {
+    "direct-touch": {
+      "source": "touch",
+      "target": "dos-mouse-absolute",
+      "clipToDisplayedGame": true
+    },
+    "relative-mouse": {
+      "source": "touch-drag",
+      "target": "dos-mouse-relative",
+      "sensitivity": 1.0
+    },
+    "paddle": {
+      "source": "left-stick",
+      "target": "dos-joystick-0"
+    },
+    "gamepad": {
+      "source": "android-gamepad",
+      "target": "dos-joystick-0"
+    },
+    "external-keyboard": {
+      "source": "android-keyboard",
+      "target": "dos-keyboard"
+    },
+    "external-gamepad": {
+      "source": "android-gamepad",
+      "target": "dos-gamepad-mapper"
+    }
+  }
+}

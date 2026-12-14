@@ -9,11 +9,15 @@
 | Original unit tests | Verified | `:app:testDebugUnitTest` succeeded |
 | APK signing | Verified | `apksigner verify` accepted v1 and v2 debug signatures |
 | Android emulator execution | Verified, x86_64 only | Android 15 Pixel 6 x86_64 AVD remained in `WhereqDosboxActivity`; DOS prompt and touch keyboard were visible |
-| Physical ARM64 execution | Not tested | No physical device was attached |
-| Standalone game APK | Not implemented | Planned after the baseline commit |
-| ZIP/directory import | Not implemented | WhereQ can import bundles; DOS2Android's validated importer layer does not exist yet |
-| `.jsdos` import | Not implemented | Browser bundle research exists; no native importer has been written |
-| Save persistence in packaged games | Not verified by DOS2Android | Upstream has save states and per-game files, but DOS2Android packaging is not established |
+| Universal standalone APK | Verified, synthetic input only | ARM64 and x86_64 native libraries included; package ID and debug signature checked |
+| Packaged first launch | Verified, synthetic input only | Embedded batch game installed on first launch; DOSBox loaded its config and rendered a frame |
+| Physical ARM64 execution | Verified, Retroid Pocket 6 | Android 13 device loaded `lib/arm64/libdosbox.so`; DOSBox configuration and first frame logged |
+| ZIP/directory importer | Partially verified | Seven Python tests pass for normalization, config validation, and unsafe archive cases |
+| `.jsdos` import | Initial adapter only | Synthetic ZIP-shaped `.jsdos` test passes; real bundles and format edge cases remain unverified |
+| Custom control profiles | Not applied | JSON profile is embedded as metadata; runtime mapping integration remains future work |
+| Release signing | Not tested | Smoke build used the debug key; no release credentials were supplied |
+| Save persistence in packaged games | Not verified by DOS2Android | Upstream has per-game files and save-state support; generated-game save lifecycle needs tests |
+| Alien Carnage assets | Not bundled | The linked freeware license prohibits using game materials in other projects; rightsholder permission is needed |
 
 ## Reference findings
 

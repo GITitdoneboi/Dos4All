@@ -123,3 +123,43 @@ In another PowerShell session:
 
 Do not use `-no-window` for this baseline test: the current SDL port lost its
 surface during the emulator's initial landscape rotation in that mode.
+
+## Standalone game APK (initial CLI)
+
+The first Windows PowerShell packager accepts a game directory, ZIP, or
+`.jsdos` ZIP bundle. It normalizes files, rejects unsupported DOSBox settings,
+copies the runtime template into an isolated build directory, embeds the game,
+and produces a signed debug APK plus a JSON build report:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot'
+.\packager\Package-DosGame.ps1 `
+  -InputPath 'C:\Games\MyGame' `
+  -GameId my-game `
+  -Title 'My DOS Game' `
+  -Abis arm64-v8a,x86_64
+```
+
+Outputs are written to `output\<GameId>\`. The Android application ID is
+derived from the game ID unless `-ApplicationId` is supplied. The package
+embeds the selected control-profile JSON, but the current runtime does not yet
+apply custom profiles. The importer supports only its documented DOSBox config
+subset and rejects custom `[autoexec]` commands; see its JSON report for
+unsupported features.
+
+Release packaging requires explicit `WHEREQ_RELEASE_KEYSTORE`,
+`WHEREQ_RELEASE_STORE_PASS`, `WHEREQ_RELEASE_ALIAS`, and
+`WHEREQ_RELEASE_KEY_PASS` environment variables:
+
+```powershell
+.\packager\Package-DosGame.ps1 `
+  -InputPath 'C:\Games\MyGame.zip' `
+  -GameId my-game `
+  -Title 'My DOS Game' `
+  -Release
+```
+
+Do not pass signing secrets as command-line arguments or commit them. The
+initial package path is not a GUI and does not establish support for all DOS
+games or complete `.jsdos` compatibility. Test the generated APK using a fresh
+device package ID; keep Android permission prompts under the user's control.

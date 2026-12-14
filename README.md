@@ -8,7 +8,8 @@ and licenses separate from project-owned runtime, importer, and packaging code.
 
 ## Current milestone
 
-The first milestone is a reproducible WhereQ-DOSBox baseline:
+The verified work now includes a reproducible WhereQ-DOSBox baseline and an
+initial standalone APK packaging path:
 
 - upstream commit `1c9a6f995a238fd64666422f52660e9efc48edd6`
 - Android NDK `30.0.16248370`
@@ -16,11 +17,17 @@ The first milestone is a reproducible WhereQ-DOSBox baseline:
 - original Gradle APK build verified
 - original app installed and shown at the DOS prompt on an x86_64 Android
   emulator
-- persistent output, game-specific packaging, and `.jsdos` import are not yet
-  represented as complete project features
+- synthetic game APK generated, signed, and checked for unique package metadata
+- seven importer tests pass for ZIP/`.jsdos` normalization and incompatibility
+  handling
 
-No physical Android device has been tested. See [COMPATIBILITY.md](COMPATIBILITY.md)
-for the evidence boundary.
+The universal synthetic smoke APK reached DOSBox's first rendered frame on the
+Retroid Pocket 6 (ARM64) and an x86_64 emulator. Android's notification
+permission prompt appeared only after DOSBox started and was left unanswered.
+Alien Carnage is not bundled because its posted freeware terms restrict
+re-using the game materials in another project.
+
+See [COMPATIBILITY.md](COMPATIBILITY.md) for the evidence boundary.
 
 ## Repository map
 
@@ -60,6 +67,8 @@ For emulator validation, also build `x86_64`:
 ```
 
 Full commands, tool versions, and troubleshooting are in [BUILD.md](BUILD.md).
+For the initial packaging command and its limits, see the packaging section in
+[BUILD.md](BUILD.md).
 
 ## Legal boundary
 
@@ -70,3 +79,5 @@ must identify missing or incompatible files instead of substituting assets.
 The emulator and imported third-party software retain their upstream licenses.
 See [NOTICE.md](upstream/whereq-dosbox/NOTICE), [COPYING](upstream/whereq-dosbox/COPYING),
 and [upstream provenance](upstream/UPSTREAMS.json).
+Generated runtime privacy behavior is documented in
+[documentation/PRIVACY.md](documentation/PRIVACY.md).

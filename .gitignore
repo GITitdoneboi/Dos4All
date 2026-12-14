@@ -1,9 +1,12 @@
 # Generated outputs and local credentials
+/build/
 output/*
 !output/README.md
 *.keystore
 keystore.properties
 local.properties
+__pycache__/
+*.py[cod]
 
 # Host and IDE state
 .gradle/

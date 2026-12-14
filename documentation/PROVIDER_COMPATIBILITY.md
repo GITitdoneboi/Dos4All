@@ -1,0 +1,58 @@
+# Dos4All provider and runtime compatibility
+
+Research checked 2026-12-14. “Not found” means no supported public interface
+was found in the cited documentation/pages; it is not a claim that none exists.
+No catalogue pages were crawled, game files downloaded, or game assets added.
+
+## Catalogue providers
+
+| Provider | Discovery and metadata | Art and genres | Bundle/launch/download surface | Restriction and Dos4All decision |
+|---|---|---|---|---|
+| DOS.Zone | Public catalogue and hosted player. Official js-dos documentation describes DOS.Zone as the default player/community bundle repository; publication requests go through the listed community channels. No public catalogue API was documented in the checked material. | Game pages and site presentation may include metadata/art; no supported art API verified. The reviewed public pages advertise mobile/offline play but do not document a reusable feed schema. | Official js-dos bundle examples exist; no supported bulk catalogue/download API was found. Site robots disallows `/rep/`, `/app/`, `/studio/`, and `/player/`; do not crawl those paths or work around access limits. | Start as a link-out only. Do not treat free hosted play or an example bundle as permission to redistribute its game content. Revisit only with a documented API or permission. |
+| Internet Archive (softwarelibrary_msdos_games) | Official Advanced Search endpoint supports query/field selection; `collection:softwarelibrary_msdos_games` returned 8,945 records in the checked response. Search fields include identifier, title, year, creator, description, and mediatype; values vary by item. Official Metadata API returns item metadata, files, sizes, formats, and checksums. | No consistent genre or screenshot field was established. Item files may include thumbnails, but file presence does not grant artwork rights. No reliable popularity metric was returned in the checked query. | Metadata includes item file inventory; Archive documentation directs clients to `/download/{identifier}/{filename}` rather than constructing data-node URLs. Files may be ZIP or other formats; `.jsdos` presence and startup compatibility must be checked per item. | First candidate online provider because it has documented read APIs. Rights are item-specific; missing `licenseurl`/`rights`, collection membership, or public downloadability is not clearance. Only cache/launch an item when its actual rights and format are confirmed. |
+| ClassicReload | Public game and category pages expose title, platform, year, publisher, developer, and descriptions. No supported public catalogue API was found in the checked pages. | Oregon Trail page includes a screenshot and Action category; genre/art remain page-specific. No general art API or reuse permission was found. | Page links to an external player; the reviewed Oregon Trail page does not offer a game archive download. No supported bundle API was found. | Link out only unless a documented integration and applicable rights are confirmed. “Free in browser” is not a redistribution license. |
+| PlayDOSGames | Public pages include title, publisher/developer, release year, category, language, and a displayed license label (for example Shareware). No supported public catalogue API was found in the checked pages. | Multiple screenshots and category links are displayed; no general API or reuse grant was found. | The Garamond page exposes an online player and a ZIP download link. The page labels the game Shareware; a download link alone does not authorize caching/repackaging. | Treat as link-out only by default. Offline acquisition requires item-level permission covering the intended use; website terms/API were not verified in this research. |
+| Classic DOS Games / RGB Classic Games | Public game pages provide platform, release/version history, developer/publisher, and availability notes. The homepage says its downloads are shareware, freeware, or public domain, but no supported public catalogue API was found. | Some pages include screenshots and genres; no reusable art API was found. | Game pages expose version-specific ZIP files and some online-player links. No `.jsdos` export/API was documented. | Check the exact release license. “Abandonware” is not a license. Alien Carnage’s page calls it freeware, but its linked license permits playing the released game and expressly forbids using its materials in other projects. |
+| Local files | User-selected `.jsdos` or ZIP; metadata comes from bundle configuration or optional user-entered details. | Use bundle art only when included and authorized, otherwise a neutral placeholder. | Local import requires no provider acquisition. A js-dos v7+ bundle is a ZIP containing required `.jsdos/dosbox.conf`, optional `.jsdos/jsdos.json`, and game files; pass complete bytes to `DosProps.editor.open(Uint8Array)` without game-specific config translation. | User controls the source and rights. Validate file structure and report incompatible configurations; never silently fetch missing game files. |
+
+### Product implications
+
+- Implement Local and Internet Archive as separate providers. Internet Archive
+  search/metadata can populate browse results, while launch/download capabilities
+  remain disabled unless rights and a compatible bundle format are verified.
+- Keep DOS.Zone, ClassicReload, PlayDOSGames, and Classic DOS Games as
+  link-only providers until their supported API, integration terms, and content
+  rights are established. Do not replace missing APIs with scraping.
+- Normalize only fields actually supplied. Keep source records and alternate
+  releases distinct; use a content digest for binary deduplication where allowed.
+- “Popular” requires a provider-supplied count/rank. None was verified for the
+  reviewed interfaces, so the app must not fabricate a popularity row.
+- `js-dos` is an emulator/player backend, not a game catalogue provider.
+
+## js-dos runtime and bundle interface
+
+| Capability | Verified behavior | Dos4All consequence |
+|---|---|---|
+| Bundle format | v7+ `.jsdos` is a ZIP. `.jsdos/dosbox.conf` is required; `.jsdos/jsdos.json` is optional and may hold control-layer config. | Accept complete bundles first; explicitly reject missing config or unsupported external disk dependencies. |
+| In-memory launch | v8.5.4 `DosProps.editor.open(Uint8Array)` validates a nonempty ZIP, reads bundle config, and stores the original bytes; `editor.start()` boots it. | Local files and authorized downloads can launch without URL conversion or a per-game APK. |
+| Runtime assets | Player option `pathPrefix` selects emulator deployment files; the documented default points to `https://v8.js-dos.com/latest/emulators/`. | Package a version-pinned runtime locally and configure a local path prefix; verify offline launch with network disabled. |
+| Controls | js-dos v7 bundles support layers and virtual Key, Keyboard, Switch, ScreenMove, PointerButton, and NippleActivator controls. v8 documents compatibility with v7 controls. | Preserve existing bundle control definitions; use app-level fallback controls only when bundle controls are absent or unusable. |
+| Persistence | v8 offers `fsChanges` pull/push/delete hooks and OPFS defaults. Saves are filesystem changes; DOSBox-X has optional quick save-state controls. | Store each game's filesystem save data separately from downloaded bundle cache. Do not promise universal CPU/RAM save states. |
+| Mobile maturity | js-dos overview marks v8 mobile support WIP and v7 production; the mobile page says v8 supports v7 mobile configs. | Prototype and physically test on the Retroid before selecting the production version/backend. |
+| License | js-dos 8.5.4 `package.json` declares GPL-2.0; its `emulators` dependency is 8.5.3 and the emulator repository is GPL-2.0. | Pin exact sources, preserve notices, provide corresponding source/offer as required, and assess whole-app distribution obligations before release. |
+
+## Primary sources
+
+- [js-dos overview](https://js-dos.com/overview.html)
+- [js-dos Player API](https://js-dos.com/player-api.html)
+- [js-dos bundle format](https://js-dos.com/jsdos-bundle.html)
+- [js-dos mobile support](https://js-dos.com/mobile-support.html) and [v7 controls](https://js-dos.com/mobile-support-v7.html)
+- [js-dos save/load](https://js-dos.com/save-load-game-progress.html)
+- [js-dos 8.xx source](https://github.com/caiiiycuk/js-dos/tree/8.xx), inspected at `f9ab5b3afc2f8bb748a8cd688d8d3603df270351`; [package metadata](https://raw.githubusercontent.com/caiiiycuk/js-dos/8.xx/package.json)
+- [emulators source and license](https://github.com/caiiiycuk/emulators)
+- [DOS.Zone](https://dos.zone/), [mobile](https://dos.zone/mobile/), [offline](https://dos.zone/offline), [robots.txt](https://dos.zone/robots.txt), and [js-dos publishing guidance](https://js-dos.com/doszone.html)
+- [Internet Archive Advanced Search](https://archive.org/advancedsearch.php), [Metadata API](https://archive.org/developers/metadata.html), [Metadata Read](https://archive.org/developers/md-read.html), [record fields/download service](https://archive.org/developers/md-record.html), [MS-DOS collection](https://archive.org/details/softwarelibrary_msdos_games)
+- [ClassicReload](https://classicreload.com/) and [The Oregon Trail page](https://classicreload.com/oregon-trail.html)
+- [PlayDOSGames](https://www.playdosgames.com/) and [Garamond page](https://www.playdosgames.com/online/garamond/)
+- [Classic DOS Games](https://www.classicdosgames.com/) and [Alien Carnage page](https://www.classicdosgames.com/game/Alien_Carnage.html) / [specific release license](https://www.classicdosgames.com/files/licenses/Alien_Carnage_Freeware_License.txt)
+- [WhereQ-DOSBox](https://github.com/whereq/whereq-dosbox) and [DOSBox Pure](https://github.com/schellingb/dosbox-pure) are optional native comparison references.

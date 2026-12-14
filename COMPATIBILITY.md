@@ -1,4 +1,9 @@
-# Compatibility evidence
+# Legacy DOS2Android compatibility evidence
+
+This file records the earlier per-game APK generator/native-runtime baseline.
+It is not verification of the new Dos4All single-app library product. Current
+provider/runtime findings are in
+[documentation/PROVIDER_COMPATIBILITY.md](documentation/PROVIDER_COMPATIBILITY.md).
 
 ## Verification matrix
 

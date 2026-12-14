@@ -1,45 +1,77 @@
-# Architecture
+# Dos4All architecture
+
+Dos4All is one Android application that combines a game library with reusable
+emulator backends. Provider/catalogue code is independent from the player; a
+provider may support search and metadata without offering downloads or local
+play.
 
 ```mermaid
 flowchart LR
-    A[Directory or ZIP] --> D[Importer pipeline]
-    B[.jsdos bundle] --> D
-    C[DOSBox config] --> D
-    D -->|manifest, assets, incompatibilities| P[APK packager]
-    K[Control profile] --> P
-    G[Game profile] --> P
-    U[WhereQ-DOSBox upstream] --> R[DOS2Android Android runtime]
-    R --> P
-    P --> O[Unique signed APK]
-    O --> E[Offline standalone install]
-    E --> S[Private persistent game data and saves]
+    U[Library UI] --> P[Provider interface]
+    P --> L[Local provider]
+    P --> IA[Internet Archive provider]
+    P --> Z[External link providers]
+    L --> N[Normalized game records]
+    IA --> N
+    Z --> N
+    N --> DB[Library index, favourites, recents]
+    N --> C[Downloaded bundle cache]
+    N --> J[js-dos backend interface]
+    C --> J
+    J --> WV[Local Android WebView]
+    WV --> WASM[Packaged js-dos and emulator WASM]
+    J --> S[Per-game filesystem saves]
+    W[Optional WhereQ native backend] -. later, after comparison .-> J
 ```
 
-## Boundary
+## Boundaries
 
-`upstream/whereq-dosbox` is immutable within the milestone. Project-owned Android
-code belongs in `android-runtime/`; it will link to or stage the pinned native
-library while retaining WhereQ's GPL obligations. Browser `.jsdos` support is
-an import translation concern, not a mandate to embed js-dos at runtime.
+- The Android application has one stable package identity. Game identifiers,
+  source records, alternate releases, save keys, and downloaded assets are
+  library data, not separate APK identities.
+- Providers own their own catalogue queries, metadata, artwork references,
+  launch links, bundle acquisition, caching capabilities, and restrictions.
+  Their capabilities must be explicit; an unavailable API must not be replaced
+  with unapproved scraping.
+- The player backend accepts a normalized launch request and reports supported
+  bundle/configuration requirements. It must not depend on a particular
+  catalogue or provider.
+- The initial backend is js-dos inside an Android WebView with all required
+  JavaScript, worker, and WebAssembly runtime assets packaged locally. Game
+  runtime launch must not silently fall back to a CDN.
+- Local `.jsdos` bundles are ZIP archives with an embedded
+  `.jsdos/dosbox.conf`; `.jsdos/jsdos.json` optionally carries player settings
+  and mobile control layers. Dos4All should pass complete bundles to the
+  backend without translating game-specific startup configuration.
+- Cache/downloaded bundle bytes and per-game save data are separate stores.
+  Removing a cached game must not delete its saves unless the user explicitly
+  chooses that action.
+- Online catalogue availability is not a grant to download, cache, or
+  redistribute the game. Provider rights and game-content rights are separate
+  capability checks.
 
-## Packaging model
+## Library identity and provenance
 
-Each game build will receive:
+Keep the provider's source identifier and metadata alongside a normalized
+record. Deduplicate identical content by cryptographic digest when available;
+do not merge alternate releases solely because their titles match. Preserve
+source attribution, version, rights link/status, and the original launch or
+download URL. Popularity and rankings may be shown only when the provider
+supplies a real measure.
 
-- a unique Android application ID;
-- unique display name, icon, version metadata, and catalog ID;
-- a copy of the authorized game payload inside that APK;
-- a validated DOSBox launch definition;
-- a JSON control profile;
-- a private persistent save location derived from the unique package ID;
-- signing, verification, and build-report artifacts.
+## Runtime storage and lifecycle
 
-An incompatibility is an explicit, structured report. The packager must not
-silently drop unsupported images, missing executables, unsupported DOSBox
-features, paths outside the game root, or unknown `.jsdos` metadata.
+Use the js-dos Player API for display, input layers, pause/resume, and bundle
+startup. The v8 editor API accepts an in-memory ZIP (`Uint8Array`) and exposes
+filesystem change hooks; connect those hooks to app-private storage with a
+stable per-game key. OPFS is a fallback only if the Android WebView supports it
+reliably and the app can report its storage separately. Save-state support is
+backend-specific; js-dos documents DOSBox-X quick states, not a universal state
+format.
 
-## Future runtime responsibilities
+## Optional native backend
 
-The runtime layer will add standalone startup, metadata injection, pause and
-settings UI, save-state controls, and normalized touchscreen adapters around
-WhereQ's native entry points. The emulator core itself remains upstream.
+WhereQ-DOSBox remains preserved as a tested native baseline, not the current
+product architecture. Consider it only after comparing real bundle coverage,
+mobile controls, launch reliability, audio, persistence, offline behavior,
+performance, and licensing against the local js-dos backend.

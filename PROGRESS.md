@@ -1,38 +1,33 @@
-# DOS2Android progress
+# Dos4All progress
 
-The sequence below is the source of truth. No stage is considered complete until
-its verification and persistent commit evidence exist.
+The single-app library scope and “Dos4All” name replace the earlier per-game
+APK-generator plan. Previous verified baseline commits and optional native
+research are preserved. Legacy packager/GUI code is not being extended.
 
-1. **Research and inspect — complete for baseline selection.** WhereQ-DOSBox,
-   js-dos, DOS.Zone, DOS Browser Player, and DOSBox Pure were inspected.
-2. **Clean upstream ARM64 baseline — complete.** ARM64 compilation, clean
-   replay, original APK build, unit tests, APK signature, and x86_64 emulator
-   execution are verified and committed as the baseline milestone.
-3. **Standalone game mode — initial path implemented, still in progress.**
-   A synthetic DOS batch game was packaged into a unique, signed debug APK.
-   The universal APK contains ARM64 and x86_64 libraries. On an Android 13
-   Retroid Pocket 6 and an x86_64 emulator, logs show the embedded game
-   installing on first launch, DOSBox loading its configuration, and the SDL
-   first frame. The notification permission prompt appeared after startup and
-   was left unanswered.
-4. **First game APK — blocked on distribution rights.** The requested Alien
-   Carnage page calls the release freeware, but its
-   [linked license](https://www.classicdosgames.com/files/licenses/Alien_Carnage_Freeware_License.txt)
-   says game materials may not be used in other projects. Do not embed that
-   release unless the rightsholder authorizes this use; a synthetic game
-   remains the current packaging smoke test.
-5. **Touchscreen controls — initial profile defaults applied.** The selected
-   JSON profile seeds each generated game's initial WhereQ touch mode, D-pad,
-   and relative-mouse sensitivity; a Retroid run verified `POINT`/`WASD`
-   preferences. Custom coordinate transformations and remaining mapping
-   declarations are not interpreted yet.
-6. **`.jsdos` importer — initial ZIP-normalization tests pass; format coverage
-   remains incomplete.** Actual user bundles have not yet been validated.
-7. **Automated Windows CLI packaging — initial debug path verified.** Package
-   metadata, app label, signature, unit tests, and build report were checked
-   for a synthetic game. Release signing has not been tested.
-8. **Additional game tests — not started.**
-9. **Separate Windows GUI — initial implementation added.** Tkinter selects
-   inputs, profile and ABIs, and invokes the CLI; GUI interaction has not yet
-   been exercised in a visible Windows session.
-10. **Optimization and benchmarks — not started.**
+1. **Research provider interfaces — complete.** Official js-dos docs, DOS.Zone
+   public pages/robots rules, Internet Archive Search/Metadata APIs, and
+   catalogue pages from ClassicReload, PlayDOSGames, and Classic DOS Games were
+   checked. See `documentation/PROVIDER_COMPATIBILITY.md`.
+2. **Inspect js-dos bundle/runtime source — complete.** js-dos 8.5.4 source at
+   `f9ab5b3afc2f8bb748a8cd688d8d3603df270351` was inspected from an ignored
+   research checkout. The `.jsdos` contract, in-memory editor launch, local
+   runtime asset path, touch layers, and save hooks are recorded.
+3. **Android library app with local js-dos WebView runtime — not started.**
+   Provider UI must be independent of the player backend. No Dos4All APK exists
+   yet.
+4. **Launch an existing configured bundle — not started.** Use a licensed
+   fixture; preserve its original `.jsdos` configuration and controls.
+5. **First online provider — planned: Internet Archive APIs.** Search and
+   metadata APIs are documented; per-item rights and bundle compatibility must
+   gate acquisition/launch. DOS.Zone and other sites remain link-only pending
+   supported catalogue interfaces and content permissions.
+6. **Catalogue UI, filters, deduplication, and one-tap launch — not started.**
+7. **Touch controls and per-game overrides — not started in the new app.**
+8. **Permitted downloads, storage policy, and offline launch — not started.**
+9. **Favourites, recents, and additional providers — not started.**
+10. **UI/performance validation and optional native comparison — not started.**
+11. **Signed installable Dos4All APK — not started.**
+
+Research and licensing details are in `documentation/PROVIDER_COMPATIBILITY.md`
+and `LICENSING.md`. Previous ARM64/Retroid and x86_64 evidence belongs to the
+legacy WhereQ-based smoke app only; it is not evidence for the new WebView app.

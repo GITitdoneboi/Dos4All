@@ -22,8 +22,11 @@ progress. A synthetic bundle has been imported and launched offline in the
 x86_64 Android emulator; pause/resume, save-progress feedback, and optional
 fallback keyboard/pointer modes were also smoke-tested. Direct-touch geometry
 and gestures have focused automated tests, but their effect in a game and save
-persistence with changed files remain unverified. The Retroid screen was
-locked during this test, so no physical gameplay result is claimed.
+persistence with changed files remain unverified. A keyboard/pointer mode
+choice is saved per local game; automated persistence tests pass, and the
+emulator restored pointer mode after relaunching the same synthetic bundle.
+The Retroid screen was locked during this test, so no physical gameplay result
+is claimed.
 See [PROGRESS.md](PROGRESS.md) for verified milestones and
 [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries.
 

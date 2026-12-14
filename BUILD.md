@@ -106,7 +106,8 @@ Push-Location android-app
 Pop-Location
 node --check android-app\app\src\main\assets\player\player.js
 node --check android-app\app\src\main\assets\player\touch-mouse.js
-node --test tests\control-profile.test.mjs tests\touch-mouse.test.mjs
+node --check android-app\app\src\main\assets\player\control-preferences.js
+node --test tests\control-profile.test.mjs tests\touch-mouse.test.mjs tests\control-preferences.test.mjs
 ```
 
 The runtime source is checked out at
@@ -119,11 +120,13 @@ encoding, provider capabilities, input validation, HTTP errors, persistence
 of favorite and recent game IDs, the fallback control profile, and direct-touch
 letterbox mapping/click/drag/long-press behavior. The Android 15 x86_64
 emulator smoke test confirmed local launch, pause/resume, fallback keyboard
-and pointer mode loading, save-progress feedback, and return to the library;
-game effects from pointer input and save persistence with changed files remain
-unverified. A live Hexxagon search confirmed the documented Advanced Search
-response shape. A successful build alone does not establish game compatibility
-or device performance.
+and pointer mode loading, save-progress feedback, and return to the library.
+Per-game keyboard/pointer preference persistence passed focused Node tests and
+restored the selected pointer mode after relaunching the same synthetic bundle
+in the emulator. Game effects from pointer input and save persistence with
+changed files remain unverified. A live Hexxagon search confirmed the
+documented Advanced Search response shape. A successful build alone does not
+establish game compatibility or device performance.
 
 ## Optional native ARM64 artifact checks
 

@@ -53,8 +53,10 @@ The WhereQ native baseline remains available only as an optional reference.
    long press into right click. Unit tests cover geometry, event balance, and
    long-press cancellation. The emulator loaded and toggled both modes with a
    synthetic bundle; actual mouse effects inside a game remain unverified.
-   Paddle profiles, external gamepad remapping, and per-game overrides remain
-   incomplete.
+   Keyboard/pointer mode choice now persists by local game ID; focused tests
+   pass, and the emulator restored pointer mode after relaunching the same
+   synthetic bundle. Paddle profiles, external gamepad remapping, and custom
+   per-button mappings remain incomplete.
 9. **Permitted downloads, storage policy, and offline launch — not started.**
 10. **Favourites and recents — implemented for imported local games.**
     Favorite IDs and the 25 most recently launched game IDs persist separately

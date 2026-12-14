@@ -1,4 +1,5 @@
 import { createTouchMouseController, fitLetterboxedRect } from "./touch-mouse.js";
+import { readControlMode, writeControlMode } from "./control-preferences.js";
 
 const errorNode = document.getElementById("player-error");
 const titleNode = document.getElementById("game-title");
@@ -13,6 +14,7 @@ let commandInterface = null;
 let paused = false;
 let touchProfile = null;
 let touchMouseController = null;
+let activeGameId = null;
 const pressedPointers = new Map();
 const pressedKeyCounts = new Map();
 
@@ -108,6 +110,28 @@ function hideDirectTouch() {
   pointerButton.textContent = "Pointer";
 }
 
+function saveControlMode(mode) {
+  try {
+    writeControlMode(localStorage, activeGameId, mode);
+  } catch (error) {
+    errorNode.textContent = error?.message || "Could not save this game's control override.";
+    errorNode.hidden = false;
+    console.error("Dos4All control override save failed", error);
+  }
+}
+
+async function restoreControlMode() {
+  try {
+    const mode = readControlMode(localStorage, activeGameId);
+    if (mode === "keyboard") await toggleControls();
+    if (mode === "pointer") await toggleDirectTouch();
+  } catch (error) {
+    errorNode.textContent = error?.message || "Could not restore this game's control override.";
+    errorNode.hidden = false;
+    console.error("Dos4All control override restore failed", error);
+  }
+}
+
 document.addEventListener("pointerdown", (event) => {
   const button = event.target.closest("[data-key-code]");
   if (!button) return;
@@ -194,6 +218,7 @@ async function stop() {
   }
   paused = false;
   commandInterface = null;
+  activeGameId = null;
   touchFallback.hidden = true;
   controlsButton.textContent = "Controls";
   document.getElementById("pause-menu").hidden = true;
@@ -223,6 +248,7 @@ async function toggleControls() {
       releaseAllKeys();
       touchFallback.hidden = true;
       controlsButton.textContent = "Controls";
+      saveControlMode(null);
       return;
     }
     if (!commandInterface) {
@@ -233,6 +259,7 @@ async function toggleControls() {
     renderTouchControls(profile);
     touchFallback.hidden = false;
     controlsButton.textContent = "Hide controls";
+    saveControlMode("keyboard");
   } catch (error) {
     errorNode.textContent = error?.message || "Could not load touch controls.";
     errorNode.hidden = false;
@@ -245,6 +272,7 @@ async function toggleDirectTouch() {
     if (!dosPlayer || paused) return;
     if (!directTouch.hidden) {
       hideDirectTouch();
+      saveControlMode(null);
       return;
     }
     if (!commandInterface) {
@@ -264,6 +292,7 @@ async function toggleDirectTouch() {
     );
     directTouch.hidden = false;
     pointerButton.textContent = "Hide pointer";
+    saveControlMode("pointer");
   } catch (error) {
     errorNode.textContent = error?.message || "Could not load direct-touch controls.";
     errorNode.hidden = false;
@@ -299,6 +328,7 @@ async function launch(bundleUrl, gameId, title) {
     throw new Error("The selected bundle is outside the local library.");
   }
 
+  activeGameId = gameId;
   titleNode.textContent = title || "DOS game";
   errorNode.hidden = true;
   try {
@@ -323,7 +353,10 @@ async function launch(bundleUrl, gameId, title) {
       theme: "dark",
       onEvent: (event, arg) => {
         if (event === "emu-ready") console.info("Dos4All: local js-dos runtime ready");
-        if (event === "ci-ready") commandInterface = arg;
+        if (event === "ci-ready") {
+          commandInterface = arg;
+          restoreControlMode();
+        }
       }
     });
   } catch (error) {

@@ -1,0 +1,12 @@
+# Generated outputs and local credentials
+output/*
+!output/README.md
+*.keystore
+keystore.properties
+local.properties
+
+# Host and IDE state
+.gradle/
+.idea/
+.vs/
+*.iml

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "projects": [
+    {
+      "name": "whereq-dosbox",
+      "role": "selected Android emulator baseline",
+      "url": "https://github.com/whereq/whereq-dosbox",
+      "commit": "1c9a6f995a238fd64666422f52660e9efc48edd6",
+      "version": "1.0.0.27",
+      "license": "GPL-2.0",
+      "vendoredPath": "upstream/whereq-dosbox",
+      "modifications": "none at baseline"
+    },
+    {
+      "name": "SDL2",
+      "role": "upstream native dependency",
+      "url": "https://github.com/libsdl-org/SDL",
+      "version": "2.32.10",
+      "license": "Zlib",
+      "archiveSha256": "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165",
+      "fetchOnBuild": true
+    }
+  ],
+  "references": [
+    {
+      "name": "js-dos",
+      "url": "https://github.com/caiiiycuk/js-dos",
+      "inspectedCommit": "f9ab5b3afc2f8bb748a8cd688d8d3603df270351",
+      "license": "GPL-2.0",
+      "use": ".jsdos and browser-runtime research"
+    },
+    {
+      "name": "DOS Browser Player",
+      "url": "https://github.com/aerialcombat/dos-browser-player",
+      "inspectedCommit": "3c2efce8a1bf12f796e3f2d82deed6f573a908dd",
+      "license": "GPL-2.0-only",
+      "use": "bundle, save, and profile research"
+    },
+    {
+      "name": "DOSBox Pure",
+      "url": "https://codeberg.org/schelling/dosbox-pure",
+      "inspectedCommit": "34362414999c5cf55e1481d93c3332d460df539d",
+      "license": "GPL-2.0-or-later",
+      "use": "ZIP mounting and control-mapping research"
+    }
+  ]
+}

@@ -33,7 +33,8 @@ data class CatalogPage(
     val page: Int,
     val pageSize: Int,
     val totalResults: Int,
-    val entries: List<CatalogEntry>
+    val entries: List<CatalogEntry>,
+    val yearFilter: Int? = null
 )
 
 interface CatalogProvider {
@@ -41,5 +42,5 @@ interface CatalogProvider {
     val displayName: String
     val capabilities: ProviderCapabilities
 
-    fun search(query: String, page: Int, pageSize: Int): CatalogPage
+    fun search(query: String, page: Int, pageSize: Int, year: Int? = null): CatalogPage
 }

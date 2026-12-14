@@ -112,9 +112,10 @@ in ignored `build\dos4all-runtime`. The APK is written to
 `android-app\app\build\outputs\apk\debug\app-debug.apk`. Current tests cover
 complete-bundle validation, unsafe ZIP paths, import cleanup, and duplicate
 content, along with Internet Archive search parsing, query encoding, provider
-capabilities, input validation, and HTTP errors. A live Hexxagon search
-confirmed the documented Advanced Search response shape. A successful build
-alone does not establish game compatibility or device performance.
+capabilities, title/year query encoding, input validation, HTTP errors, and
+persistence of favorite and recent game IDs. A live Hexxagon search confirmed
+the documented Advanced Search response shape. A successful build alone does not establish game
+compatibility or device performance.
 
 ## Optional native ARM64 artifact checks
 

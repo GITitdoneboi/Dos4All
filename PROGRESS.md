@@ -34,15 +34,20 @@ The WhereQ native baseline remains available only as an optional reference.
    Rights remain unverified and bundle downloads are disabled.
 6. **Initial catalogue UI — implemented, broader discovery incomplete.** The
    home screen supports title search, paginated result cards, metadata and
-   item-specific rights notices, and opening source pages. Genre/year filters,
-   artwork, sorting, favourites, and recent/popular sections are not yet
-   implemented.
+   item-specific rights notices, and opening source pages. The local library
+   has a responsive grid with neutral no-art placeholders, title search,
+   alphabetical/import order, and random launch from the currently filtered
+   local collection. Archive results support an optional exact-year filter.
+   Genre filtering, licensed artwork, and provider-wide discovery remain
+   incomplete; popularity is not invented.
 7. **Provider one-tap launch — not enabled.** Local imported bundles have a
    Play action; Archive entries open at the provider because direct bundle
    acquisition and item rights are not yet established.
 8. **Touch controls and per-game overrides — not started in the new app.**
 9. **Permitted downloads, storage policy, and offline launch — not started.**
-10. **Favourites, recents, and additional providers — not started.**
+10. **Favourites and recents — implemented for imported local games.**
+    Favorite IDs and the 25 most recently launched game IDs persist separately
+    from bundle bytes and saves. Additional providers remain outstanding.
 11. **UI/performance validation and optional native comparison — not started.**
 12. **Signed installable Dos4All APK — not started.** The current artifact is a
    debug APK; release signing and distribution checks remain future work.

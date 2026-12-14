@@ -33,10 +33,11 @@ class InternetArchiveProviderTest {
             FakeConnection(url, 200, response)
         }
 
-        val page = provider.search("  Game \"X\"  ", page = 2, pageSize = 10)
+        val page = provider.search("  Game \"X\"  ", page = 2, pageSize = 10, year = 1992)
 
         assertEquals("Game \"X\"", page.query)
         assertEquals(2, page.page)
+        assertEquals(1992, page.yearFilter)
         assertEquals(12, page.totalResults)
         assertEquals(1, page.entries.size)
         val entry = page.entries.single()
@@ -61,7 +62,7 @@ class InternetArchiveProviderTest {
         assertTrue(params.containsKey("fl[]"))
         assertEquals(
             "collection:softwarelibrary_msdos_games AND mediatype:software " +
-                "AND title:\"Game \\\"X\\\"\"",
+                "AND title:\"Game \\\"X\\\"\" AND year:1992",
             params["q"]
         )
     }
@@ -87,6 +88,9 @@ class InternetArchiveProviderTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             provider.search("game", page = 1, pageSize = 51)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            provider.search("game", page = 1, pageSize = 10, year = 10_000)
         }
         val error = assertThrows(IOException::class.java) {
             provider.search("game", page = 1, pageSize = 10)

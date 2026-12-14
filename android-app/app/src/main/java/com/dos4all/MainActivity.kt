@@ -8,7 +8,11 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.text.InputFilter
 import android.text.TextUtils
+import android.text.TextWatcher
+import android.text.Editable
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -19,6 +23,7 @@ import android.webkit.WebResourceResponse
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -38,19 +43,29 @@ class MainActivity : Activity() {
     private lateinit var library: LocalGameLibrary
     private lateinit var bundleDirectory: File
     private lateinit var archiveQuery: EditText
+    private lateinit var archiveYear: EditText
     private lateinit var archiveResults: LinearLayout
-    private lateinit var localGames: LinearLayout
+    private lateinit var libraryQuery: EditText
+    private lateinit var librarySortButton: Button
+    private lateinit var libraryFilters: LinearLayout
+    private lateinit var localGames: GridLayout
     private val archiveProvider = InternetArchiveProvider()
+    private lateinit var activityState: LibraryActivityStateStore
+    private var libraryFilter = LibraryFilter.ALL
+    private var alphabeticalSort = false
+    private var visibleGames: List<LocalGame> = emptyList()
     private var playerReady = false
     private var activeGame: LocalGame? = null
     private var pendingGame: LocalGame? = null
     private var importMessage: TextView? = null
     private var currentArchiveQuery = ""
+    private var currentArchiveYear: Int? = null
     private var archiveSearchGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         library = LocalGameLibrary(this)
+        activityState = LibraryActivityStateStore(this)
         bundleDirectory = File(filesDir, "game-bundles").apply {
             if (!exists() && !mkdirs()) error("Could not create private game storage")
         }
@@ -120,10 +135,24 @@ class MainActivity : Activity() {
             }
         }
         searchRow.addView(archiveQuery, LinearLayout.LayoutParams(0, dp(52), 1f))
+        archiveYear = EditText(this).apply {
+            hint = "Year"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(InputFilter.LengthFilter(4))
+            setSingleLine(true)
+            setTextColor(0xFFF4F6FA.toInt())
+            setHintTextColor(0xFF8F9AAA.toInt())
+            setPadding(dp(8), 0, dp(8), 0)
+            setBackgroundColor(0xFF1C232D.toInt())
+        }
+        searchRow.addView(
+            archiveYear,
+            LinearLayout.LayoutParams(dp(78), dp(52)).apply { setMargins(dp(6), 0, 0, 0) }
+        )
         val searchButton = button("Search")
         searchButton.setOnClickListener { searchArchive() }
-        searchRow.addView(searchButton, LinearLayout.LayoutParams(dp(96), dp(52)).apply {
-            setMargins(dp(8), 0, 0, 0)
+        searchRow.addView(searchButton, LinearLayout.LayoutParams(dp(88), dp(52)).apply {
+            setMargins(dp(6), 0, 0, 0)
         })
         column.addView(searchRow, margin(bottom = 8))
         archiveResults = LinearLayout(this).apply {
@@ -138,8 +167,71 @@ class MainActivity : Activity() {
             0xFF8F9AAA.toInt()
         )
         column.addView(importMessage, margin(top = 12, bottom = 8))
-        localGames = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val librarySearchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        libraryQuery = EditText(this).apply {
+            hint = "Search your library"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            setTextColor(0xFFF4F6FA.toInt())
+            setHintTextColor(0xFF8F9AAA.toInt())
+            setPadding(dp(12), 0, dp(12), 0)
+            setBackgroundColor(0xFF1C232D.toInt())
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    refreshLibrary()
+                }
+                override fun afterTextChanged(s: Editable?) = Unit
+            })
+        }
+        librarySearchRow.addView(libraryQuery, LinearLayout.LayoutParams(0, dp(48), 1f))
+        librarySortButton = button("Sort: Added")
+        librarySortButton.setOnClickListener {
+            alphabeticalSort = !alphabeticalSort
+            librarySortButton.text = if (alphabeticalSort) "Sort: A-Z" else "Sort: Added"
+            refreshLibrary()
+        }
+        librarySearchRow.addView(
+            librarySortButton,
+            LinearLayout.LayoutParams(dp(124), dp(48)).apply { setMargins(dp(6), 0, 0, 0) }
+        )
+        val randomButton = button("Random")
+        randomButton.setOnClickListener {
+            if (visibleGames.isEmpty()) {
+                AlertDialog.Builder(this)
+                    .setMessage("No games match the current library filters.")
+                    .setPositiveButton("OK", null)
+                    .show()
+            } else {
+                playGame(visibleGames.random())
+            }
+        }
+        librarySearchRow.addView(
+            randomButton,
+            LinearLayout.LayoutParams(dp(96), dp(48)).apply { setMargins(dp(6), 0, 0, 0) }
+        )
+        column.addView(librarySearchRow, margin(bottom = 8))
+        libraryFilters = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        LibraryFilter.entries.forEach { filter ->
+            val filterButton = button(filter.label)
+            filterButton.setOnClickListener {
+                libraryFilter = filter
+                refreshLibrary()
+            }
+            libraryFilters.addView(
+                filterButton,
+                LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                    if (filter != LibraryFilter.ALL) setMargins(dp(6), 0, 0, 0)
+                }
+            )
+        }
+        column.addView(libraryFilters, margin(bottom = 8))
+        localGames = GridLayout(this).apply {
+            columnCount = libraryColumnCount()
         }
         column.addView(localGames)
         return scroll
@@ -204,12 +296,33 @@ class MainActivity : Activity() {
 
     private fun refreshLibrary() {
         localGames.removeAllViews()
+        visibleGames = emptyList()
         val games = try {
             library.all()
         } catch (e: Exception) {
             showError("Could not read the library", e)
-            emptyList()
+            return
         }
+        val state = try {
+            activityState.snapshot()
+        } catch (e: Exception) {
+            showError("Could not read library activity", e)
+            return
+        }
+        val displayedGames = when (libraryFilter) {
+            LibraryFilter.ALL -> games
+            LibraryFilter.FAVORITES -> games.filter { it.id in state.favoriteIds }
+            LibraryFilter.RECENT -> state.recentIds.mapNotNull { id ->
+                games.firstOrNull { it.id == id }
+            }
+        }.filter { it.title.contains(libraryQuery.text.toString().trim(), ignoreCase = true) }
+        val orderedGames = if (alphabeticalSort) {
+            displayedGames.sortedBy { it.title.lowercase() }
+        } else {
+            displayedGames
+        }
+        visibleGames = orderedGames
+        localGames.columnCount = libraryColumnCount()
         if (games.isEmpty()) {
             localGames.addView(text(
                 "No games yet. Import a complete .jsdos bundle to get started.",
@@ -218,21 +331,69 @@ class MainActivity : Activity() {
             ), margin(top = 8))
             return
         }
-        games.forEach { game ->
+        if (orderedGames.isEmpty()) {
+            val emptyMessage = if (libraryQuery.text.isNotBlank()) {
+                "No games match this search."
+            } else {
+                when (libraryFilter) {
+                    LibraryFilter.ALL -> "No games yet."
+                    LibraryFilter.FAVORITES -> "No favorites yet. Mark a game to keep it here."
+                    LibraryFilter.RECENT -> "Recently played games will appear here."
+                }
+            }
+            localGames.addView(text(emptyMessage, 15f, 0xFFD4DAE3.toInt()), margin(top = 8))
+            return
+        }
+        val columns = libraryColumnCount()
+        orderedGames.forEachIndexed { index, game ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), dp(14), dp(16), dp(14))
+                setPadding(dp(12), dp(12), dp(12), dp(12))
                 setBackgroundColor(0xFF1C232D.toInt())
             }
+            card.addView(TextView(this).apply {
+                text = game.title.take(2).uppercase()
+                textSize = 30f
+                gravity = Gravity.CENTER
+                setTextColor(0xFF75D6C1.toInt())
+                setBackgroundColor(0xFF27343E.toInt())
+                contentDescription = "No cover artwork"
+            }, LinearLayout.LayoutParams(-1, dp(92)).apply {
+                bottomMargin = dp(10)
+            })
             card.addView(text(game.title, 18f, 0xFFF4F6FA.toInt(), bold = true))
             card.addView(text("Local bundle · ${game.fileName.take(12)}…", 12f, 0xFF9CA8B7.toInt()),
                 margin(top = 4, bottom = 10))
+            val favorite = button(
+                if (game.id in state.favoriteIds) "Remove from favorites" else "Add to favorites"
+            )
+            favorite.setOnClickListener {
+                try {
+                    activityState.toggleFavorite(game.id)
+                    refreshLibrary()
+                } catch (e: Exception) {
+                    showError("Could not update favorite", e)
+                }
+            }
+            card.addView(favorite, margin(bottom = 8))
             val play = button("Play")
             play.setOnClickListener { playGame(game) }
             card.addView(play)
-            localGames.addView(card, margin(top = 8))
+            val params = GridLayout.LayoutParams(
+                GridLayout.spec(index / columns),
+                GridLayout.spec(index % columns, 1f)
+            ).apply {
+                width = 0
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+            localGames.addView(card, params)
         }
     }
+
+    private fun libraryColumnCount(): Int =
+        ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 220)
+            .coerceIn(1, 4)
 
     private fun searchArchive(page: Int = 1) {
         val query = if (page == 1) archiveQuery.text.toString().trim() else currentArchiveQuery
@@ -241,14 +402,33 @@ class MainActivity : Activity() {
             archiveResults.addView(text("Enter a game title to search.", 14f, 0xFFD4DAE3.toInt()))
             return
         }
+        val year = if (page == 1) {
+            val input = archiveYear.text.toString().trim()
+            if (input.isEmpty()) {
+                null
+            } else {
+                input.toIntOrNull()?.takeIf { it in 1..9999 } ?: run {
+                    archiveResults.removeAllViews()
+                    archiveResults.addView(text(
+                        "Enter a year between 1 and 9999.",
+                        14f,
+                        0xFFFFB4A9.toInt()
+                    ))
+                    return
+                }
+            }
+        } else {
+            currentArchiveYear
+        }
 
         currentArchiveQuery = query
+        currentArchiveYear = year
         val generation = ++archiveSearchGeneration
         archiveResults.removeAllViews()
         archiveResults.addView(text("Searching Internet Archive…", 14f, 0xFFAAB3C1.toInt()))
         Thread({
             try {
-                val result = archiveProvider.search(query, page, ARCHIVE_PAGE_SIZE)
+                val result = archiveProvider.search(query, page, ARCHIVE_PAGE_SIZE, year)
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
                         showArchiveResults(result)
@@ -272,7 +452,8 @@ class MainActivity : Activity() {
     private fun showArchiveResults(page: CatalogPage) {
         archiveResults.removeAllViews()
         archiveResults.addView(text(
-            "${page.totalResults} records · page ${page.page}",
+            "${page.totalResults} records · page ${page.page}" +
+                (page.yearFilter?.let { " · year $it" } ?: ""),
             12f,
             0xFF8F9AAA.toInt()
         ), margin(bottom = 8))
@@ -337,6 +518,12 @@ class MainActivity : Activity() {
         val file = File(bundleDirectory, game.fileName)
         if (!file.isFile) {
             showError("The bundle is missing", IllegalStateException(game.fileName))
+            return
+        }
+        try {
+            activityState.recordLaunch(game.id)
+        } catch (e: Exception) {
+            showError("Could not update recent games", e)
             return
         }
         activeGame = game
@@ -526,5 +713,11 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_IMPORT = 41
         private const val ARCHIVE_PAGE_SIZE = 20
+    }
+
+    private enum class LibraryFilter(val label: String) {
+        ALL("All"),
+        FAVORITES("Favorites"),
+        RECENT("Recent")
     }
 }

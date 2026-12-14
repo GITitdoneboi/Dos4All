@@ -14,12 +14,13 @@ touch controls, and save hooks have been researched and recorded in
 [the compatibility matrix](documentation/PROVIDER_COMPATIBILITY.md). The
 Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally. Internet
-Archive title search, paginated metadata cards, and source-page links are
+Archive title/year search, paginated metadata cards, and source-page links are
 implemented; downloads remain disabled until item rights and bundle
-compatibility are verified. Real-game validation remains in progress. A
-synthetic bundle has been imported and launched offline in the x86_64 Android
-emulator; the Retroid screen was locked during this test, so no physical
-gameplay result is claimed.
+compatibility are verified. The local collection also has favorites, recent
+games, title search, sorting, and random play. Real-game validation remains in
+progress. A synthetic bundle has been imported and launched offline in the
+x86_64 Android emulator; the Retroid screen was locked during this test, so no
+physical gameplay result is claimed.
 See [PROGRESS.md](PROGRESS.md) for verified milestones and
 [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries.
 

@@ -26,7 +26,7 @@ internal class InternetArchiveProvider(
         offlineLaunch = false
     )
 
-    override fun search(query: String, page: Int, pageSize: Int): CatalogPage {
+    override fun search(query: String, page: Int, pageSize: Int, year: Int?): CatalogPage {
         val normalizedQuery = query.trim()
         if (normalizedQuery.isEmpty()) throw IllegalArgumentException("Enter a game title to search")
         if (normalizedQuery.length > MAX_QUERY_LENGTH) {
@@ -34,8 +34,9 @@ internal class InternetArchiveProvider(
         }
         require(page >= 1) { "Page must be at least 1" }
         require(pageSize in 1..MAX_PAGE_SIZE) { "Page size must be between 1 and $MAX_PAGE_SIZE" }
+        require(year == null || year in 1..MAX_YEAR) { "Year must be between 1 and $MAX_YEAR" }
 
-        val url = searchUrl(normalizedQuery, page, pageSize)
+        val url = searchUrl(normalizedQuery, page, pageSize, year)
         val connection = connectionFactory(url).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
@@ -48,16 +49,17 @@ internal class InternetArchiveProvider(
                 throw IOException("Internet Archive search returned HTTP ${connection.responseCode}")
             }
             val payload = connection.inputStream.use(::readBoundedResponse)
-            return parseSearchResponse(normalizedQuery, page, pageSize, payload)
+            return parseSearchResponse(normalizedQuery, page, pageSize, year, payload)
         } finally {
             connection.disconnect()
         }
     }
 
-    private fun searchUrl(query: String, page: Int, pageSize: Int): URL {
+    private fun searchUrl(query: String, page: Int, pageSize: Int, year: Int?): URL {
         val escapedQuery = query.replace("\\", "\\\\").replace("\"", "\\\"")
+        val yearClause = year?.let { " AND year:$it" }.orEmpty()
         val criteria = "collection:$MSDOS_COLLECTION AND mediatype:software " +
-            "AND title:\"$escapedQuery\""
+            "AND title:\"$escapedQuery\"$yearClause"
         val parameters = mutableListOf(
             "q=${encode(criteria)}",
             "rows=$pageSize",
@@ -72,6 +74,7 @@ internal class InternetArchiveProvider(
         query: String,
         page: Int,
         pageSize: Int,
+        year: Int?,
         payload: String
     ): CatalogPage {
         val response = try {
@@ -103,7 +106,8 @@ internal class InternetArchiveProvider(
             page = page,
             pageSize = pageSize,
             totalResults = response.optInt("numFound", entries.size).coerceAtLeast(0),
-            entries = entries
+            entries = entries,
+            yearFilter = year
         )
     }
 
@@ -151,6 +155,7 @@ internal class InternetArchiveProvider(
         private const val READ_TIMEOUT_MS = 15_000
         private const val MAX_QUERY_LENGTH = 120
         private const val MAX_PAGE_SIZE = 50
+        private const val MAX_YEAR = 9999
         private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
         private val SEARCH_FIELDS = listOf(
             "identifier",

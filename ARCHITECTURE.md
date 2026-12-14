@@ -42,8 +42,9 @@ flowchart LR
 - The current Android app imports complete local `.jsdos`/ZIP bundles into
   app-private storage, indexes them by SHA-256, and launches them through that
   local runtime. The initial Internet Archive provider offers read-only title
-  search and external item links; download management, in-app provider
-  launching, and richer library features are not implemented yet.
+  search and external item links. A specific RGB Classic Games online test
+  loads its ZIP into memory and passes the supplied startup configuration to
+  the local player. General download management remains unimplemented.
 - Local `.jsdos` bundles are ZIP archives with an embedded
   `.jsdos/dosbox.conf`; `.jsdos/jsdos.json` optionally carries player settings
   and mobile control layers. Dos4All should pass complete bundles to the
@@ -54,8 +55,9 @@ flowchart LR
 - The default control profile preserves bundle-defined js-dos layers and adds
   optional app-level keyboard and direct-touch mouse modes. Pointer input is
   normalized against the letterboxed game viewport. Keyboard/pointer mode
-  choices persist per game; paddle profiles, external gamepad mapping, and
-  custom per-button overrides remain future work.
+  choices persist per game. Android controller buttons and axes map to
+  configurable per-game keyboard keys; generic defaults are not validated
+  game-specific profiles. Paddle profiles remain future work.
 - Online catalogue availability is not a grant to download, cache, or
   redistribute the game. Provider rights and game-content rights are separate
   capability checks.
@@ -77,7 +79,8 @@ filesystem change hooks; connect those hooks to app-private storage with a
 stable per-game key. OPFS is a fallback only if the Android WebView supports it
 reliably and the app can report its storage separately. Save-state support is
 backend-specific; js-dos documents DOSBox-X quick states, not a universal state
-format.
+format. The configuration-only online test explicitly disables saves until a
+supported persistent change-set path is implemented.
 
 ## Optional native backend
 

@@ -23,6 +23,7 @@ internal class InternetArchiveProvider(
         metadata = true,
         artwork = false,
         externalPlay = true,
+        cleanPlayerLaunch = false,
         bundleAcquisition = false,
         offlineLaunch = false
     )

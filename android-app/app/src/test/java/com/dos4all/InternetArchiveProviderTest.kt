@@ -101,6 +101,7 @@ class InternetArchiveProviderTest {
         assertTrue(provider.capabilities.metadata)
         assertFalse(provider.capabilities.artwork)
         assertTrue(provider.capabilities.externalPlay)
+        assertFalse(provider.capabilities.cleanPlayerLaunch)
         assertFalse(provider.capabilities.bundleAcquisition)
         assertFalse(provider.capabilities.offlineLaunch)
     }

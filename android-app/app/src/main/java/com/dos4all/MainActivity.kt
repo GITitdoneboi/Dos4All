@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.app.AlertDialog
 import android.content.Intent
+import android.hardware.input.InputManager
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
@@ -13,6 +14,9 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.Editable
 import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -37,7 +41,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import org.json.JSONObject
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var root: FrameLayout
     private lateinit var home: View
     private lateinit var player: android.webkit.WebView
@@ -58,6 +62,10 @@ class MainActivity : Activity() {
     private var playerReady = false
     private var activeGame: LocalGame? = null
     private var pendingGame: LocalGame? = null
+    @Volatile private var hostedArchive: ByteArray? = null
+    private var activeHostedGame = false
+    private var pendingHostedGame = false
+    private var hostedLoadGeneration = 0
     private var importMessage: TextView? = null
     private var currentArchiveQuery = ""
     private var currentArchiveYear: Int? = null
@@ -79,12 +87,16 @@ class MainActivity : Activity() {
         player.visibility = View.GONE
         root.addView(player, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        getSystemService(InputManager::class.java).registerInputDeviceListener(this, null)
         applyImmersiveMode(false)
         refreshLibrary()
     }
 
     override fun onDestroy() {
+        getSystemService(InputManager::class.java).unregisterInputDeviceListener(this)
         archiveSearchGeneration++
+        hostedLoadGeneration++
+        hostedArchive = null
         if (::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
             player.destroy()
@@ -116,7 +128,7 @@ class MainActivity : Activity() {
 
         column.addView(text("RGB CLASSIC GAMES", 12f, 0xFF75D6C1.toInt(), bold = true))
         column.addView(text(
-            "Play on the provider's website inside Dos4All. Internet is required; controls depend on the site.",
+            "Alien Carnage can start in Dos4All using the site's original ZIP. Other games open on the site.",
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
@@ -125,9 +137,17 @@ class MainActivity : Activity() {
             openClassicDosGames(ClassicDosGamesProvider.onlineCatalogUrl)
         }
         column.addView(classicBrowse, margin(bottom = 8))
-        val classicAlien = button("Play Alien Carnage on RGB Classic Games")
+        val classicAlien = button("Play Alien Carnage in Dos4All")
         classicAlien.setOnClickListener {
-            openClassicDosGames(ClassicDosGamesProvider.alienCarnagePlayerUrl)
+            AlertDialog.Builder(this)
+                .setTitle("Online test session")
+                .setMessage(
+                    "Dos4All will load the original archive from RGB Classic Games using the site's " +
+                        "startup settings. Internet is required; saving progress in this mode is not yet supported."
+                )
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Play") { _, _ -> playHostedAlienCarnage() }
+                .show()
         }
         column.addView(classicAlien, margin(bottom = 20))
 
@@ -263,6 +283,15 @@ class MainActivity : Activity() {
     private fun buildPlayer(): android.webkit.WebView {
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/hosted/") { path ->
+                if (path == "alien-carnage.zip") {
+                    hostedArchive?.let {
+                        WebResourceResponse("application/zip", null, ByteArrayInputStream(it))
+                    }
+                } else {
+                    null
+                }
+            }
             .addPathHandler(
                 "/bundles/",
                 WebViewAssetLoader.InternalStoragePathHandler(this, bundleDirectory)
@@ -309,6 +338,7 @@ class MainActivity : Activity() {
                     if (url.endsWith("/assets/player/player.html")) {
                         playerReady = true
                         pendingGame?.let(::launchPendingGame)
+                        if (pendingHostedGame) launchPendingHostedGame()
                     }
                 }
             }
@@ -568,6 +598,7 @@ class MainActivity : Activity() {
     }
 
     private fun playGame(game: LocalGame) {
+        hostedLoadGeneration++
         val file = File(bundleDirectory, game.fileName)
         if (!file.isFile) {
             showError("The bundle is missing", IllegalStateException(game.fileName))
@@ -586,6 +617,47 @@ class MainActivity : Activity() {
         player.visibility = View.VISIBLE
         applyImmersiveMode(true)
         if (playerReady) launchPendingGame(game)
+    }
+
+    private fun playHostedAlienCarnage() {
+        val generation = ++hostedLoadGeneration
+        importMessage?.text = "Loading Alien Carnage from RGB Classic Games..."
+        Thread({
+            try {
+                val bytes = HostedArchiveLoader(cacheDir).load(ClassicDosGamesProvider.alienCarnageArchiveUrl)
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
+                        hostedArchive = bytes
+                        activeHostedGame = true
+                        pendingHostedGame = true
+                        home.visibility = View.GONE
+                        player.visibility = View.VISIBLE
+                        applyImmersiveMode(true)
+                        importMessage?.text = "Complete local .jsdos bundles stay on this device."
+                        if (playerReady) launchPendingHostedGame()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
+                        importMessage?.text = "Could not load the online game."
+                        showError("Could not load Alien Carnage", e)
+                    }
+                }
+            }
+        }, "dos4all-hosted-game").start()
+    }
+
+    private fun launchPendingHostedGame() {
+        pendingHostedGame = false
+        player.evaluateJavascript(
+            "window.Dos4AllPlayer && window.Dos4AllPlayer.launchHosted(" +
+                "${JSONObject.quote("https://appassets.androidplatform.net/hosted/alien-carnage.zip")}," +
+                "${JSONObject.quote("classicdosgames:alien-carnage-freeware")}," +
+                "${JSONObject.quote("Alien Carnage - RGB Classic Games")}," +
+                "${JSONObject.quote(ClassicDosGamesProvider.alienCarnageDosboxConf)})",
+            null
+        )
     }
 
     private fun removeGame(game: LocalGame) {
@@ -616,12 +688,16 @@ class MainActivity : Activity() {
     }
 
     private fun returnToLibrary() {
+        hostedLoadGeneration++
         if (::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
             player.visibility = View.GONE
         }
         activeGame = null
         pendingGame = null
+        activeHostedGame = false
+        pendingHostedGame = false
+        hostedArchive = null
         home.visibility = View.VISIBLE
         applyImmersiveMode(false)
     }
@@ -722,15 +798,74 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
-        if (activeGame != null) {
+        if (isPlaying()) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.togglePause()", null)
         } else {
             super.onBackPressed()
         }
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val controller = event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
+            event.isFromSource(InputDevice.SOURCE_DPAD) ||
+            event.isFromSource(InputDevice.SOURCE_JOYSTICK)
+        if (isPlaying() && controller && event.keyCode in GAMEPAD_KEYS &&
+            (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)
+        ) {
+            if (event.repeatCount == 0) {
+                player.evaluateJavascript(
+                    "window.Dos4AllPlayer?.gamepadButton(${event.deviceId}," +
+                        "${event.keyCode},${event.action == KeyEvent.ACTION_DOWN})",
+                    null
+                )
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (isPlaying() && event.isFromSource(InputDevice.SOURCE_JOYSTICK) &&
+            event.actionMasked == MotionEvent.ACTION_MOVE
+        ) {
+            val axes = listOf(
+                MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_HAT_X,
+                MotionEvent.AXIS_HAT_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ
+            ).map { axis -> event.getAxisValue(axis).takeIf(Float::isFinite) ?: 0f } +
+                listOf(
+                    maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE)),
+                    maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS))
+                ).map { it.takeIf(Float::isFinite) ?: 0f }
+            player.evaluateJavascript(
+                "window.Dos4AllPlayer?.gamepadAxes(${event.deviceId},${axes.joinToString(",")})",
+                null
+            )
+            return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun onInputDeviceAdded(deviceId: Int) = Unit
+
+    override fun onInputDeviceRemoved(deviceId: Int) = releaseGamepad(deviceId)
+
+    override fun onInputDeviceChanged(deviceId: Int) = releaseGamepad(deviceId)
+
+    private fun releaseGamepad(deviceId: Int) {
+        if (isPlaying() && ::player.isInitialized) {
+            player.evaluateJavascript("window.Dos4AllPlayer?.releaseGamepad($deviceId)", null)
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && isPlaying() && ::player.isInitialized) {
+            player.evaluateJavascript("window.Dos4AllPlayer?.releaseGamepad()", null)
+        }
+    }
+
     override fun onPause() {
-        if (activeGame != null && ::player.isInitialized) {
+        if (isPlaying() && ::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.setPaused(true)", null)
         }
         super.onPause()
@@ -738,10 +873,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (activeGame != null && ::player.isInitialized) {
+        if (isPlaying() && ::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.setPaused(false)", null)
         }
     }
+
+    private fun isPlaying(): Boolean = activeGame != null || activeHostedGame
 
     private inner class PlayerBridge {
         @JavascriptInterface
@@ -779,6 +916,15 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
+        private val GAMEPAD_KEYS = setOf(
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A,
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_C, KeyEvent.KEYCODE_BUTTON_X,
+            KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_Z,
+            KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_BUTTON_L2,
+            KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR,
+            KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_MODE
+        )
         private const val REQUEST_IMPORT = 41
         private const val ARCHIVE_PAGE_SIZE = 20
     }

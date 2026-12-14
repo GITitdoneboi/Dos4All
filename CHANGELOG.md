@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added an Alien Carnage online test using the local player and supplied
+  startup settings, plus configurable per-game Android gamepad mappings.
+  Online-session saves and physical gamepad verification remain unavailable.
 - Added an online RGB Classic Games catalog/player view and Internet Archive
   browsing for DOSBox-hosted records, separate from the offline player.
 - Replaced the per-game APK generator product scope with Dos4All, one universal

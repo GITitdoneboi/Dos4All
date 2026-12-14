@@ -145,6 +145,40 @@ body {
   display: none;
 }
 
+#gamepad-menu {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(7 10 14 / 85%);
+}
+
+#gamepad-menu[hidden] { display: none; }
+
+#gamepad-panel {
+  width: min(100%, 520px);
+  max-height: 100%;
+  overflow: auto;
+  padding: 18px;
+  border-radius: 12px;
+  background: #1c232d;
+}
+
+#gamepad-mappings label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+#gamepad-mappings select {
+  min-width: 140px;
+  min-height: 40px;
+}
+
 #pause-panel {
   width: min(100%, 380px);
   display: grid;

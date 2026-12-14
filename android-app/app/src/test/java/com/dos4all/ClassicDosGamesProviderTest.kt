@@ -10,6 +10,7 @@ class ClassicDosGamesProviderTest {
     fun exposesProviderHostedPagesWithoutClaimingDownloadOrOfflineSupport() {
         val provider = ClassicDosGamesProvider
         assertTrue(provider.capabilities.externalPlay)
+        assertTrue(provider.capabilities.cleanPlayerLaunch)
         assertFalse(provider.capabilities.search)
         assertFalse(provider.capabilities.bundleAcquisition)
         assertFalse(provider.capabilities.offlineLaunch)

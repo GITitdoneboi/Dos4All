@@ -17,15 +17,16 @@ Provider research and supported interfaces are in
 | Library persistence | Verified on Android 15 x86_64 emulator | Imported test entry survived app force-stop/restart |
 | Responsive library card layout | Verified on Android 15 x86_64 emulator | A single landscape card stayed within a bounded cover-grid width |
 | Favorites and recent filter | Verified on Android 15 x86_64 emulator | Favorite persisted across APK update/restart; launched game appeared in Recent |
-| Retroid Pocket 6 | Partial install evidence only | Android 13/arm64-v8a accepted a fresh APK install and activity start; lock screen remained active, so UI/gameplay was not tested |
-| Commercial game compatibility | Not verified | No third-party game bundle was used |
+| Retroid Pocket 6 | Partial install evidence only | Android 13/arm64-v8a accepted the revised debug APK as an in-place update with matching SHA-256; lock screen remained active, so UI/gameplay was not tested |
+| Alien Carnage | Intro displayed on Android 15 x86_64 emulator | Published freeware ZIP and supplied startup settings launched in the local player; gameplay, audio and physical-device behavior remain unverified |
 | Pause/resume UI | Smoke-tested on Android 15 x86_64 emulator | Player paused and resumed with the synthetic bundle |
 | Save-progress action | Smoke-tested on Android 15 x86_64 emulator | js-dos save action returned feedback; no changed game files were available to test persistence |
 | Fallback touch controls | UI smoke-tested on Android 15 x86_64 emulator | Virtual-key and pointer modes loaded and toggled; direct-touch mapping/gesture unit tests pass; game response to input is not verified |
 | Per-game control-mode override | Verified on Android 15 x86_64 emulator | Pointer mode restored after relaunching the synthetic game; focused tests confirm per-game key isolation |
-| RGB Classic Games hosted player | Intro displayed on Android 15 x86_64 emulator | Online site player runs in an isolated WebView; gameplay input, audio, saves, and physical devices not verified |
+| RGB Classic Games clean player | Intro displayed on Android 15 x86_64 emulator | Session-only ZIP fetch; local runtime; online-session saves unavailable |
+| Gamepad remapping | Partial emulator evidence | Start down/up injected via ADB reached js-dos as Enter; a dialog override was restored; physical hardware, axes and game-specific bindings remain unverified |
 | Audio, save persistence with changed files, performance | Not verified | Requires a compatible game that changes files and broader device testing |
-| Online providers and downloads | In progress | Internet Archive browsing and RGB Classic Games website access are online; in-app bundle acquisition is not enabled |
+| Online providers and downloads | In progress | Internet Archive browsing and RGB Classic Games catalog access are online; Alien Carnage session fetch is not an offline download |
 | Release APK | Not available | Current 13 MiB artifact is a debug/test APK, not suitable for release distribution |
 
 ## Optional native reference backend

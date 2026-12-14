@@ -2,7 +2,8 @@
 
 Research checked 2026-12-14. “Not found” means no supported public interface
 was found in the cited documentation/pages; it is not a claim that none exists.
-No catalogue pages were crawled, game files downloaded, or game assets added.
+No catalogue pages were crawled or game assets committed. The published Alien
+Carnage ZIP was downloaded for the owner's requested local-player test.
 
 ## Catalogue providers
 
@@ -21,10 +22,10 @@ No catalogue pages were crawled, game files downloaded, or game assets added.
   results open on the provider's canonical item page, not the offline player.
   Bundle acquisition remains disabled.
 - The user identified RGB Classic Games as their site and requested a test.
-  Its published online catalog and Alien Carnage player are opened in a
-  separate online WebView; this does not ingest the catalog or bundle files
-  for offline use. The site's player, runtime, and controls remain separate
-  from the locally packaged js-dos backend.
+  Its published online catalog opens in a separate online WebView. The Alien
+  Carnage action fetches the published ZIP for a session and uses the supplied
+  startup settings in the locally packaged player; it does not add the game
+  to the offline library or persist online-session saves.
 - Keep DOS.Zone, ClassicReload, and PlayDOSGames as
   link-only providers until their supported API, integration terms, and content
   rights are established. Do not replace missing APIs with scraping.

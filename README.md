@@ -16,10 +16,11 @@ Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally. Internet
 Archive title/year search, paginated metadata cards, and source-page links are
 implemented; downloads remain disabled until item rights and bundle
-compatibility are verified. Dos4All also opens RGB Classic Games' online
-catalog and its Alien Carnage player in a separate online WebView; the
-provider's player requires internet and does not use Dos4All's offline
-runtime or fallback controls. The local collection also has favorites, recent
+compatibility are verified. Dos4All can open RGB Classic Games' online catalog.
+For the owner's Alien Carnage test, it fetches the published archive for the
+current session and starts it in the local player using the supplied startup
+settings. This online test requires internet and does not yet save progress.
+The local collection also has favorites, recent
 games, title search, sorting, and random play. Real-game validation remains in
 progress. A synthetic bundle has been imported and launched offline in the
 x86_64 Android emulator; pause/resume, save-progress feedback, and optional
@@ -28,8 +29,10 @@ and gestures have focused automated tests, but their effect in a game and save
 persistence with changed files remain unverified. A keyboard/pointer mode
 choice is saved per local game; automated persistence tests pass, and the
 emulator restored pointer mode after relaunching the same synthetic bundle.
-The Retroid screen was locked during this test, so no physical gameplay result
-is claimed.
+Alien Carnage's intro appeared in the local player on the Android emulator;
+an injected controller Start press and release reached the js-dos keyboard API.
+Gamepad bindings can be changed per game, but the defaults are generic and
+physical gameplay and game-specific bindings remain unverified.
 See [PROGRESS.md](PROGRESS.md) for verified milestones and
 [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries.
 

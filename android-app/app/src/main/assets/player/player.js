@@ -1,5 +1,6 @@
 import { createTouchMouseController, fitLetterboxedRect } from "./touch-mouse.js";
 import { readControlMode, writeControlMode } from "./control-preferences.js";
+import { axisDirections, gamepadInputs, keyChoices, readGamepadMapping, writeGamepadMapping } from "./gamepad.js";
 
 const errorNode = document.getElementById("player-error");
 const titleNode = document.getElementById("game-title");
@@ -15,6 +16,9 @@ let paused = false;
 let touchProfile = null;
 let touchMouseController = null;
 let activeGameId = null;
+let hostedSession = false;
+let gamepadMapping = null;
+let launchGeneration = 0;
 const pressedPointers = new Map();
 const pressedKeyCounts = new Map();
 
@@ -101,6 +105,66 @@ function releaseAllKeys() {
   }
   pressedPointers.clear();
   pressedKeyCounts.clear();
+}
+
+function physicalInput(deviceId, id, down) {
+  const pointer = `gamepad:${deviceId}:${id}`;
+  if (!down) {
+    releasePointer(pointer);
+  } else if (commandInterface && !paused && document.getElementById("gamepad-menu").hidden) {
+    const key = gamepadMapping?.[id];
+    if (key !== undefined && key !== null) pressKey(pointer, key);
+  }
+}
+
+function releaseGamepad(deviceId = null) {
+  const prefix = deviceId === null ? "gamepad:" : `gamepad:${deviceId}:`;
+  for (const pointer of pressedPointers.keys()) {
+    if (typeof pointer === "string" && pointer.startsWith(prefix)) releasePointer(pointer);
+  }
+}
+
+function toggleGamepadSettings() {
+  const menu = document.getElementById("gamepad-menu");
+  if (!menu.hidden) {
+    menu.hidden = true;
+    return;
+  }
+  if (!activeGameId || !gamepadMapping) return;
+  releaseGamepad();
+  const mappings = document.getElementById("gamepad-mappings");
+  const status = document.getElementById("gamepad-status");
+  status.textContent = "";
+  mappings.replaceChildren();
+  for (const [id, label] of gamepadInputs) {
+    const row = document.createElement("label");
+    const title = document.createElement("span");
+    title.textContent = label;
+    const select = document.createElement("select");
+    for (const [key, name] of keyChoices) {
+      const option = document.createElement("option");
+      option.value = key === null ? "" : String(key);
+      option.textContent = name;
+      option.selected = gamepadMapping[id] === key;
+      select.appendChild(option);
+    }
+    select.addEventListener("change", () => {
+      const previous = gamepadMapping[id];
+      gamepadMapping[id] = select.value === "" ? null : Number(select.value);
+      try {
+        writeGamepadMapping(localStorage, activeGameId, gamepadMapping);
+        status.textContent = "";
+      } catch (error) {
+        gamepadMapping[id] = previous;
+        select.value = previous === null ? "" : String(previous);
+        status.textContent = error?.message || "Could not save gamepad mapping.";
+        console.error("Dos4All gamepad mapping save failed", error);
+      }
+    });
+    row.append(title, select);
+    mappings.appendChild(row);
+  }
+  menu.hidden = false;
 }
 
 function hideDirectTouch() {
@@ -209,6 +273,7 @@ async function saveOperation(mode, key, value) {
 }
 
 async function stop() {
+  const generation = ++launchGeneration;
   releaseAllKeys();
   hideDirectTouch();
   if (dosPlayer) {
@@ -216,15 +281,23 @@ async function stop() {
     dosPlayer = null;
     await current.stop();
   }
+  if (generation !== launchGeneration) return false;
   paused = false;
   commandInterface = null;
   activeGameId = null;
+  hostedSession = false;
+  document.getElementById("save-button").hidden = false;
+  document.getElementById("save-explanation").textContent =
+    "Game files are saved separately from the imported bundle.";
+  gamepadMapping = null;
+  document.getElementById("gamepad-menu").hidden = true;
   touchFallback.hidden = true;
   controlsButton.textContent = "Controls";
   document.getElementById("pause-menu").hidden = true;
   document.getElementById("pause-button").textContent = "Pause";
   document.getElementById("player").replaceChildren();
   errorNode.hidden = true;
+  return true;
 }
 
 function setPaused(value) {
@@ -235,6 +308,7 @@ function setPaused(value) {
     hideDirectTouch();
     touchFallback.hidden = true;
     controlsButton.textContent = "Controls";
+    document.getElementById("gamepad-menu").hidden = true;
   }
   dosPlayer.setPaused(paused);
   document.getElementById("pause-menu").hidden = !paused;
@@ -318,22 +392,46 @@ async function saveProgress() {
   }
 }
 
-async function launch(bundleUrl, gameId, title) {
-  await stop();
+async function launch(bundleUrl, gameId, title, dosboxConf = null) {
+  if (!(await stop())) return;
+  const generation = launchGeneration;
   if (typeof window.Dos !== "function") {
     throw new Error("The packaged js-dos runtime is unavailable.");
   }
   const parsed = new URL(bundleUrl, location.origin);
-  if (parsed.origin !== location.origin || !parsed.pathname.startsWith("/bundles/")) {
+  const allowedPath = dosboxConf === null ? "/bundles/" : "/hosted/";
+  if (parsed.origin !== location.origin || !parsed.pathname.startsWith(allowedPath)) {
     throw new Error("The selected bundle is outside the local library.");
   }
 
+  let initFs;
+  if (dosboxConf !== null) {
+    if (typeof dosboxConf !== "string" || !dosboxConf.trim()) {
+      throw new Error("The provider startup configuration is missing.");
+    }
+    try {
+      const response = await fetch(parsed.href, { cache: "no-store" });
+      if (!response.ok) throw new Error(`The online archive could not be loaded: HTTP ${response.status}`);
+      initFs = new Uint8Array(await response.arrayBuffer());
+    } catch (error) {
+      if (generation !== launchGeneration) return;
+      throw error;
+    }
+    if (generation !== launchGeneration) return;
+  }
   activeGameId = gameId;
+  hostedSession = dosboxConf !== null;
+  document.getElementById("save-button").hidden = hostedSession;
+  if (hostedSession) {
+    document.getElementById("save-explanation").textContent =
+      "Online test session: saving progress is not yet supported.";
+  }
   titleNode.textContent = title || "DOS game";
   errorNode.hidden = true;
   try {
+    gamepadMapping = readGamepadMapping(localStorage, gameId);
     dosPlayer = window.Dos(document.getElementById("player"), {
-      url: parsed.href,
+      ...(hostedSession ? { dosboxConf, initFs } : { url: parsed.href }),
       pathPrefix: new URL("../emulators/", location.href).href,
       opfsRoot: "dos4all-bundle-cache",
       fsChanges: {
@@ -344,7 +442,7 @@ async function launch(bundleUrl, gameId, title) {
         delete: async (key) => saveOperation("readwrite", key, null)
       },
       autoStart: true,
-      autoSave: true,
+      autoSave: !hostedSession,
       runInBackground: false,
       renderAspect: "Fit",
       imageRendering: "pixelated",
@@ -352,6 +450,7 @@ async function launch(bundleUrl, gameId, title) {
       offscreenCanvas: false,
       theme: "dark",
       onEvent: (event, arg) => {
+        if (generation !== launchGeneration) return;
         if (event === "emu-ready") console.info("Dos4All: local js-dos runtime ready");
         if (event === "ci-ready") {
           commandInterface = arg;
@@ -375,6 +474,15 @@ window.Dos4AllPlayer = {
       console.error("Dos4All player launch failed", error);
     }
   },
+  async launchHosted(bundleUrl, gameId, title, dosboxConf) {
+    try {
+      await launch(bundleUrl, gameId, title, dosboxConf);
+    } catch (error) {
+      errorNode.textContent = error?.message || "The online game could not be started.";
+      errorNode.hidden = false;
+      console.error("Dos4All online player launch failed", error);
+    }
+  },
   async stop() {
     await stop();
   },
@@ -389,6 +497,20 @@ window.Dos4AllPlayer = {
   },
   toggleDirectTouch() {
     return toggleDirectTouch();
+  },
+  toggleGamepadSettings() {
+    toggleGamepadSettings();
+  },
+  gamepadButton(deviceId, keyCode, down) {
+    physicalInput(deviceId, `key:${keyCode}`, down);
+  },
+  gamepadAxes(deviceId, lx, ly, hx, hy, rx, ry, lt, rt) {
+    for (const [axis, value] of Object.entries({ lx, ly, hx, hy, rx, ry, lt, rt })) {
+      for (const [id, down] of axisDirections(axis, value)) physicalInput(deviceId, id, down);
+    }
+  },
+  releaseGamepad(deviceId = null) {
+    releaseGamepad(deviceId);
   },
   saveProgress() {
     return saveProgress();

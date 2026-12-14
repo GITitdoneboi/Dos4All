@@ -11,6 +11,7 @@ data class ProviderCapabilities(
     val metadata: Boolean,
     val artwork: Boolean,
     val externalPlay: Boolean,
+    val cleanPlayerLaunch: Boolean,
     val bundleAcquisition: Boolean,
     val offlineLaunch: Boolean
 )

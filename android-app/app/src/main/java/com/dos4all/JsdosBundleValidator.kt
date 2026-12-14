@@ -12,7 +12,12 @@ internal object JsdosBundleValidator {
     private val WINDOWS_DRIVE_PATH = Regex("^[A-Za-z]:")
 
     @Throws(IOException::class)
-    fun validate(file: File) {
+    fun validate(file: File) = validateArchive(file, requireConfig = true)
+
+    @Throws(IOException::class)
+    fun validatePlainArchive(file: File) = validateArchive(file, requireConfig = false)
+
+    private fun validateArchive(file: File, requireConfig: Boolean) {
         if (!file.isFile || file.length() == 0L) {
             throw IOException("The selected file is empty or unavailable")
         }
@@ -68,7 +73,10 @@ internal object JsdosBundleValidator {
         } catch (e: Exception) {
             throw IOException("The selected file is not a valid ZIP bundle", e)
         }
-        if (!hasConfig) {
+        if (entryCount == 0) {
+            throw IOException("The bundle contains no files")
+        }
+        if (requireConfig && !hasConfig) {
             throw IOException("This ZIP is not a complete js-dos bundle: missing $REQUIRED_CONFIG")
         }
     }

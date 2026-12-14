@@ -14,6 +14,7 @@
     <span id="game-title">Dos4All</span>
     <button id="controls-button" type="button" onclick="window.Dos4AllPlayer.toggleControls()">Controls</button>
     <button id="pointer-button" type="button" onclick="window.Dos4AllPlayer.toggleDirectTouch()">Pointer</button>
+    <button id="gamepad-button" type="button" onclick="window.Dos4AllPlayer.toggleGamepadSettings()">Gamepad</button>
     <button id="pause-button" type="button" onclick="window.Dos4AllPlayer.togglePause()">Pause</button>
   </header>
   <main id="player-container">
@@ -21,12 +22,21 @@
     <div id="touch-fallback" aria-label="Fallback touch controls" hidden></div>
     <div id="direct-touch" aria-label="Direct touch mouse" hidden></div>
     <div id="player-error" role="alert" hidden></div>
+    <section id="gamepad-menu" role="dialog" aria-modal="true" aria-labelledby="gamepad-title" hidden>
+      <div id="gamepad-panel">
+        <h1 id="gamepad-title">Gamepad mappings</h1>
+        <p>Map controller inputs to DOS keys for this game. Defaults may not match the game.</p>
+        <p id="gamepad-status" role="alert"></p>
+        <div id="gamepad-mappings"></div>
+        <button type="button" onclick="window.Dos4AllPlayer.toggleGamepadSettings()">Done</button>
+      </div>
+    </section>
     <section id="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
       <div id="pause-panel">
         <h1 id="pause-title">Paused</h1>
-        <p>Game files are saved separately from the imported bundle.</p>
+        <p id="save-explanation">Game files are saved separately from the imported bundle.</p>
         <button type="button" onclick="window.Dos4AllPlayer.setPaused(false)">Resume</button>
-        <button type="button" onclick="window.Dos4AllPlayer.saveProgress()">Save progress</button>
+        <button id="save-button" type="button" onclick="window.Dos4AllPlayer.saveProgress()">Save progress</button>
         <button type="button" onclick="window.Dos4All.returnToLibrary()">Return to library</button>
         <p id="save-status" role="status"></p>
       </div>

@@ -33,10 +33,12 @@ The WhereQ native baseline remains available only as an optional reference.
 5. **Online providers — initial integrations.** Internet Archive's documented
    search API supports title/year search and browsing records marked for
    DOSBox; results open on Archive. RGB Classic Games' published online
-   catalog and Alien Carnage player open in a separate in-app WebView. The
-   Android 15 x86_64 emulator displayed the site's Alien Carnage intro; touch,
-   audio, saves, and physical-device gameplay were not verified. These online
-   players require internet and do not use the packaged offline runtime.
+   catalog remains available in a separate WebView. Its Alien Carnage test
+   fetches the published ZIP and launches it in the local js-dos player with
+   the site owner's supplied startup settings. The Android 15 x86_64 emulator
+   displayed the game's intro without the site interface. This online session
+   requires internet and does not yet save progress; audio, gameplay and
+   physical-device behavior remain unverified.
    Internet Archive bundle downloads remain disabled.
 6. **Initial catalogue UI — implemented, broader discovery incomplete.** The
    home screen supports title search, paginated result cards, metadata and
@@ -47,9 +49,9 @@ The WhereQ native baseline remains available only as an optional reference.
    Genre filtering, licensed artwork, and integrated discovery across providers remain
    incomplete; popularity is not invented.
 7. **Provider one-tap launch — partial.** Local bundles launch in the offline
-   player. RGB Classic Games' Alien Carnage action opens the provider-hosted
-   player in-app; Archive entries open at the provider. Neither integration
-   imports provider bundles into the local player.
+   player. RGB Classic Games' Alien Carnage action uses the local player with
+   session-only archive bytes; Archive entries open at the provider. No
+   provider download is added to the offline library.
 8. **Fallback touch controls — partial.** Bundle-defined js-dos controls remain
    available. An opt-in JSON-profiled virtual keyboard sends directional and
    action keys; an optional pointer mode maps the letterboxed game area to
@@ -59,8 +61,14 @@ The WhereQ native baseline remains available only as an optional reference.
    synthetic bundle; actual mouse effects inside a game remain unverified.
    Keyboard/pointer mode choice now persists by local game ID; focused tests
    pass, and the emulator restored pointer mode after relaunching the same
-   synthetic bundle. Paddle profiles, external gamepad remapping, and custom
-   per-button mappings remain incomplete.
+   synthetic bundle. Generic Android gamepad buttons and axes have per-game
+   key overrides. On the emulator, injected Start down/up reached the js-dos
+   Enter key interface, and the mapping dialog restored an edited choice.
+   Game-specific bindings, real hardware, paddle profiles and gameplay input
+   remain unverified or incomplete. The revised debug APK was installed in
+   place on the connected ARM64 Retroid; installed and local SHA-256 both
+   equal `8a33523f1a138d65189d4c5c4d3b2b6d23861ebecf14696f08998f894ad52162`.
+   The device was locked, so no physical gameplay was tested.
 9. **Permitted downloads, storage policy, and offline launch — not started.**
 10. **Favourites and recents — implemented for imported local games.**
     Favorite IDs and the 25 most recently launched game IDs persist separately

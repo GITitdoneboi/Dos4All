@@ -26,6 +26,8 @@ with typed commands. Jetpack's manual documents jetpack and phase-shifter
 keys. Jump 'n Bump's partial profile covers one rabbit; inherited global
 bindings may control another.
 Abuse has a partial movement-only profile from the provider description.
+The Micro Machines demo profile uses the provider's keyboard description;
+the release's in-game help has not been independently checked.
 Recommendations can be incomplete and game settings can change bindings:
 read each profile's evidence. SkyRoads has only an unsourced secondary account,
 so it remains unknown. Other entries have no source-backed recommendation.

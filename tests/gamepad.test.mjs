@@ -133,7 +133,7 @@ test("researched release profiles preserve documented control distinctions", asy
     new URL("../control-profiles/catalogue.json", import.meta.url), "utf8"
   )));
   const games = catalogue.games;
-  assert.equal(Object.values(games).filter((game) => game.status === "documented").length, 12);
+  assert.equal(Object.values(games).filter((game) => game.status === "documented").length, 13);
   assert.equal(games["classicdosgames:xmaslm93"].recommendation["axis:ly-"], 81);
   assert.equal(games["classicdosgames:xmaslm93"].recommendation["key:19"], 265);
   assert.equal(games["classicdosgames:ccomic5"].recommendation["key:97"], 342);
@@ -154,6 +154,9 @@ test("researched release profiles preserve documented control distinctions", asy
   assert.equal(games["classicdosgames:jetpak15"].recommendation["key:97"], 341);
   assert.equal(games["classicdosgames:jumpbump"].recommendation["key:96"], 265);
   assert.match(games["classicdosgames:jumpbump"].evidence, /another rabbit/);
+  assert.equal(games["classicdosgames:micro"].recommendation["axis:ly-"], 81);
+  assert.equal(games["classicdosgames:micro"].recommendation["axis:lx-"], 83);
+  assert.match(games["classicdosgames:micro"].evidence, /not been independently confirmed/);
   assert.equal(games["classicdosgames:acfreew"].status, "unknown");
   assert.equal(games["classicdosgames:acfreew"].research[1].document, "readme.txt");
   assert.equal(games["classicdosgames:bman210"].status, "unknown");

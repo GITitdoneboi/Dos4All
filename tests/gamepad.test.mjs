@@ -128,6 +128,31 @@ test("profiles respect global defaults, saved overrides, legacy partial maps, an
   assert.equal(readGamepadMapping(storage, game, profile)["key:97"], 32);
 });
 
+test("researched release profiles preserve documented control distinctions", async () => {
+  const catalogue = validateControlCatalogue(JSON.parse(await readFile(
+    new URL("../control-profiles/catalogue.json", import.meta.url), "utf8"
+  )));
+  const games = catalogue.games;
+  assert.equal(Object.values(games).filter((game) => game.status === "documented").length, 5);
+  assert.equal(games["classicdosgames:xmaslm93"].recommendation["axis:ly-"], 81);
+  assert.equal(games["classicdosgames:xmaslm93"].recommendation["key:19"], 265);
+  assert.equal(games["classicdosgames:ccomic5"].recommendation["key:97"], 342);
+  assert.match(games["classicdosgames:ccomic5"].evidence, /cannot bind fire \(Insert\)/);
+  assert.equal(games["classicdosgames:mdwfull"].recommendation["key:96"], 340);
+  assert.match(games["classicdosgames:mdwfull"].evidence, /tap, not held/);
+  assert.equal(games["classicdosgames:abuse200"].recommendation["axis:lx-"], 263);
+  assert.match(games["classicdosgames:abuse200"].evidence, /not mouse aiming or firing/);
+  assert.equal(games["classicdosgames:acfreew"].status, "unknown");
+  assert.equal(games["classicdosgames:acfreew"].research[1].document, "readme.txt");
+  for (const [id, game] of Object.entries(games)) {
+    for (const entry of game.research ?? []) {
+      assert.match(entry.date, /^\d{4}-\d{2}-\d{2}$/, id);
+      assert.equal(new URL(entry.source).protocol, "https:", id);
+      assert.ok(entry.method && entry.result, id);
+    }
+  }
+});
+
 test("invalid catalogue, HTTP errors and offline fetches are reported", async () => {
   const bad = {version: 1, games: {"classicdosgames:one": {
     title: "One", status: "documented", evidence: "Source", sources: ["https://example.com"],

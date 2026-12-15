@@ -5,103 +5,514 @@
   "games": {
     "classicdosgames:xmaslm93": {
       "title": "1993 Holiday Lemmings",
-      "status": "unknown"
+      "status": "documented",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/1993_Holiday_Lemmings.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/dmadesign/xmaslm93.zip",
+          "document": "README.DOC",
+          "result": "Keyboard controls identified; verify in-game configuration and incomplete actions as noted in evidence."
+        }
+      ],
+      "evidence": "The original 1993 Holiday Lemmings demo README.DOC documents keyboard controls. Use F4 to select keyboard input: the left stick sends Q/A/O/P, A selects, X sends F1 to start, and Y sends F4. D-pad up/down adjust the front-end rating. This is a partial suggested mapping.",
+      "sources": [
+        "https://www.classicdosgames.com/game/1993_Holiday_Lemmings.html",
+        "https://www.classicdosgames.com/files/games/dmadesign/xmaslm93.zip"
+      ],
+      "controls": [
+        {
+          "key": 81,
+          "action": "Move cursor up in keyboard mode"
+        },
+        {
+          "key": 65,
+          "action": "Move cursor down in keyboard mode"
+        },
+        {
+          "key": 79,
+          "action": "Move cursor left in keyboard mode"
+        },
+        {
+          "key": 80,
+          "action": "Move cursor right in keyboard mode"
+        },
+        {
+          "key": 32,
+          "action": "Select in keyboard mode"
+        },
+        {
+          "key": 290,
+          "action": "Start game at front end"
+        },
+        {
+          "key": 293,
+          "action": "Choose input type at front end"
+        },
+        {
+          "key": 265,
+          "action": "Increase front-end rating"
+        },
+        {
+          "key": 264,
+          "action": "Decrease front-end rating"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "axis:lx-": 79,
+        "axis:lx+": 80,
+        "axis:ly-": 81,
+        "axis:ly+": 65,
+        "key:96": 32,
+        "key:99": 290,
+        "key:100": 293
+      }
     },
     "classicdosgames:abuse200": {
       "title": "Abuse",
-      "status": "unknown"
+      "status": "documented",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Abuse.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect archive listing",
+          "source": "https://www.classicdosgames.com/files/games/crack/abuse200.zip",
+          "result": "Archive listing checked; no files with common documentation extensions were found."
+        }
+      ],
+      "evidence": "The provider's Abuse description identifies arrow-key movement and mouse aiming; it offers v2.0 shareware online. This partial controller suggestion covers movement only, not mouse aiming or firing. Exact per-arrow actions and configurable bindings were not independently checked.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Abuse.html"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up arrow"
+        },
+        {
+          "key": 264,
+          "action": "Down arrow"
+        },
+        {
+          "key": 263,
+          "action": "Left arrow"
+        },
+        {
+          "key": 262,
+          "action": "Right arrow"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264
+      }
     },
     "classicdosgames:advpack": {
       "title": "Adventure Fun-Pak",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Adventure_Fun-Pak.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:$amath": {
       "title": "Adventure Math",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Adventure_Math.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:ccomic5": {
       "title": "The Adventures of Captain Comic",
-      "status": "unknown"
+      "status": "documented",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/The_Adventures_of_Captain_Comic.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/michaeladenio/ccomic5.zip",
+          "document": "COMIC.DOC",
+          "result": "Keyboard controls identified; verify in-game configuration and incomplete actions as noted in evidence."
+        }
+      ],
+      "evidence": "The revision 5 shareware COMIC.DOC documents default keys, which the game can change. D-pad/stick left and right move, A jumps and B opens doors. This partial suggestion cannot bind fire (Insert) or teleport (Caps Lock), which the current editor does not offer.",
+      "sources": [
+        "https://www.classicdosgames.com/game/The_Adventures_of_Captain_Comic.html",
+        "https://www.classicdosgames.com/files/games/michaeladenio/ccomic5.zip"
+      ],
+      "controls": [
+        {
+          "key": 263,
+          "action": "Move left"
+        },
+        {
+          "key": 262,
+          "action": "Move right"
+        },
+        {
+          "key": 32,
+          "action": "Jump"
+        },
+        {
+          "key": 342,
+          "action": "Open door"
+        }
+      ],
+      "recommendation": {
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "key:96": 32,
+        "key:97": 342
+      }
     },
     "classicdosgames:mdwfull": {
       "title": "The Adventures of Maddog Williams in the Dungeons of Duridian",
-      "status": "unknown"
+      "status": "documented",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/The_Adventures_of_Maddog_Williams_in_the_Dungeons_of_Duridian.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/gamecrafters/mdwfull.zip",
+          "document": "README.TXT",
+          "result": "Keyboard controls identified; verify in-game configuration and incomplete actions as noted in evidence."
+        }
+      ],
+      "evidence": "The registered freeware release README.TXT documents arrow-key movement, Shift for jump/attack and F1 for fighting. Movement directions are toggled with a tap, not held; keyboard/joystick mode can be changed in-game. Suggested bindings are partial.",
+      "sources": [
+        "https://www.classicdosgames.com/game/The_Adventures_of_Maddog_Williams_in_the_Dungeons_of_Duridian.html",
+        "https://www.classicdosgames.com/files/games/gamecrafters/mdwfull.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up arrow"
+        },
+        {
+          "key": 264,
+          "action": "Down arrow"
+        },
+        {
+          "key": 263,
+          "action": "Left arrow"
+        },
+        {
+          "key": 262,
+          "action": "Right arrow"
+        },
+        {
+          "key": 340,
+          "action": "Jump or attack"
+        },
+        {
+          "key": 290,
+          "action": "Toggle fighting mode"
+        },
+        {
+          "key": 257,
+          "action": "Submit command or dismiss text"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 340,
+        "key:97": 257,
+        "key:99": 290
+      }
     },
     "classicdosgames:robbo": {
       "title": "Adventures of Robbo",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Adventures_of_Robbo.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:ta_demo": {
       "title": "Alien Breed: Tower Assault",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Alien_Breed%3A_Tower_Assault.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:acfreew": {
       "title": "Alien Carnage",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Alien_Carnage.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/subzero/acfreew.zip",
+          "result": "Release notes were read; no gameplay key bindings found.",
+          "document": "readme.txt"
+        }
+      ]
     },
     "classicdosgames:aforce": {
       "title": "Alien Force",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Alien_Force.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:sdramp": {
       "title": "Alien Rampage",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Alien_Rampage.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:sharks12": {
       "title": "Alive Sharks",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Alive_Sharks.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:alondark": {
       "title": "Alone in the Dark",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Alone_in_the_Dark.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:alonedk2": {
       "title": "Alone in the Dark 2",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Alone_in_the_Dark_2.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:alpman11": {
       "title": "Alpha Man",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Alpha_Man.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:demrayus": {
       "title": "Amazing Learning Games With Rayman",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Amazing_Learning_Games_With_Rayman.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:anc1s": {
       "title": "Ancients",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Ancients.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:aquest40": {
       "title": "Animal Quest",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Animal_Quest.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:antrun30": {
       "title": "Ant Run",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Ant_Run.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:aquan135": {
       "title": "Aquanoid",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Aquanoid.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:av": {
       "title": "Arcade Volleyball",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Arcade_Volleyball.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:aa_freew": {
       "title": "Arctic Adventure",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Arctic_Adventure.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:1arcy": {
       "title": "Arcy 2",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Arcy_2.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:achkv12": {
       "title": "Argo Checkers",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Argo_Checkers.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:aspetra": {
       "title": "Aspetra",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Aspetra.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:a3dsw100": {
       "title": "Astro3D",

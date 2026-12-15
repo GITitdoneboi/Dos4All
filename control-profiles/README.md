@@ -14,10 +14,18 @@ and games not in the snapshot have unknown controls. An `unknown` entry is not
 a researched mapping. A `documented` entry identifies sources and their
 limitations, documented DOS keys and separate suggested controller bindings.
 Doom's recommendation is based on the DOS 1.8 manual and published Linux Doom
-defaults; the provider's DOS 1.9 release has not been independently checked
-and game configuration can change bindings. SkyRoads has only an unsourced
-secondary account, so it remains unknown. Other entries have no source-backed
-recommendation.
+defaults; the provider's DOS 1.9 release has not been independently checked.
+The 1993 Holiday Lemmings demo, Captain Comic revision 5, and Maddog Williams
+profiles cite documentation in their respective provider release archives.
+Abuse has a partial movement-only profile from the provider description.
+Recommendations can be incomplete and game settings can change bindings:
+read each profile's evidence. SkyRoads has only an unsourced secondary account,
+so it remains unknown. Other entries have no source-backed recommendation.
+
+The optional `research` array records dated source checks and their scope.
+Provider-page keyword screening is not a full manual search, and an entry
+without research records has not yet been individually screened. Archive
+references identify documentation without distributing the game files.
 
 The player uses an existing per-game mapping first, otherwise the suggested
 game profile if enabled, otherwise the editable global default. Profile

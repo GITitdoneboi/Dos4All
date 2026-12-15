@@ -144,6 +144,10 @@ test("researched release profiles preserve documented control distinctions", asy
   assert.match(games["classicdosgames:abuse200"].evidence, /not mouse aiming or firing/);
   assert.equal(games["classicdosgames:acfreew"].status, "unknown");
   assert.equal(games["classicdosgames:acfreew"].research[1].document, "readme.txt");
+  assert.equal(games["classicdosgames:bman210"].status, "unknown");
+  assert.equal(games["classicdosgames:bman210"].recommendation, undefined);
+  assert.match(games["classicdosgames:bman210"].evidence, /mouse-based play/);
+  assert.equal(games["classicdosgames:bman210"].research[1].document, "BMAN2.DOC");
   for (const [id, game] of Object.entries(games)) {
     for (const entry of game.research ?? []) {
       assert.match(entry.date, /^\d{4}-\d{2}-\d{2}$/, id);

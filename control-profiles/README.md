@@ -10,8 +10,9 @@ local game. Paddle profiles and relative-mouse tuning remain future work.
 
 `catalogue.json` is a versioned offline snapshot of RGB Classic Games online
 identifiers. The app matches provider IDs, never game titles; local imports
-and games not in the snapshot have unknown controls. An `unknown` entry is not
-a researched mapping. A `documented` entry identifies sources and their
+and games not in the snapshot have no researched mapping. An `unknown` entry
+has no recommended gamepad mapping, even if some mouse controls are known.
+A `documented` entry identifies sources and their
 limitations, documented DOS keys and separate suggested controller bindings.
 Doom's recommendation is based on the DOS 1.8 manual and published Linux Doom
 defaults; the provider's DOS 1.9 release has not been independently checked.

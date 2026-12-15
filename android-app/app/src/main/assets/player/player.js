@@ -340,7 +340,7 @@ function renderGamepadSettings() {
   evidence.textContent = isDefault ? "" : gameControlError ||
     (gameControlProfile?.status === "documented"
       ? `${gameControlProfile.evidence} Sources: ${gameControlProfile.sources.join(", ")}`
-      : `Game-specific controls are unknown; the global default applies unless you saved a custom mapping.${gameControlProfile?.evidence ? ` ${gameControlProfile.evidence} Sources: ${gameControlProfile.sources.join(", ")}` : ""}`);
+      : `No game-specific controller recommendation is available; the global default applies unless you saved a custom mapping.${gameControlProfile?.evidence ? ` ${gameControlProfile.evidence} Sources: ${gameControlProfile.sources.join(", ")}` : ""}`);
   let editing;
   try {
     description.textContent = isDefault

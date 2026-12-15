@@ -21,6 +21,10 @@ profiles cite documentation in their respective provider release archives, as
 do Castle Adventure, the Commander Keen 6 demo and Catacomb.
 The Hexxagon shareware manual supports undo, redo and menu bindings; playing
 the board still needs pointer input.
+Hugo's House of Horrors movement uses tap-to-start and tap-to-stop arrows,
+with typed commands. Jetpack's manual documents jetpack and phase-shifter
+keys. Jump 'n Bump's partial profile covers one rabbit; inherited global
+bindings may control another.
 Abuse has a partial movement-only profile from the provider description.
 Recommendations can be incomplete and game settings can change bindings:
 read each profile's evidence. SkyRoads has only an unsourced secondary account,

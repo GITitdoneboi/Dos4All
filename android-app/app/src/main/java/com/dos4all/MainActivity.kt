@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.widget.ProgressBar
 import android.text.InputType
+import android.text.InputFilter
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.Editable
@@ -89,6 +90,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var archiveQuery: EditText
     private lateinit var archiveMinYear: SeekBar
     private lateinit var archiveMaxYear: SeekBar
+    private lateinit var archiveExactYear: EditText
     private lateinit var archiveCollection: EditText
     private lateinit var archiveResults: LinearLayout
     private var archiveGrid: GridLayout? = null
@@ -478,6 +480,18 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         })
         archiveSection.addView(archiveMinYear)
         archiveSection.addView(archiveMaxYear, margin(bottom = 8))
+        archiveExactYear = EditText(this).apply {
+            hint = "Exact year (overrides sliders)"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(InputFilter.LengthFilter(4))
+            setSingleLine(true)
+            setTextColor(0xFFF4F6FA.toInt())
+            setHintTextColor(0xFF8F9AAA.toInt())
+            setPadding(dp(12), 0, dp(12), 0)
+            setBackgroundColor(0xFF1C232D.toInt())
+            submitSearch { searchArchive() }
+        }
+        archiveSection.addView(archiveExactYear, margin(bottom = 8))
         val browseHosted = button("Browse")
         browseHosted.setOnClickListener { searchArchive(browse = true) }
         archiveSection.addView(browseHosted, margin(bottom = 8))
@@ -1090,10 +1104,23 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val query = if (!reuseSearch) {
             if (browse) "" else archiveQuery.text.toString().trim()
         } else currentArchiveQuery
+        val exactInput = if (reuseSearch) "" else archiveExactYear.text.toString().trim()
+        val exactYear = if (exactInput.isEmpty()) null else (
+            exactInput.toIntOrNull()?.takeIf { it in 1..9999 } ?: run {
+                archiveSearchGeneration++
+                archiveLoading = false
+                archiveGrid = null
+                archiveResults.removeAllViews()
+                archiveResults.addView(text("Enter an exact year between 1 and 9999.", 14f, 0xFFFFB4A9.toInt()))
+                return
+            }
+        )
         val year = if (reuseSearch) currentArchiveYear
+            else if (exactYear != null) exactYear
             else if (archiveMinYear.progress == 0 && archiveMaxYear.progress == 200) null
             else if (archiveMinYear.progress == 0) 1 else 1900 + archiveMinYear.progress
         val maximumYear = if (reuseSearch) currentArchiveMaxYear
+            else if (exactYear != null) exactYear
             else if (year == null) null
             else if (archiveMaxYear.progress == 200) 9999 else 1900 + archiveMaxYear.progress
 

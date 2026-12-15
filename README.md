@@ -42,7 +42,8 @@ Internet Archive browse defaults to the Software Library: MS-DOS Games collectio
 sorted by downloads. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.
 Its year sliders filter Archive metadata; undated items are excluded when a
-range is selected. RGB and eXoDOS indexes do not supply a year for filtering.
+range is selected. An optional exact-year field overrides the sliders and
+accepts years outside their range. RGB and eXoDOS indexes do not supply a year for filtering.
 Archive sorting remains server-side: its random sort does not provide stable
 pagination, so it is not offered as a random ordering.
 Items marked as access-restricted in Archive's search index are excluded.

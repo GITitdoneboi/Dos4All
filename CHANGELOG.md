@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Close the keyboard and apply the current query on Search, Done or Enter in
+  local and online search fields, without clearing the query or moving focus.
 - In Pointer mode, use either analog stick for mouse movement, L1 for left
   click/drag and R1 for right click/drag. Reserve those controls from keyboard
   mappings only in this mode; release held input on mode changes or disconnect.

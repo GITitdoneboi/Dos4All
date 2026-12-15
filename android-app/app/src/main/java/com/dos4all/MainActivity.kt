@@ -25,6 +25,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -267,6 +269,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setHintTextColor(0xFF8F9AAA.toInt())
             setPadding(dp(12), 0, dp(12), 0)
             setBackgroundColor(0xFF1C232D.toInt())
+            submitSearch {
+                classicSearchHandler.removeCallbacks(classicSearchRefresh)
+                showClassicGames()
+            }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -319,6 +325,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setHintTextColor(0xFF8F9AAA.toInt())
             setPadding(dp(12), 0, dp(12), 0)
             setBackgroundColor(0xFF1C232D.toInt())
+            submitSearch { searchArchive() }
         }
         archiveSection.addView(archiveCollection, margin(bottom = 8))
         val searchRow = LinearLayout(this).apply {
@@ -332,10 +339,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setHintTextColor(0xFF8F9AAA.toInt())
             setPadding(dp(12), 0, dp(12), 0)
             setBackgroundColor(0xFF1C232D.toInt())
-            setOnEditorActionListener { _, _, _ ->
-                searchArchive()
-                true
-            }
+            submitSearch { searchArchive() }
         }
         searchRow.addView(archiveQuery, LinearLayout.LayoutParams(0, dp(52), 1f))
         archiveYear = EditText(this).apply {
@@ -347,13 +351,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setHintTextColor(0xFF8F9AAA.toInt())
             setPadding(dp(8), 0, dp(8), 0)
             setBackgroundColor(0xFF1C232D.toInt())
+            submitSearch { searchArchive() }
         }
         searchRow.addView(
             archiveYear,
             LinearLayout.LayoutParams(dp(78), dp(52)).apply { setMargins(dp(6), 0, 0, 0) }
         )
         val searchButton = button("Search")
-        searchButton.setOnClickListener { searchArchive() }
+        searchButton.setOnClickListener {
+            dismissSearchKeyboard(archiveQuery)
+            searchArchive()
+        }
         searchRow.addView(searchButton, LinearLayout.LayoutParams(dp(88), dp(52)).apply {
             setMargins(dp(6), 0, 0, 0)
         })
@@ -399,6 +407,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setHintTextColor(0xFF8F9AAA.toInt())
             setPadding(dp(12), 0, dp(12), 0)
             setBackgroundColor(0xFF1C232D.toInt())
+            submitSearch { refreshLibrary() }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -470,6 +479,31 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         homeScroll.post {
             homeScroll.smoothScrollTo(0, 0)
             loadVisibleThumbnails()
+        }
+    }
+
+    private fun dismissSearchKeyboard(field: TextView) {
+        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(field.windowToken, 0)
+    }
+
+    private fun EditText.submitSearch(search: () -> Unit) {
+        imeOptions = EditorInfo.IME_ACTION_SEARCH
+        setOnEditorActionListener { field, actionId, event ->
+            val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER ||
+                event?.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+            if (enter) {
+                if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0 && !event.isCanceled) {
+                    dismissSearchKeyboard(field)
+                    search()
+                }
+                true
+            } else if (event == null &&
+                (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE)
+            ) {
+                dismissSearchKeyboard(field)
+                search()
+                true
+            } else false
         }
     }
 

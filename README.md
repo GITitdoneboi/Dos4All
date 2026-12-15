@@ -28,9 +28,11 @@ Selected tabs/filters and keyboard/controller focus have distinct highlights.
 The **eXoDOS** source browses the public `exodos-full` item as individual
 game ZIPs, with title search and 100 results per page. It downloads the shared
 configuration index and only the selected game, not the full collection.
-Artwork is unavailable. Some games require unsupported configurations,
-multiple drives, scripts or larger downloads and are reported as unsupported
-rather than converted silently. Public availability is not a license.
+Title screenshots are looked up in the public eXoDOS metadata archive when
+an unambiguous match exists; otherwise a placeholder is shown. Some games
+require unsupported configurations, multiple drives, scripts or larger
+downloads and are reported as unsupported rather than converted silently.
+Public availability is not a license.
 Internet Archive browse defaults to the Software Library: MS-DOS Games collection,
 sorted by downloads. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.

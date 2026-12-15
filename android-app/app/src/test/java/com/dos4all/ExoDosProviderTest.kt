@@ -1,6 +1,7 @@
 package com.dos4all
 
 import com.dos4all.providers.ExoDosProvider
+import com.dos4all.providers.ExoDosArtwork
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipEntry
@@ -177,6 +178,65 @@ class ExoDosProviderTest {
         } finally {
             oversized.delete()
             misreported.delete()
+        }
+    }
+
+    @Test fun allowsOnlyValidatedDosMenuBatchesWithUnambiguousExecutables() {
+        val menu = """
+            :menu
+            @echo off
+            cls
+            echo Press 1 for the game
+            choice /c:12 /N Please Choose
+            if errorlevel = 2 goto quit
+            if errorlevel = 1 goto game
+            :game
+            GAME
+            goto menu
+            :quit
+        """.trimIndent()
+        val startup = config.replace("@RUN", "@call run")
+        val game = zip("GAME/run.bat" to menu, "GAME/GAME.EXE" to "synthetic")
+        val conflicting = zip("GAME/run.bat" to menu, "GAME/run.exe" to "synthetic", "GAME/GAME.EXE" to "synthetic")
+        val unsafe = listOf(
+            menu.replace("GAME\n", "GAME & del SAVE.DAT\n"),
+            menu.replace("GAME\n", "call other.bat\n"),
+            menu.replace("goto quit", "goto missing"),
+            menu.replace("GAME\n", "MISSING\n")
+        ).map { zip("GAME/run.bat" to it, "GAME/GAME.EXE" to "synthetic") }
+        try {
+            ZipFile(game).use { input ->
+                val translated = ExoDosProvider.translateConfig("GAME", startup, input)
+                assertTrue(translated.contains("cd \\GAME\ncall run\nexit"))
+            }
+            ZipFile(conflicting).use { input ->
+                assertThrows(IOException::class.java) { ExoDosProvider.translateConfig("GAME", startup, input) }
+            }
+            unsafe.forEach { file -> ZipFile(file).use { input ->
+                assertThrows(IOException::class.java) { ExoDosProvider.translateConfig("GAME", startup, input) }
+            } }
+        } finally {
+            game.delete()
+            conflicting.delete()
+            unsafe.forEach(File::delete)
+        }
+    }
+
+    @Test fun artworkMetadataMatchesExactGameAndRejectsAmbiguousTitles() {
+        val xml = """
+            <LaunchBox>
+              <Game><ApplicationPath>eXo\eXoDOS\!dos\COSMO\Cosmo (1992).bat</ApplicationPath>
+                <Title>Cosmo's Adventure</Title></Game>
+              <Game><ApplicationPath>eXo\eXoDOS\!dos\FIRST\First (1990).bat</ApplicationPath>
+                <Title>Shared: Title</Title></Game>
+              <Game><ApplicationPath>eXo\eXoDOS\!dos\SECOND\Second (1991).bat</ApplicationPath>
+                <Title>Shared? Title</Title></Game>
+              <Game><ApplicationPath>other\Cosmo (1992).bat</ApplicationPath><Title>Other</Title></Game>
+            </LaunchBox>
+        """.trimIndent()
+        assertEquals(mapOf("cosmo (1992)" to "Cosmo_s Adventure"), ExoDosArtwork.titles(xml.toByteArray()))
+        assertThrows(IOException::class.java) {
+            ExoDosArtwork.titles("""<!DOCTYPE x [<!ENTITY x SYSTEM "file:///etc/passwd">]><x>&x;</x>""".toByteArray())
         }
     }
 }

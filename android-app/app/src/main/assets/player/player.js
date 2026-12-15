@@ -11,6 +11,7 @@ import { readSpeedPreference, speedEvents, speedModes, writeSpeedMode } from "./
 import { createOverlayVisibility } from "./overlay-visibility.js";
 import { createGamepadMouse, createMouseButtons } from "./gamepad-mouse.js";
 import { createMenuNavigation } from "./menu-navigation.js";
+import { createSaveCoordinator } from "./save-coordinator.js";
 
 const loadingNode = document.getElementById("loading");
 const loadingTitle = document.getElementById("loading-title");
@@ -133,6 +134,10 @@ let archiveCataloguePromise = null;
 let gamepadSettingsMode = "game";
 let gamepadSettingsFromLibrary = false;
 let launchGeneration = 0;
+const saveCoordinator = createSaveCoordinator((error) => {
+  window.Dos4All?.reportSaveFailure?.(error?.message || "Could not save game files.");
+  console.error("Dos4All save failed", error);
+});
 let originalCycles = null;
 let firstPictureVisible = false;
 
@@ -584,7 +589,7 @@ async function flushSaves() {
   if (!dosPlayer || hostedSession) return { ok: true, skipped: true };
   const status = document.getElementById("save-status");
   try {
-    const saved = await dosPlayer.save();
+    const saved = await saveCoordinator.save(dosPlayer);
     if (status) {
       status.textContent = saved
         ? "Game files saved. This is not an emulator save state."
@@ -607,20 +612,10 @@ async function stop(keepLoading = false) {
   if (!keepLoading) hideLoading();
   releaseAllKeys();
   hideDirectTouch();
-  if (dosPlayer) {
-    const current = dosPlayer;
-    const persistFiles = !hostedSession;
-    dosPlayer = null;
-    if (persistFiles) {
-      try {
-        await current.save();
-      } catch (error) {
-        window.Dos4All?.reportSaveFailure?.(error?.message || "Could not save game files.");
-        console.error("Dos4All save failed", error);
-      }
-    }
-    await current.stop();
-  }
+  const current = dosPlayer;
+  const persistFiles = !hostedSession;
+  dosPlayer = null;
+  await saveCoordinator.stop(current, persistFiles);
   if (generation !== launchGeneration) return false;
   paused = false;
   commandInterface = null;

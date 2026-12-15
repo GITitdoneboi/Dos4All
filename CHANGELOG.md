@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Support validated DOS batch menus in eXoDOS startup, load unambiguous
+  eXoDOS title screenshots, restore artwork after local filter changes, and
+  wait for game-file saves and shutdown before a rapid relaunch.
 - Add a dedicated eXoDOS source with 100-item pages, per-game selection,
   checksum-verified downloads, conservative DOSBox configuration translation,
   offline installation and explicit unsupported-configuration errors.

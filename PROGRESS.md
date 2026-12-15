@@ -72,6 +72,11 @@ results, not physical Retroid UI verification.
    and translates a restricted subset of per-game DOSBox configurations.
    The selected Alien Carnage release installed and relaunched offline in an
    x86_64 Android emulator, reaching the intro/title with rendering artifacts.
+   The Cosmo release reached its original episode menu and episode-one intro
+   through the provider in the Android emulator, using a narrowly validated
+   DOS batch file. Its title screenshot loaded from the metadata archive.
+   A synthetic DOS save survived an immediate stop/relaunch in the emulator;
+   this does not verify physical-device behavior or audio.
    Changed DOS save persistence and Retroid gameplay remain unverified.
 6. **Initial catalogue UI — implemented, broader discovery incomplete.** The
    home screen supports title search, paginated result cards, metadata and

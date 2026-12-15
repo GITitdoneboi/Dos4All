@@ -7,6 +7,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 import org.json.JSONObject
@@ -18,20 +19,26 @@ internal data class ExoDosEntry(
     val size: Long,
     val unavailable: String? = null
 ) {
-    val id: String get() = "exodos:" + MessageDigest.getInstance("SHA-256")
+    val id: String = "exodos:" + MessageDigest.getInstance("SHA-256")
         .digest(fileName.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 }
 
-internal data class ExoDosIndex(val entries: List<ExoDosEntry>, val metadataArchive: ArchiveRelease)
+internal data class ExoDosIndex(
+    val entries: List<ExoDosEntry>, val metadataArchive: ArchiveRelease,
+    val artworkArchive: ArchiveRelease? = null
+)
 internal data class ExoDosPrepared(val bytes: ByteArray, val configuration: String)
 
 internal class ExoDosProvider(private val cacheDir: File) {
     val capabilities = ProviderCapabilities(
-        search = true, metadata = true, artwork = false, externalPlay = true,
+        search = true, metadata = true, artwork = true, externalPlay = true,
         cleanPlayerLaunch = true, bundleAcquisition = true, offlineLaunch = false,
         bundleCache = true, verifiedReleaseRights = false
     )
     @Volatile private var cachedIndex: ExoDosIndex? = null
+    @Volatile private var cachedArtworkTitles: Map<String, String>? = null
+    @Volatile private var cachedArtworkExpiry = 0L
+    private val artworkLock = Any()
 
     @Synchronized
     fun index(): ExoDosIndex {
@@ -58,6 +65,107 @@ internal class ExoDosProvider(private val cacheDir: File) {
         }
     }
 
+    fun fetchArtwork(id: String): ThumbnailDownload? {
+        val index = index()
+        val entry = index.entries.singleOrNull { it.id == id } ?: return null
+        val archive = index.artworkArchive ?: return null
+        val title = artworkTitles(archive)[entry.title.lowercase()] ?: return null
+        for (extension in listOf("jpg", "png")) {
+            val name = "Images/MS-DOS/Screenshot - Game Title/$title-01.$extension"
+            val result = fetchArtworkMember(memberUrl(archive, name))
+            if (result != null) return result
+        }
+        return null
+    }
+
+    private fun artworkTitles(archive: ArchiveRelease): Map<String, String> = synchronized(artworkLock) {
+        val now = System.currentTimeMillis()
+        if (cachedArtworkExpiry > now) cachedArtworkTitles?.let { return@synchronized it }
+        val file = File(cacheDir, "exodos-art-titles-${archive.sha1}.json")
+        val cache = if (file.isFile) try {
+            JSONObject(file.readText())
+        } catch (error: org.json.JSONException) {
+            throw IOException("Could not read cached eXoDOS artwork metadata.", error)
+        } else null
+        val cachedTitles = cache?.optJSONObject("titles")
+        if (cache != null && cachedTitles != null && cache.optLong("expiresAt") > now) {
+            val titles = cachedTitles.keys().asSequence().associateWith { cachedTitles.getString(it) }
+            cachedArtworkExpiry = cache.getLong("expiresAt")
+            cachedArtworkTitles = titles
+            return@synchronized titles
+        }
+        val download = fetchArtworkMember(
+            memberUrl(archive, "xml/all/MS-DOS.xml"), 48 * 1024 * 1024
+        ) ?: throw IOException("The eXoDOS artwork metadata is missing.")
+        val titles = ExoDosArtwork.titles(download.bytes)
+        if (download.expiresAt == null && file.exists() && !file.delete()) {
+            throw IOException("Could not remove expired artwork metadata.")
+        }
+        download.expiresAt?.takeIf { it > now }?.let { expiresAt ->
+            val data = JSONObject().put("expiresAt", expiresAt).put("titles", JSONObject(titles))
+            val temporary = File.createTempFile("exodos-art-", ".part", cacheDir)
+            try {
+                temporary.writeText(data.toString())
+                if (file.exists() && !file.delete()) throw IOException("Could not replace artwork metadata.")
+                if (!temporary.renameTo(file)) throw IOException("Could not save eXoDOS artwork metadata.")
+            } finally {
+                if (temporary.exists() && !temporary.delete()) throw IOException("Could not remove temporary artwork metadata.")
+            }
+            cachedArtworkExpiry = expiresAt
+            cachedArtworkTitles = titles
+        }
+        titles
+    }
+
+    private fun memberUrl(archive: ArchiveRelease, member: String): String =
+        archive.downloadUrl + "/" + URLEncoder.encode(member, "UTF-8").replace("+", "%20")
+
+    private fun fetchArtworkMember(url: String, limit: Int = 2 * 1024 * 1024): ThumbnailDownload? {
+        var current = URL(url)
+        var redirects = 0
+        while (true) {
+            if (!ArchiveReleaseLoader.isArchiveUrl(current)) throw IOException("Invalid Archive artwork URL.")
+            val connection = (current.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 60_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "Dos4All/${BuildConfig.VERSION_NAME}")
+            }
+            try {
+                val status = connection.responseCode
+                if (status in 300..399) {
+                    if (++redirects > 5) throw IOException("Too many Archive artwork redirects.")
+                    current = URL(current, connection.getHeaderField("Location")
+                        ?: throw IOException("Archive artwork redirect has no destination."))
+                    continue
+                }
+                if (status == 404) return null
+                if (status !in 200..299) throw IOException("Internet Archive artwork returned HTTP $status.")
+                val now = System.currentTimeMillis()
+                val cacheControl = connection.getHeaderField("Cache-Control")
+                val pragma = connection.getHeaderField("Pragma")
+                val lifetime = ClassicDosGamesCatalog.thumbnailCacheLifetime(
+                    cacheControl, pragma, connection.getHeaderField("Age"),
+                    connection.getHeaderFieldDate("Expires", -1), connection.getHeaderFieldDate("Date", now), now
+                ) ?: if (cacheControl == null && pragma == null &&
+                    connection.getHeaderField("Expires") == null) 24L * 60 * 60 * 1000 else null
+                if (connection.contentLengthLong > limit) throw IOException("Artwork exceeds the size limit.")
+                val output = ByteArrayOutputStream()
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count > limit - output.size()) throw IOException("Artwork exceeds the size limit.")
+                        output.write(buffer, 0, count)
+                    }
+                }
+                return ThumbnailDownload(output.toByteArray(), lifetime?.let { now + it })
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
     @Synchronized
     private fun metadataZip(release: ArchiveRelease): File {
         val file = File(cacheDir, "exodos-metadata-${release.sha1}.zip")
@@ -121,6 +229,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
         const val SOURCE_URL = "https://archive.org/details/exodos-full"
         private const val PREFIX = "eXoDOS/eXo/eXoDOS/"
         private const val CONFIG = "eXoDOS/Content/!DOSmetadata.zip"
+        private const val ARTWORK = "eXoDOS/Content/XODOSMetadata.zip"
         private const val META_PREFIX = "eXo/eXoDOS/!dos/"
         private const val MAX_GAME_BYTES = 64L * 1024 * 1024
         private val hashPattern = Regex("^[0-9a-fA-F]{40}$")
@@ -136,6 +245,8 @@ internal class ExoDosProvider(private val cacheDir: File) {
             }
             val files = root.optJSONArray("files") ?: throw IOException("eXoDOS file index is missing.")
             var config: ArchiveRelease? = null
+            var artwork: ArchiveRelease? = null
+            var artworkSeen = false
             val entries = mutableListOf<ExoDosEntry>()
             val names = mutableSetOf<String>()
             for (i in 0 until files.length()) {
@@ -144,6 +255,14 @@ internal class ExoDosProvider(private val cacheDir: File) {
                 val size = file.optString("size").toLongOrNull() ?: -1
                 val sha1 = file.optString("sha1").lowercase()
                 val restricted = file.flag("private") || file.flag("restricted")
+                if (name == ARTWORK) {
+                    if (artworkSeen) throw IOException("Duplicate eXoDOS artwork archive.")
+                    artworkSeen = true
+                    if (!restricted && size > 0 && hashPattern.matches(sha1)) {
+                        artwork = ArchiveRelease("exodos-full", name, sha1, "", SOURCE_URL, size)
+                    }
+                    continue
+                }
                 if (name == CONFIG) {
                     if (config != null) throw IOException("Duplicate eXoDOS configuration archive.")
                     if (restricted || size !in 1..(32L * 1024 * 1024) || !hashPattern.matches(sha1)) {
@@ -167,7 +286,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
             }
             if (entries.isEmpty()) throw IOException("No eXoDOS game archives were found.")
             return ExoDosIndex(entries.sortedBy { it.title.lowercase() },
-                config ?: throw IOException("The eXoDOS configuration archive is missing."))
+                config ?: throw IOException("The eXoDOS configuration archive is missing."), artwork)
         }
 
         fun findConfiguration(file: File, title: String): Pair<String, String> {

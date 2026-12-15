@@ -113,6 +113,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var savingGameId: String? = null
     private var installGeneration = 0
     private var pendingSaveFailure: String? = null
+    private var activityResumed = false
     private var activeHostedGame = false
     private var pendingHostedGame = false
     private var hostedLoadGeneration = 0
@@ -129,7 +130,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var classicLoadGeneration = 0
     private val thumbnailExecutor = Executors.newFixedThreadPool(4)
     private lateinit var thumbnailDiskCache: ThumbnailDiskCache
-    private val attemptedLocalArtwork = mutableSetOf<String>()
     private data class ThumbnailMemoryEntry(val bitmap: Bitmap, val expiresAt: Long)
     private val thumbnailCache = object : LruCache<String, ThumbnailMemoryEntry>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ThumbnailMemoryEntry) = value.bitmap.byteCount
@@ -555,7 +555,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         localSection.visibility = if (local) View.VISIBLE else View.GONE
         onlineTab.isSelected = !local
         localTab.isSelected = local
-        if (local) attemptedLocalArtwork.clear()
         homeScroll.post {
             homeScroll.smoothScrollTo(0, 0)
             loadVisibleThumbnails()
@@ -870,8 +869,20 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 contentDescription = "Check ${entry.title} in eXoDOS"
                 setOnClickListener { confirmExoDos(entry, index) }
             }
+            val artwork = FrameLayout(this).apply { setBackgroundColor(0xFF27343E.toInt()) }
+            val fallback = text("Artwork unavailable", 12f, 0xFF9CA8B7.toInt()).apply {
+                gravity = Gravity.CENTER
+            }
+            val image = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                contentDescription = "Artwork for ${entry.title}"
+                tag = PendingThumbnail("exodos-art:${entry.id}")
+            }
+            artwork.addView(fallback, FrameLayout.LayoutParams(-1, -1))
+            artwork.addView(image, FrameLayout.LayoutParams(-1, -1))
+            row.addView(artwork, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(8) })
             row.addView(text(entry.title, 15f, 0xFFF4F6FA.toInt(), bold = true))
-            val detail = entry.unavailable ?: "${formatBytes(entry.size)} · artwork unavailable"
+            val detail = entry.unavailable ?: formatBytes(entry.size)
             row.addView(text(detail, 12f,
                 if (entry.unavailable == null) 0xFF9CA8B7.toInt() else 0xFFFFB4A9.toInt()))
             exoResults.addView(row, margin(bottom = 6))
@@ -888,6 +899,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             })
             exoResults.addView(pager, margin(top = 8))
         }
+        exoResults.post { loadVisibleThumbnails() }
     }
 
     private fun confirmExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
@@ -905,7 +917,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 "Source: eXoDOS Full on Internet Archive\nArchive: ${entry.fileName.substringAfterLast('/')}\n\n" +
                     "Only this game archive and the shared configuration archive are downloaded. " +
                     "Some games use unsupported settings or emulators and cannot be started. " +
-                    "Artwork is unavailable. DOS saves remain separate."
+                    "Artwork may be unavailable. DOS saves remain separate."
             )
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Save to device") { _, _ ->
@@ -1325,7 +1337,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         classicGames = games
                         classicCards.clear()
                         showClassicGames()
-                        attemptedLocalArtwork.removeAll { it.startsWith("classicdosgames:") }
+                        for (i in 0 until localGames.childCount) {
+                            val card = localGames.getChildAt(i) as? ViewGroup ?: continue
+                            val art = card.getChildAt(0) as? FrameLayout ?: continue
+                            val image = art.getChildAt(1) as? ImageView ?: continue
+                            val game = image.tag as? InstalledGame ?: continue
+                            if (game.id.startsWith("classicdosgames:")) image.tag = PendingInstalledArtwork(game)
+                        }
                         loadVisibleThumbnails()
                     }
                 }
@@ -1450,6 +1468,18 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 loadThumbnail(pending.url, image, fallback)
             }
         }
+        if (::exoResults.isInitialized && exoResults.isShown) {
+            for (i in 0 until exoResults.childCount) {
+                val row = exoResults.getChildAt(i) as? ViewGroup ?: continue
+                val artwork = row.getChildAt(0) as? FrameLayout ?: continue
+                val image = artwork.getChildAt(1) as? ImageView ?: continue
+                val pending = image.tag as? PendingThumbnail ?: continue
+                row.getLocationOnScreen(location)
+                val top = location[1]
+                if (top + row.height < viewport.top - margin || top > viewport.bottom + margin) continue
+                loadThumbnail(pending.url, image, artwork.getChildAt(0))
+            }
+        }
         if (::localGames.isInitialized && localGames.isShown) {
             for (i in 0 until localGames.childCount) {
                 val card = localGames.getChildAt(i) as? ViewGroup ?: continue
@@ -1468,12 +1498,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 150).coerceIn(2, 6)
 
     private fun loadInstalledArtwork(game: InstalledGame, target: ImageView, fallback: View) {
-        if (!attemptedLocalArtwork.add(game.id)) return
+        if ((target.tag as? PendingInstalledArtwork)?.game != game) return
+        target.tag = game
         val source = when {
             game.id.startsWith("internet-archive:") ->
                 "archive-screenshot:${game.id.removePrefix("internet-archive:")}"
             game.id.startsWith("classicdosgames:") ->
                 classicGames.firstOrNull { "classicdosgames:${it.id}" == game.id }?.thumbnailUrl
+            game.id.startsWith("exodos:") -> "exodos-art:${game.id}"
             else -> null
         }
         val targetWidth = target.width.takeIf { it > 0 } ?: dp(220)
@@ -1500,10 +1532,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         val download = if (cached != null && cachedBitmap != null) {
                             CachedThumbnail(cached.bytes, cached.expiresAt)
                         } else {
-                            val fetched = if (source.startsWith("archive-screenshot:")) {
-                                archiveProvider.fetchScreenshot(source.removePrefix("archive-screenshot:"))
-                            } else {
-                                classicCatalog.fetchThumbnail(source)
+                            val fetched = when {
+                                source.startsWith("archive-screenshot:") ->
+                                    archiveProvider.fetchScreenshot(source.removePrefix("archive-screenshot:"))
+                                source.startsWith("exodos-art:") ->
+                                    exoProvider.fetchArtwork(source.removePrefix("exodos-art:"))
+                                else -> classicCatalog.fetchThumbnail(source)
                             }
                             fetched?.expiresAt?.let { CachedThumbnail(fetched.bytes, it) }
                         }
@@ -1521,17 +1555,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     null
                 }
                 if (bitmap != null) runOnUiThread {
-                    if ((target.tag as? PendingInstalledArtwork)?.game == game && target.isAttachedToWindow) {
+                    if (target.tag == game && target.isAttachedToWindow) {
                         target.setImageBitmap(bitmap)
                         fallback.visibility = View.GONE
-                    } else {
-                        attemptedLocalArtwork.remove(game.id)
-                        localGames.post { loadVisibleThumbnails() }
                     }
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            attemptedLocalArtwork.remove(game.id)
+            target.tag = PendingInstalledArtwork(game)
         }
     }
 
@@ -1566,10 +1597,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     if (cached != null && cachedBitmap != null) {
                         cachedBitmap to cached.expiresAt
                     } else {
-                        val download = if (url.startsWith("archive-screenshot:")) {
-                            archiveProvider.fetchScreenshot(url.removePrefix("archive-screenshot:"))
-                                ?: return@execute
-                        } else classicCatalog.fetchThumbnail(url)
+                        val download = when {
+                            url.startsWith("archive-screenshot:") ->
+                                archiveProvider.fetchScreenshot(url.removePrefix("archive-screenshot:"))
+                            url.startsWith("exodos-art:") ->
+                                exoProvider.fetchArtwork(url.removePrefix("exodos-art:"))
+                            else -> classicCatalog.fetchThumbnail(url)
+                        } ?: return@execute
                         val decoded = decodeThumbnail(download.bytes, targetWidth)
                             ?: throw IOException("Provider thumbnail is not a supported image")
                         val remaining = download.expiresAt?.minus(System.currentTimeMillis()) ?: 0
@@ -2144,6 +2178,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     override fun onPause() {
+        activityResumed = false
         if (isPlaying() && ::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.flushSaves()", null)
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.setPaused(true)", null)
@@ -2153,6 +2188,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
         pendingSaveFailure?.let { message ->
             pendingSaveFailure = null
             showError("Could not save game files", IllegalStateException(message))
@@ -2231,7 +2267,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
         @JavascriptInterface
         fun reportSaveFailure(message: String) {
-            pendingSaveFailure = message.ifBlank { "The game files could not be saved." }
+            val detail = message.ifBlank { "The game files could not be saved." }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (activityResumed) showError("Could not save game files", IllegalStateException(detail))
+                else pendingSaveFailure = detail
+            }
         }
     }
 

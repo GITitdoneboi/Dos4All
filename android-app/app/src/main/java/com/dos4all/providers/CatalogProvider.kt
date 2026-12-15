@@ -29,8 +29,16 @@ data class CatalogEntry(
     val rightsLabel: String?,
     val licenseUrl: String?,
     val rightsStatus: RightsStatus = RightsStatus.UNKNOWN,
-    val hostedDosPlayer: Boolean = false
+    val hostedDosPlayer: Boolean = false,
+    val downloadCount: Long? = null
 )
+
+internal enum class ArchiveSort(val parameter: String, val label: String) {
+    DOWNLOADS("downloads desc", "Downloads"),
+    TITLE("titleSorter asc", "Title"),
+    ADDED("addeddate desc", "Newest"),
+    YEAR("year desc", "Year")
+}
 
 data class CatalogPage(
     val query: String,

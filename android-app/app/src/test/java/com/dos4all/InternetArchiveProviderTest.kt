@@ -62,10 +62,10 @@ class InternetArchiveProviderTest {
         assertEquals("json", params["output"])
         assertTrue(params.containsKey("fl[]"))
         assertEquals(
-            "(collection:softwarelibrary_msdos_games OR collection:emulation) AND mediatype:software " +
-                "AND title:\"Game \\\"X\\\"\" AND year:1992",
+            "mediatype:software AND title:\"Game \\\"X\\\"\" AND year:1992",
             params["q"]
         )
+        assertEquals("downloads desc", params["sort[]"])
     }
 
     @Test
@@ -89,7 +89,8 @@ class InternetArchiveProviderTest {
         assertFalse(page.entries[1].hostedDosPlayer)
         assertEquals("https://archive.org/details/hosted", page.entries[0].sourceUrl)
         val decodedQuery = URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
-        assertTrue(decodedQuery.contains("q=(collection:softwarelibrary_msdos_games OR collection:emulation) AND mediatype:software AND emulator:dosbox"))
+        assertTrue(decodedQuery.contains("q=mediatype:software AND emulator:dosbox"))
+        assertTrue(decodedQuery.contains("sort[]=downloads desc"))
         assertTrue(decodedQuery.contains("fl[]=emulator"))
     }
 
@@ -148,6 +149,13 @@ class InternetArchiveProviderTest {
         provider.browseCollection("textfiles", "sierra", 3, 10, 1991)
         val decoded = URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
         assertTrue(decoded.contains("q=collection:textfiles AND mediatype:software AND title:\"sierra\" AND year:1991"))
+        assertTrue(decoded.contains("sort[]=downloads desc"))
+        assertEquals(null, provider.collectionScope(" all collections "))
+        provider.browseCollection(null, "", 1, 10, null, com.dos4all.providers.ArchiveSort.TITLE)
+        assertTrue(URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
+            .contains("q=mediatype:software"))
+        assertTrue(URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
+            .contains("sort[]=titleSorter asc"))
         assertTrue(decoded.contains("page=3"))
         provider.browseCollection("softwarelibrary_msdos_games", "", 1, 10, null)
         assertTrue(URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())

@@ -14,13 +14,15 @@ touch controls, and save hooks have been researched and recorded in
 [the compatibility matrix](documentation/PROVIDER_COMPATIBILITY.md). The
 Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally. Internet
-Archive collection selection by identifier or `archive.org/details/` URL,
-title/year search, paginated screenshot cards, and source-page links are
-implemented. Screenshots come from public item file metadata, with a neutral
-fallback when unavailable. Public DOSBox ZIP items with a supported startup
-command can be cached and launched in the local player. Restricted, oversized,
-ambiguous, or unsupported items are rejected explicitly. Public availability
-is not a license; the user audits rights. Select the source
+Archive browse defaults to all software collections, sorted by downloads.
+A collection identifier or `archive.org/details/` URL still narrows results.
+Title, newest, and year sorts, title/year search, paginated screenshot cards,
+and source-page links are implemented. Screenshots come from public item file
+metadata, with a neutral fallback when unavailable. Public DOSBox ZIP items
+with a supported startup command can be cached and launched in the local
+player. Several usable ZIPs are a choice. Restricted, oversized, or unsupported
+items are rejected explicitly. Public availability is not a license; the user
+audits rights. Select the source
 on the home screen. The home screen also shows a "Play online" launcher
 built from RGB Classic Games' online catalog (owner-authorized test), with
 each game's site screenshot and name. Tapping a card reads that game's js-dos

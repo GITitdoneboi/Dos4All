@@ -38,17 +38,42 @@ internal class InternetArchiveProvider(
         if (normalizedQuery.length > MAX_QUERY_LENGTH) {
             throw IllegalArgumentException("Search text must be $MAX_QUERY_LENGTH characters or fewer")
         }
-        return request(normalizedQuery, page, pageSize, year, hostedOnly = false, collection = null)
+        return request(
+            normalizedQuery, page, pageSize, year,
+            hostedOnly = false, collection = null, sort = ArchiveSort.DOWNLOADS
+        )
     }
 
     fun browseHosted(page: Int, pageSize: Int): CatalogPage =
-        request("", page, pageSize, year = null, hostedOnly = true, collection = null)
+        request(
+            "", page, pageSize, year = null,
+            hostedOnly = true, collection = null, sort = ArchiveSort.DOWNLOADS
+        )
 
-    fun browseCollection(collection: String, query: String, page: Int, pageSize: Int, year: Int?): CatalogPage {
-        require(IDENTIFIER_PATTERN.matches(collection)) { "Invalid Internet Archive collection identifier" }
+    fun browseCollection(
+        collection: String?,
+        query: String,
+        page: Int,
+        pageSize: Int,
+        year: Int?,
+        sort: ArchiveSort = ArchiveSort.DOWNLOADS
+    ): CatalogPage {
+        if (collection != null) {
+            require(IDENTIFIER_PATTERN.matches(collection)) { "Invalid Internet Archive collection identifier" }
+        }
         val normalized = query.trim()
         require(normalized.length <= MAX_QUERY_LENGTH) { "Search text must be $MAX_QUERY_LENGTH characters or fewer" }
-        return request(normalized, page, pageSize, year, hostedOnly = false, collection = collection)
+        return request(normalized, page, pageSize, year, hostedOnly = false, collection = collection, sort = sort)
+    }
+
+    fun collectionScope(input: String): String? {
+        val value = input.trim()
+        if (value.isEmpty() || value.equals("all", ignoreCase = true) ||
+            value.equals("all collections", ignoreCase = true)
+        ) {
+            return null
+        }
+        return collectionIdentifier(value)
     }
 
     fun collectionIdentifier(input: String): String {
@@ -155,12 +180,20 @@ internal class InternetArchiveProvider(
         }
     }
 
-    private fun request(query: String, page: Int, pageSize: Int, year: Int?, hostedOnly: Boolean, collection: String?): CatalogPage {
+    private fun request(
+        query: String,
+        page: Int,
+        pageSize: Int,
+        year: Int?,
+        hostedOnly: Boolean,
+        collection: String?,
+        sort: ArchiveSort
+    ): CatalogPage {
         require(page >= 1) { "Page must be at least 1" }
         require(pageSize in 1..MAX_PAGE_SIZE) { "Page size must be between 1 and $MAX_PAGE_SIZE" }
         require(year == null || year in 1..MAX_YEAR) { "Year must be between 1 and $MAX_YEAR" }
 
-        val url = searchUrl(query, page, pageSize, year, hostedOnly, collection)
+        val url = searchUrl(query, page, pageSize, year, hostedOnly, collection, sort)
         val connection = connectionFactory(url).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
@@ -180,19 +213,27 @@ internal class InternetArchiveProvider(
         }
     }
 
-    private fun searchUrl(query: String, page: Int, pageSize: Int, year: Int?, hostedOnly: Boolean, collection: String?): URL {
+    private fun searchUrl(
+        query: String,
+        page: Int,
+        pageSize: Int,
+        year: Int?,
+        hostedOnly: Boolean,
+        collection: String?,
+        sort: ArchiveSort
+    ): URL {
         val escapedQuery = query.replace("\\", "\\\\").replace("\"", "\\\"")
         val yearClause = year?.let { " AND year:$it" }.orEmpty()
         val titleClause = if (query.isEmpty()) "" else " AND title:\"$escapedQuery\""
         val hostedClause = if (hostedOnly) " AND emulator:dosbox" else ""
-        val scope = collection?.let { "collection:$it" } ?: "(collection:$MSDOS_COLLECTION OR collection:emulation)"
-        val criteria = "$scope AND mediatype:software" +
-            "$titleClause$yearClause$hostedClause"
+        val scope = collection?.let { "collection:$it AND " }.orEmpty()
+        val criteria = "${scope}mediatype:software$titleClause$yearClause$hostedClause"
         val parameters = mutableListOf(
             "q=${encode(criteria)}",
             "rows=$pageSize",
             "page=$page",
-            "output=json"
+            "output=json",
+            "sort%5B%5D=${encode(sort.parameter)}"
         )
         SEARCH_FIELDS.forEach { field -> parameters += "fl%5B%5D=${encode(field)}" }
         return URL("$SEARCH_ENDPOINT?${parameters.joinToString("&")}")
@@ -227,7 +268,14 @@ internal class InternetArchiveProvider(
                 sourceUrl = "$DETAILS_BASE_URL/${encodePathSegment(identifier)}",
                 rightsLabel = document.textValue("rights"),
                 licenseUrl = document.textValue("licenseurl"),
-                hostedDosPlayer = document.textValue("emulator") == "dosbox"
+                hostedDosPlayer = document.textValue("emulator") == "dosbox",
+                downloadCount = document.opt("downloads")?.let { value ->
+                    when (value) {
+                        is Number -> value.toLong()
+                        is String -> value.trim().toLongOrNull()
+                        else -> null
+                    }
+                }?.takeIf { it >= 0 }
             )
         }.distinctBy(CatalogEntry::id)
         return CatalogPage(
@@ -286,7 +334,6 @@ internal class InternetArchiveProvider(
     companion object {
         private const val SEARCH_ENDPOINT = "https://archive.org/advancedsearch.php"
         private const val DETAILS_BASE_URL = "https://archive.org/details"
-        private const val MSDOS_COLLECTION = "softwarelibrary_msdos_games"
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 15_000
         private const val MAX_QUERY_LENGTH = 120
@@ -303,7 +350,8 @@ internal class InternetArchiveProvider(
             "mediatype",
             "emulator",
             "rights",
-            "licenseurl"
+            "licenseurl",
+            "downloads"
         )
         private val IDENTIFIER_PATTERN = Regex("(?!(?:\\.{1,2})$)[A-Za-z0-9._-]+")
         private val SCREENSHOT_PATTERN = Regex("(?i)[^/\\\\]*screenshot[^/\\\\]*\\.(jpg|jpeg|png)")

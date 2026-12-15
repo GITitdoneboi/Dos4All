@@ -41,6 +41,7 @@ import androidx.webkit.WebViewClientCompat
 import com.dos4all.providers.CatalogEntry
 import com.dos4all.providers.ArchiveCompatibility
 import com.dos4all.providers.ArchiveRelease
+import com.dos4all.providers.ArchiveSort
 import com.dos4all.providers.CatalogPage
 import com.dos4all.providers.ClassicDosGame
 import com.dos4all.providers.ClassicDosGamesCatalog
@@ -114,7 +115,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var importMessage: TextView? = null
     private var currentArchiveQuery = ""
     private var currentArchiveYear: Int? = null
-    private var currentArchiveCollection = "softwarelibrary_msdos_games"
+    private var currentArchiveCollection: String? = null
+    private var currentArchiveSort = ArchiveSort.DOWNLOADS
     private var archiveSearchGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -280,15 +282,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
         archiveSection.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
         archiveSection.addView(text(
-            "Search Internet Archive DOS software. Supported public DOSBox archives can play locally; unsupported or restricted items show why they cannot.",
+            "Browse all Internet Archive software collections, sorted by downloads. Supported public DOSBox archives can play locally. If an item has several usable ZIPs, choose one. Other unsupported or restricted items show why they cannot play.",
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
         archiveCollection = EditText(this).apply {
-            hint = "Collection ID or archive.org/details/ URL"
+            hint = "All collections, or a collection ID / URL"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine(true)
-            setText("softwarelibrary_msdos_games")
             setTextColor(0xFFF4F6FA.toInt())
             setHintTextColor(0xFF8F9AAA.toInt())
             setPadding(dp(12), 0, dp(12), 0)
@@ -332,9 +333,21 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setMargins(dp(6), 0, 0, 0)
         })
         archiveSection.addView(searchRow, margin(bottom = 8))
-        val browseHosted = button("Browse collection")
+        val browseHosted = button("Browse")
         browseHosted.setOnClickListener { searchArchive(browse = true) }
         archiveSection.addView(browseHosted, margin(bottom = 8))
+        val sortRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        ArchiveSort.entries.forEachIndexed { index, sort ->
+            val sortButton = button(sort.label)
+            sortButton.setOnClickListener {
+                currentArchiveSort = sort
+                searchArchive(reuseSearch = archiveGrid != null)
+            }
+            sortRow.addView(sortButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (index > 0) setMargins(dp(6), 0, 0, 0)
+            })
+        }
+        archiveSection.addView(sortRow, margin(bottom = 8))
         archiveResults = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -649,7 +662,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         val collection = if (!reuseSearch) {
             try {
-                archiveProvider.collectionIdentifier(archiveCollection.text.toString())
+                archiveProvider.collectionScope(archiveCollection.text.toString())
             } catch (error: IllegalArgumentException) {
                 archiveSearchGeneration++
                 archiveResults.removeAllViews()
@@ -691,7 +704,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         archiveResults.addView(text("Searching Internet Archive…", 14f, 0xFFAAB3C1.toInt()))
         Thread({
             try {
-                val result = archiveProvider.browseCollection(collection, query, page, ARCHIVE_PAGE_SIZE, year)
+                val result = archiveProvider.browseCollection(
+                    collection, query, page, ARCHIVE_PAGE_SIZE, year, currentArchiveSort
+                )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
                         showArchiveResults(result)
@@ -715,7 +730,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun showArchiveResults(page: CatalogPage) {
         archiveResults.removeAllViews()
         archiveResults.addView(text(
-            "${page.totalResults} records · $currentArchiveCollection · page ${page.page}" +
+            "${page.totalResults} records · ${currentArchiveCollection ?: "all collections"} · " +
+                "${currentArchiveSort.label} · page ${page.page}" +
                 (page.yearFilter?.let { " · year $it" } ?: ""),
             12f,
             0xFF8F9AAA.toInt()
@@ -755,7 +771,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     ellipsize = TextUtils.TruncateAt.END
                 }, margin(top = 4))
             }
-            card.addView(text("Internet Archive · Check local play", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
+            val downloads = entry.downloadCount?.let { " · ${formatCount(it)} downloads" }.orEmpty()
+            card.addView(text("Internet Archive$downloads", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
             bindGridRightNavigation(grid, card, card)
             grid.addView(card, GridLayout.LayoutParams(
                 GridLayout.spec(index / columns), GridLayout.spec(index % columns)
@@ -803,35 +820,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     check.isEnabled = true
                     check.alpha = 1f
                     when (result) {
+                        is ArchiveCompatibility.ChooseZip -> showArchiveZipChoice(entry, result)
                         is ArchiveCompatibility.Unavailable -> AlertDialog.Builder(this)
                             .setTitle("${entry.title}: local play unavailable")
                             .setMessage(result.reason)
                             .setPositiveButton("OK", null)
                             .setNeutralButton("Source") { _, _ -> openArchivePage(entry) }
                             .show()
-                        is ArchiveCompatibility.Playable -> AlertDialog.Builder(this)
-                            .setTitle("Play ${entry.title}")
-                            .setMessage(
-                                "Source: Internet Archive\n\n" +
-                                    "Play uses the local player. DOS save files are stored on this device " +
-                                    "and kept if you remove the installed copy. Emulator save states are not provided. " +
-                                    "Save to device to launch later without fetching this release again."
-                            )
-                            .setNegativeButton("Cancel", null)
-                            .setNeutralButton("Save to device") { _, _ ->
-                                installProviderGame(
-                                    "internet-archive:${result.release.identifier}",
-                                    entry.title,
-                                    "Internet Archive"
-                                ) { onProgress ->
-                                    ProviderPackage(
-                                        ArchiveReleaseLoader(cacheDir).load(result.release, onProgress),
-                                        result.release.dosboxConf
-                                    )
-                                }
-                            }
-                            .setPositiveButton("Play") { _, _ -> playArchiveRelease(entry, result.release) }
-                            .show()
+                        is ArchiveCompatibility.Playable -> confirmArchiveRelease(entry, result.release)
                     }
                 }
             } catch (error: Exception) {
@@ -843,6 +839,66 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             }
         }, "dos4all-archive-metadata").start()
+    }
+
+    private fun showArchiveZipChoice(entry: CatalogEntry, choice: ArchiveCompatibility.ChooseZip) {
+        val omitted = if (choice.omitted == 0) "" else {
+            val noun = if (choice.omitted == 1) "file was" else "files were"
+            val pronoun = if (choice.omitted == 1) "it is" else "they are"
+            " ${choice.omitted} other ZIP $noun omitted because $pronoun restricted, missing a checksum, or larger than 64 MiB."
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+        }
+        column.addView(text(
+            "This item has more than one usable public ZIP. Choose the archive to play. Access restrictions and DOS compatibility checks still apply.$omitted",
+            14f,
+            0xFFD4DAE3.toInt()
+        ))
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Choose a ZIP for ${entry.title}")
+            .setView(ScrollView(this).apply { addView(column) })
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Source") { _, _ -> openArchivePage(entry) }
+            .create()
+        choice.choices.forEach { release ->
+            val size = release.sizeBytes?.let { " · ${formatBytes(it)}" }.orEmpty()
+            val pick = button(release.fileName.substringAfterLast('/') + size)
+            pick.setOnClickListener {
+                dialog.dismiss()
+                confirmArchiveRelease(entry, release)
+            }
+            column.addView(pick, margin(top = 8))
+        }
+        dialog.show()
+    }
+
+    private fun confirmArchiveRelease(entry: CatalogEntry, release: ArchiveRelease) {
+        val file = release.fileName.substringAfterLast('/')
+        AlertDialog.Builder(this)
+            .setTitle("Play ${entry.title}")
+            .setMessage(
+                "Source: Internet Archive\nArchive: $file\n\n" +
+                    "Play uses the local player. DOS save files are stored on this device " +
+                    "and kept if you remove the installed copy. Emulator save states are not provided. " +
+                    "Save to device to launch later without fetching this release again."
+            )
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Save to device") { _, _ ->
+                installProviderGame(
+                    "internet-archive:${release.identifier}",
+                    entry.title,
+                    "Internet Archive"
+                ) { onProgress ->
+                    ProviderPackage(
+                        ArchiveReleaseLoader(cacheDir).load(release, onProgress),
+                        release.dosboxConf
+                    )
+                }
+            }
+            .setPositiveButton("Play") { _, _ -> playArchiveRelease(entry, release) }
+            .show()
     }
 
     private fun playArchiveRelease(entry: CatalogEntry, release: ArchiveRelease) {
@@ -1762,6 +1818,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private data class PendingThumbnail(val url: String)
+
+    private fun formatCount(value: Long): String =
+        "%,d".format(java.util.Locale.US, value)
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> "${bytes / 1024} KiB"
+        else -> "${bytes / (1024 * 1024)} MiB"
+    }
 
     private fun formatTransfer(loaded: Long, total: Long): String {
         fun size(bytes: Long) = when {

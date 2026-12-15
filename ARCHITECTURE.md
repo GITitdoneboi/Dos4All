@@ -46,12 +46,14 @@ flowchart LR
 - The current Android app imports complete local `.jsdos`/ZIP bundles into
   app-private storage, indexes them by SHA-256, and launches them through that
   local runtime. The Internet Archive provider uses documented search and
-  metadata APIs for collection-scoped browsing and screenshot-file discovery,
+  metadata APIs for all-collection browsing sorted by downloads, optional
+  collection scope, and screenshot-file discovery,
   with bounded thumbnail caching, neutral missing-art placeholders,
   metadata checks, bounded Archive-only HTTPS redirects and SHA-1 verification
   against the item checksum before caching a ZIP. Supported public DOSBox ZIPs
-  launch in the local player. Restricted downloads and unsupported startup or
-  archive shapes are rejected. Public availability is not treated as a license.
+  launch in the local player. Several usable public ZIPs ask for a choice.
+  Restricted downloads and unsupported startup or archive shapes are rejected.
+  Public availability is not treated as a license.
   A playable download is wrapped into a local `.jsdos` bundle. Provider play
   stages that bundle for the current session; Save to device stores it under
   the stable provider id and launches it later from the Installed filter

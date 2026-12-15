@@ -12,7 +12,8 @@ internal data class ArchiveRelease(
     val fileName: String,
     val sha1: String,
     val dosboxConf: String,
-    val sourceUrl: String
+    val sourceUrl: String,
+    val sizeBytes: Long? = null
 ) {
     val downloadUrl: String
         get() = "https://archive.org/download/$identifier/" +
@@ -21,6 +22,7 @@ internal data class ArchiveRelease(
 
 internal sealed interface ArchiveCompatibility {
     data class Playable(val release: ArchiveRelease) : ArchiveCompatibility
+    data class ChooseZip(val choices: List<ArchiveRelease>, val omitted: Int) : ArchiveCompatibility
     data class Unavailable(val reason: String) : ArchiveCompatibility
 }
 
@@ -64,31 +66,10 @@ internal object ArchiveReleaseResolver {
         }
         val startup = startupCommand(metadata.optString("emulator_start"))
             ?: return startupFailure(metadata.optString("emulator_start"))
-        val archive = when (val choice = selectArchive(identifier, root.optJSONArray("files") ?: JSONArray())) {
-            is ArchiveFile.Selected -> choice.file
-            ArchiveFile.Missing ->
-                return ArchiveCompatibility.Unavailable("The game archive is missing or ambiguous.")
-            ArchiveFile.Restricted ->
-                return ArchiveCompatibility.Unavailable("This game archive is restricted.")
-            ArchiveFile.Ambiguous ->
-                return ArchiveCompatibility.Unavailable("The game archive is missing or ambiguous.")
-        }
-        val size = archive.optString("size").toLongOrNull()
-        if (size != null && size > MAX_BYTES) {
-            return ArchiveCompatibility.Unavailable("The online archive exceeds the 64 MiB limit.")
-        }
-        val sha1 = archive.optString("sha1")
-        if (!sha1Pattern.matches(sha1)) {
-            return ArchiveCompatibility.Unavailable("The game archive checksum is missing.")
-        }
-        return ArchiveCompatibility.Playable(
-            ArchiveRelease(
-                identifier,
-                archive.optString("name"),
-                sha1.lowercase(),
-                dosboxConf(startup),
-                "https://archive.org/details/$identifier"
-            )
+        return selectPlayable(
+            identifier,
+            dosboxConf(startup),
+            root.optJSONArray("files") ?: JSONArray()
         )
     }
 
@@ -125,26 +106,49 @@ internal object ArchiveReleaseResolver {
         return (listOf(segments.joinToString("\\")) + arguments).joinToString(" ")
     }
 
-    private fun selectArchive(identifier: String, files: JSONArray): ArchiveFile {
+    private fun selectPlayable(identifier: String, dosboxConf: String, files: JSONArray): ArchiveCompatibility {
         val zips = (0 until files.length()).mapNotNull(files::optJSONObject).filter { file ->
             file.optString("name").substringAfterLast('/').lowercase().endsWith(".zip")
         }
-        if (zips.isEmpty()) return ArchiveFile.Missing
-        val public = zips.filter { !it.flag("private") && !it.flag("restricted") }
-        if (public.isEmpty()) return ArchiveFile.Restricted
-        if (public.size == 1) return ArchiveFile.Selected(public.single())
-        val canonical = public.filter {
-            it.optString("name").substringAfterLast('/')
-                .equals("$identifier.zip", ignoreCase = true)
+        if (zips.isEmpty()) {
+            return ArchiveCompatibility.Unavailable("The game archive is missing.")
         }
-        return canonical.singleOrNull()?.let(ArchiveFile::Selected) ?: ArchiveFile.Ambiguous
-    }
-
-    private sealed interface ArchiveFile {
-        data class Selected(val file: JSONObject) : ArchiveFile
-        data object Missing : ArchiveFile
-        data object Restricted : ArchiveFile
-        data object Ambiguous : ArchiveFile
+        val public = zips.filter { !it.flag("private") && !it.flag("restricted") }
+        if (public.isEmpty()) {
+            return ArchiveCompatibility.Unavailable("This game archive is restricted.")
+        }
+        val playable = mutableListOf<ArchiveRelease>()
+        var oversized = false
+        var missingChecksum = false
+        public.forEach { file ->
+            val size = file.optString("size").toLongOrNull()
+            if (size != null && size > MAX_BYTES) {
+                oversized = true
+                return@forEach
+            }
+            val sha1 = file.optString("sha1")
+            if (!sha1Pattern.matches(sha1)) {
+                missingChecksum = true
+                return@forEach
+            }
+            playable += ArchiveRelease(
+                identifier,
+                file.optString("name"),
+                sha1.lowercase(),
+                dosboxConf,
+                "https://archive.org/details/$identifier",
+                size
+            )
+        }
+        val choices = playable.distinctBy { it.fileName.lowercase() }
+            .sortedBy { it.fileName.lowercase() }
+        return when {
+            choices.size == 1 -> ArchiveCompatibility.Playable(choices.single())
+            choices.size > 1 -> ArchiveCompatibility.ChooseZip(choices, zips.size - choices.size)
+            oversized -> ArchiveCompatibility.Unavailable("The online archive exceeds the 64 MiB limit.")
+            missingChecksum -> ArchiveCompatibility.Unavailable("The game archive checksum is missing.")
+            else -> ArchiveCompatibility.Unavailable("The game archive is missing.")
+        }
     }
 
     private fun dosboxConf(command: String): String =

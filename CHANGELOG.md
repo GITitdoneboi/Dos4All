@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Browse Internet Archive across all software collections by default, sorted by
+  download count. A collection ID or details URL still narrows the search.
+  When the only archive problem is several usable public ZIPs, choose one.
+  Restricted, oversized, checksum-less, and unsupported items stay blocked.
 - Add an Installed library filter. Supported Internet Archive and RGB Classic
   Games releases can be saved as local `.jsdos` bundles and launched later
   without fetching provider metadata. Removing an installed copy does not

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$SourceDirectory = (Join-Path $PSScriptRoot '..\build\jsdos-8.5.4')
+    [string]$SourceDirectory = 'build\jsdos-8.5.4'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +10,7 @@ if (-not [System.IO.Path]::IsPathRooted($SourceDirectory)) {
 }
 $sourceRoot = [System.IO.Path]::GetFullPath($SourceDirectory)
 $runtimeRoot = Join-Path $repositoryRoot 'build\dos4all-runtime'
+$patchedEmulators = Join-Path $repositoryRoot 'build\emulators-audio'
 $repositoryUrl = 'https://github.com/caiiiycuk/js-dos.git'
 $pinnedCommit = 'f9ab5b3afc2f8bb748a8cd688d8d3603df270351'
 
@@ -41,8 +42,8 @@ if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $pinnedCommit) {
 
 Push-Location $sourceRoot
 try {
-    $jsDosVersion = (& node -p 'require("./package.json").version').Trim()
-    if ($LASTEXITCODE -ne 0 -or $jsDosVersion -ne '8.5.4') {
+    $jsDosVersion = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version
+    if ($jsDosVersion -ne '8.5.4') {
         throw "Expected js-dos 8.5.4, found '$jsDosVersion'."
     }
 
@@ -50,8 +51,8 @@ try {
     if ($LASTEXITCODE -ne 0) {
         throw 'Installing the pinned js-dos dependencies failed.'
     }
-    $emulatorsVersion = (& node -p 'require("./node_modules/emulators/package.json").version').Trim()
-    if ($LASTEXITCODE -ne 0 -or $emulatorsVersion -ne '8.5.3') {
+    $emulatorsVersion = (Get-Content 'node_modules\emulators\package.json' -Raw | ConvertFrom-Json).version
+    if ($emulatorsVersion -ne '8.5.3') {
         throw "Expected emulators 8.5.3, found '$emulatorsVersion'."
     }
 
@@ -62,6 +63,10 @@ try {
     }
     New-Item -ItemType Directory -Force -Path $publicEmulators | Out-Null
     Copy-Item -Path (Join-Path $emulatorDistribution '*') -Destination $publicEmulators -Recurse -Force
+    & (Join-Path $PSScriptRoot 'Build-EmulatorsAudio.ps1')
+    foreach ($asset in @('emulators.js', 'emulators.js.map', 'wdosbox.js', 'wdosbox.js.symbols', 'wdosbox.wasm')) {
+        Copy-Item (Join-Path $patchedEmulators $asset) $publicEmulators -Force
+    }
 
     & corepack yarn run build
     if ($LASTEXITCODE -ne 0) {
@@ -81,6 +86,9 @@ try {
     $runtimeEmulators = Join-Path $runtimeRoot 'emulators'
     New-Item -ItemType Directory -Force -Path $runtimeEmulators | Out-Null
     Copy-Item -Path (Join-Path $emulatorDistribution '*') -Destination $runtimeEmulators -Recurse -Force
+    foreach ($asset in @('emulators.js', 'emulators.js.map', 'wdosbox.js', 'wdosbox.js.symbols', 'wdosbox.wasm')) {
+        Copy-Item (Join-Path $patchedEmulators $asset) $runtimeEmulators -Force
+    }
 
     $licenses = Join-Path $runtimeRoot 'licenses'
     New-Item -ItemType Directory -Force -Path $licenses | Out-Null
@@ -88,6 +96,8 @@ try {
         (Join-Path $licenses 'emulators-GPL-2.0.txt') -Force
     Copy-Item (Join-Path $sourceRoot 'mcp\notices\libzip-LICENSE') `
         (Join-Path $licenses 'libzip-LICENSE.txt') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-audio-SOURCE.txt') `
+        (Join-Path $licenses 'emulators-audio-SOURCE.txt') -Force
 }
 finally {
     Pop-Location
@@ -96,9 +106,13 @@ finally {
 foreach ($required in @(
     'js-dos.js',
     'js-dos.css',
+    'emulators\emulators.js',
+    'emulators\emulators.js.map',
     'emulators\wdosbox.js',
+    'emulators\wdosbox.js.symbols',
     'emulators\wdosbox.wasm',
     'licenses\emulators-GPL-2.0.txt',
+    'licenses\emulators-audio-SOURCE.txt',
     'licenses\libzip-LICENSE.txt'
 )) {
     if (-not (Test-Path (Join-Path $runtimeRoot $required))) {

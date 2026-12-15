@@ -5,6 +5,11 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Audio timing:** A reproducibly patched js-dos mixer and latency-aware
+worklet passed sample-clock checks and short real-game audio-buffer tests on
+the Android x86_64 emulator. Retroid playback and sustained gameplay audio
+remain unverified. See `BUILD.md` for measurements and build provenance.
+
 1. **Research provider interfaces — complete.** Official js-dos docs, DOS.Zone
    public pages/robots rules, Internet Archive Search/Metadata APIs, and
    catalogue pages from ClassicReload, PlayDOSGames, and Classic DOS Games were

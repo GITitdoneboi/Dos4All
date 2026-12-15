@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Correct the js-dos DOSBox push mixer sample clock and size the audio worklet
+  buffer for reported output latency. The combined change has emulator audio
+  measurements; physical-device verification is pending.
 - Keep rightward game-grid navigation in the list instead of jumping to the top.
 - Add editable global gamepad defaults, per-game reset, and remove the D-pad
   Center mapping option while preserving existing per-game mappings.

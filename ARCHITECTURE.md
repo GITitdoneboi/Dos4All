@@ -39,6 +39,10 @@ flowchart LR
 - The initial backend is js-dos inside an Android WebView with all required
   JavaScript, worker, and WebAssembly runtime assets packaged locally. Game
   runtime launch must not silently fall back to a CDN.
+- The pinned DOSBox worker uses a patched push-driven mixer sample clock and
+  a WebAudio worklet whose buffering accounts for reported output latency.
+  The source patch and rebuild steps are in `build-tools`; game startup
+  configuration and per-game speed choices are not rewritten.
 - The current Android app imports complete local `.jsdos`/ZIP bundles into
   app-private storage, indexes them by SHA-256, and launches them through that
   local runtime. The initial Internet Archive provider offers read-only title

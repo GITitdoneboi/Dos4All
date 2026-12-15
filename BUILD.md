@@ -95,12 +95,18 @@ The Gradle output is
 
 The single-app Dos4All project builds its js-dos 8.5.4 runtime from the pinned
 source checkout and packages it locally; game bundles are not included. Install
-Node.js and Corepack, then run:
+Node.js, Corepack, CMake, Ninja, and Emscripten SDK 5.0.2. Activate its
+environment in the same command session before building:
+
+```powershell
+cmd /c 'call C:\path\to\emsdk\emsdk_env.bat && powershell -NoProfile -ExecutionPolicy Bypass -File build-tools\Build-JsDosRuntime.ps1'
+```
+
+Then build and test:
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot'
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-.\build-tools\Build-JsDosRuntime.ps1
 Push-Location android-app
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 Pop-Location
@@ -108,11 +114,39 @@ node --check android-app\app\src\main\assets\player\player.js
 node --check android-app\app\src\main\assets\player\touch-mouse.js
 node --check android-app\app\src\main\assets\player\control-preferences.js
 node --test tests\control-profile.test.mjs tests\touch-mouse.test.mjs tests\control-preferences.test.mjs
+node --test tests\audio-runtime.test.mjs
 ```
 
 The runtime source is checked out at
 `f9ab5b3afc2f8bb748a8cd688d8d3603df270351`; generated runtime assets are kept
-in ignored `build\dos4all-runtime`. The APK is written to
+in ignored `build\dos4all-runtime`. The build also checks out js-dos emulators
+8.5.3 at `e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5`, initializes its pinned
+submodules, and applies `build-tools\patches\emulators-8.5.3-audio.patch`.
+`Build-EmulatorsAudio.ps1` builds the DOSBox worker with Emscripten 5.0.2 and
+the upstream worker bootstrap, and rebuilds the JavaScript worklet from that
+same patched source. It refuses unexpected source changes. The upstream
+GPL-2.0 notice and source reference are packaged with the runtime.
+
+For the optional native sample-clock regression, install the debug APK on a
+disposable Android emulator, open a game in the local player, and forward its
+`webview_devtools_remote_<pid>` socket to port 9222 using ADB. The following
+test reloads the player, so do not run it against an active user game:
+
+```powershell
+$env:DOS4ALL_WEBVIEW_CDP = 'http://127.0.0.1:9222'
+node --test tests\audio-webview.test.mjs
+Remove-Item Env:\DOS4ALL_WEBVIEW_CDP
+```
+
+On an Android 15 x86_64 emulator with WebView 124.0.6367.219 and 48 kHz
+output, a synthetic PIT tone showed roughly 12% excess mixer samples before
+the patch; the corrected worker passed the 22,050, 44,100, and 48,000 Hz
+sample-clock tests. In 15-second online SkyRoads and Alien Carnage sessions,
+an instrumented live worklet reported no underruns or buffer discards with the
+combined fix. The emulator reported 90.8 ms base latency; this is not physical
+device evidence. The Retroid audio report remains unverified on hardware.
+
+The APK is written to
 `android-app\app\build\outputs\apk\debug\app-debug.apk`. Current tests cover
 complete-bundle validation, unsafe ZIP paths, import cleanup, duplicate
 content, local library removal, Internet Archive search parsing, query

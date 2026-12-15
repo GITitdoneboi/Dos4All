@@ -1,0 +1,78 @@
+diff --git a/native/jsdos/dosbox/jsdos-mixer.cpp b/native/jsdos/dosbox/jsdos-mixer.cpp
+index ad4d172..b42cf11 100644
+--- a/native/jsdos/dosbox/jsdos-mixer.cpp
++++ b/native/jsdos/dosbox/jsdos-mixer.cpp
+@@ -541,54 +541,4 @@ static void MIXER_CallBack(float *output, int frames) {
+-	/* Enough room in the buffer ? */
+-	if (mixer.done < need) {
+-//		LOG_MSG("Full underrun need %d, have %d, min %d", need, mixer.done, mixer.min_needed);
+-		if((need - mixer.done) > (need >>7) ) //Max 1 procent stretch.
+-			return;
+-		reduce = mixer.done;
+-		index_add = (reduce << TICK_SHIFT) / need;
+-		mixer.tick_add = calc_tickadd(mixer.freq+mixer.min_needed);
+-	} else if (mixer.done < mixer.max_needed) {
+-		Bitu left = mixer.done - need;
+-		if (left < mixer.min_needed) {
+-			if( !Mixer_irq_important() ) {
+-				Bitu needed = mixer.needed - need;
+-				Bitu diff = (mixer.min_needed>needed?mixer.min_needed:needed) - left;
+-				mixer.tick_add = calc_tickadd(mixer.freq+(diff*3));
+-				left = 0; //No stretching as we compensate with the tick_add value
+-			} else {
+-				left = (mixer.min_needed - left);
+-				left = 1 + (2*left) / mixer.min_needed; //left=1,2,3
+-			}
+-//			LOG_MSG("needed underrun need %d, have %d, min %d, left %d", need, mixer.done, mixer.min_needed, left);
+-			reduce = need - left;
+-			index_add = (reduce << TICK_SHIFT) / need;
+-		} else {
+-			reduce = need;
+-			index_add = (1 << TICK_SHIFT);
+-//			LOG_MSG("regular run need %d, have %d, min %d, left %d", need, mixer.done, mixer.min_needed, left);
+-
+-			/* Mixer tick value being updated:
+-			 * 3 cases:
+-			 * 1) A lot too high. >division by 5. but maxed by 2* min to prevent too fast drops.
+-			 * 2) A little too high > division by 8
+-			 * 3) A little to nothing above the min_needed buffer > go to default value
+-			 */
+-			Bitu diff = left - mixer.min_needed;
+-			if(diff > (mixer.min_needed<<1)) diff = mixer.min_needed<<1;
+-			if(diff > (mixer.min_needed>>1))
+-				mixer.tick_add = calc_tickadd(mixer.freq-(diff/5));
+-			else if (diff > (mixer.min_needed>>2))
+-				mixer.tick_add = calc_tickadd(mixer.freq-(diff>>3));
+-			else
+-				mixer.tick_add = calc_tickadd(mixer.freq);
+-		}
+-	} else {
+-		/* There is way too much data in the buffer */
+-//		LOG_MSG("overflow run need %d, have %d, min %d", need, mixer.done, mixer.min_needed);
+-		if (mixer.done > MIXER_BUFSIZE)
+-			index_add = MIXER_BUFSIZE - 2*mixer.min_needed;
+-		else
+-			index_add = mixer.done - 2*mixer.min_needed;
+-		index_add = (index_add << TICK_SHIFT) / need;
+-		reduce = mixer.done - 2* mixer.min_needed;
+-		mixer.tick_add = calc_tickadd(mixer.freq-(mixer.min_needed/5));
+-	}
++	// This callback is pushed only after a full block is ready, not paced by
++	// an audio device. Buffer feedback would incorrectly change the sample clock.
++	reduce = need;
++	index_add = (1 << TICK_SHIFT);
+diff --git a/src/dos/dosbox/ts/audio-worklet.ts b/src/dos/dosbox/ts/audio-worklet.ts
+index b16280f..96f2330 100644
+--- a/src/dos/dosbox/ts/audio-worklet.ts
++++ b/src/dos/dosbox/ts/audio-worklet.ts
+@@ -34,0 +35,3 @@ export async function createAudioPort(): Promise<{ port: MessagePort, dispose: (
++            processorOptions: {
++                bufferSeconds: Math.min(0.25, Math.max(2048 / 44100, (context.baseLatency || 0) * 1.5)),
++            },
+@@ -106 +109 @@ class Processor extends AudioWorkletProcessor {
+-    constructor() {
++    constructor(options = {}) {
+@@ -110 +113,2 @@ class Processor extends AudioWorkletProcessor {
+-        this.targetFrames = Math.max(1024, Math.round(this.outputRate * 2048 / 44100));
++        const bufferSeconds = options.processorOptions?.bufferSeconds ?? 2048 / 44100;
++        this.targetFrames = Math.max(1024, Math.round(this.outputRate * bufferSeconds));

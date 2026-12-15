@@ -1,0 +1,91 @@
+[CmdletBinding()]
+param(
+    [string]$SourceDirectory = 'build\emulators-8.5.3',
+    [string]$OutputDirectory = 'build\emulators-audio'
+)
+
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if (-not [IO.Path]::IsPathRooted($SourceDirectory)) { $SourceDirectory = Join-Path $root $SourceDirectory }
+if (-not [IO.Path]::IsPathRooted($OutputDirectory)) { $OutputDirectory = Join-Path $root $OutputDirectory }
+$source = [IO.Path]::GetFullPath($SourceDirectory)
+$output = [IO.Path]::GetFullPath($OutputDirectory)
+$patch = Join-Path $PSScriptRoot 'patches\emulators-8.5.3-audio.patch'
+$commit = 'e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5'
+
+foreach ($command in @('git', 'node', 'corepack', 'emcc', 'emcmake', 'cmake', 'ninja')) {
+    if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
+        throw "Required build tool '$command' was not found on PATH. Activate Emscripten 5.0.2 first."
+    }
+}
+$emccOutput = & emcc --version
+$emccVersion = $emccOutput | Select-Object -First 1
+if ($LASTEXITCODE -ne 0 -or $emccVersion -notmatch '\b5\.0\.2\b') {
+    throw "Expected Emscripten 5.0.2, found '$emccVersion'."
+}
+
+if (-not (Test-Path $source)) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $source -Parent) | Out-Null
+    & git clone --no-checkout https://github.com/js-dos/emulators.git $source
+    if ($LASTEXITCODE -ne 0) { throw 'Cloning emulators source failed.' }
+    & git -C $source checkout --detach $commit
+    if ($LASTEXITCODE -ne 0) { throw 'Checking out the pinned emulators source failed.' }
+}
+if (-not (Test-Path (Join-Path $source '.git'))) {
+    throw "SourceDirectory is not an emulators Git checkout: $source"
+}
+$actualCommit = (& git -C $source rev-parse HEAD).Trim()
+if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $commit) {
+    throw "Expected emulators commit $commit, found '$actualCommit'."
+}
+
+$existingSubmodules = & git -C $source submodule status --recursive
+if ($LASTEXITCODE -ne 0 -or ($existingSubmodules | Where-Object { $_ -match '^[+U]' })) {
+    throw 'An existing emulator submodule is conflicted or at an unexpected commit.'
+}
+& git -C $source submodule foreach --quiet --recursive 'git diff --quiet && git diff --cached --quiet'
+if ($LASTEXITCODE -ne 0) { throw 'An emulator submodule contains local changes.' }
+& git -C $source -c 'url.https://github.com/.insteadOf=git@github.com:' submodule update --init --recursive
+if ($LASTEXITCODE -ne 0) { throw 'Initializing pinned emulator submodules failed.' }
+$submodules = & git -C $source submodule status --recursive
+if ($LASTEXITCODE -ne 0 -or ($submodules | Where-Object { $_ -match '^[-+U]' })) {
+    throw 'An emulator submodule is missing, conflicted, or at an unexpected commit.'
+}
+
+$changes = (& git -C $source diff HEAD --binary --unified=0) -join "`n"
+if ($LASTEXITCODE -ne 0) { throw 'Checking emulator source changes failed.' }
+$expected = [IO.File]::ReadAllText($patch).Replace("`r`n", "`n").TrimEnd()
+if (-not $changes) {
+    & git -C $source apply --unidiff-zero --check $patch
+    if ($LASTEXITCODE -ne 0) { throw 'The audio patch does not apply to the pinned source.' }
+    & git -C $source apply --unidiff-zero $patch
+    if ($LASTEXITCODE -ne 0) { throw 'Applying the audio patch failed.' }
+} elseif ($changes.TrimEnd() -ne $expected) {
+    throw "Emulator source has changes other than the expected audio patch: $source"
+}
+
+Push-Location $source
+try {
+    & corepack yarn install --frozen-lockfile --non-interactive
+    if ($LASTEXITCODE -ne 0) { throw 'Installing pinned emulator build dependencies failed.' }
+    & emcmake cmake -S . -B build\wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DDOSBOX_DEBUG=OFF
+    if ($LASTEXITCODE -ne 0) { throw 'Configuring the emulator WebAssembly build failed.' }
+    & cmake --build build\wasm --target wdosbox --parallel 4
+    if ($LASTEXITCODE -ne 0) { throw 'Building the emulator WebAssembly worker failed.' }
+    & node -e "require('ts-node/register/transpile-only');require('./gulpfile.ts/emulators').compileJs(e=>{if(e){console.error(e);process.exitCode=1}})"
+    if ($LASTEXITCODE -ne 0) { throw 'Building the emulator JavaScript failed.' }
+
+    New-Item -ItemType Directory -Force -Path $output | Out-Null
+    Copy-Item 'build\wasm\wdosbox.wasm', 'build\wasm\wdosbox.js.symbols', 'dist\emulators.js', 'dist\emulators.js.map' $output -Force
+    $worker = [IO.File]::ReadAllText((Join-Path $source 'build\wasm\wdosbox.js'))
+    $footer = [IO.File]::ReadAllText((Join-Path $source 'src\dos\dosbox\ts\worker-server.js'))
+    $footer = $footer.Replace('@MODULE_NAME@', 'WDOSBOX').Replace('@SOCKDRIVE@', '')
+    [IO.File]::WriteAllText((Join-Path $output 'wdosbox.js'), $worker + "`n" + $footer, [Text.UTF8Encoding]::new($false))
+    & node --check (Join-Path $output 'wdosbox.js')
+    if ($LASTEXITCODE -ne 0) { throw 'The generated emulator worker is invalid JavaScript.' }
+} finally {
+    Pop-Location
+}
+
+Write-Output "Built patched emulators 8.5.3 from $commit"
+Write-Output "Runtime assets: $output"

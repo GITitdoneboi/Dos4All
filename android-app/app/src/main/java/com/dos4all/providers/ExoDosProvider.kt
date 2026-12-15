@@ -2,6 +2,7 @@ package com.dos4all.providers
 
 import com.dos4all.ArchiveReleaseLoader
 import com.dos4all.BuildConfig
+import com.dos4all.HostedArchiveLoader
 import com.dos4all.moveIntoPlace
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -30,6 +31,7 @@ internal data class ExoDosIndex(
     val artworkArchive: ArchiveRelease? = null
 )
 internal data class ExoDosPrepared(val bytes: ByteArray, val configuration: String)
+internal data class ExoDosPreparedFile(val file: File, val configuration: String)
 
 internal class ExoDosProvider(private val cacheDir: File) {
     val capabilities = ProviderCapabilities(
@@ -110,6 +112,23 @@ internal class ExoDosProvider(private val cacheDir: File) {
             return ExoDosPrepared(bytes, translated)
         } finally {
             if (!temp.delete()) throw IOException("Could not remove temporary eXoDOS archive.")
+        }
+
+        fun prepareToFile(
+            index: ExoDosIndex,
+            selected: ExoDosEntry,
+            selectedSoundFont: Boolean = false,
+            approveLargeDownload: (HostedArchiveLoader.LargeDownloadWarning) -> Boolean,
+            progress: (Long, Long) -> Unit = { _, _ -> },
+            isCancelled: () -> Boolean = { false }
+        ): ExoDosPreparedFile {
+            if (selected !in index.entries) throw IOException("The selected eXoDOS file is not in this index.")
+            selected.unavailable?.let { throw IOException(it) }
+            val config = findConfiguration(metadataZip(index.metadataArchive), selected.title)
+            val release = ArchiveRelease("exodos-full", selected.fileName, selected.sha1, "", SOURCE_URL, selected.size)
+            val file = ArchiveReleaseLoader(cacheDir).loadToFile(release, approveLargeDownload, progress, isCancelled)
+            val translated = ZipFile(file).use { translateConfig(config.first, config.second, it, selectedSoundFont) }
+            return ExoDosPreparedFile(file, translated)
         }
     }
 

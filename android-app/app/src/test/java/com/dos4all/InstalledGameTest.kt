@@ -105,6 +105,24 @@ class InstalledGameTest {
     }
 
     @Test
+    fun installsAndStagesFileBackedArchivesWithoutChangingSource() {
+        val directory = temporaryFolder.newFolder("file-installed")
+        val sessions = temporaryFolder.newFolder("file-sessions")
+        val source = temporaryFolder.newFile("game.zip")
+        val original = zip("GAME.EXE" to byteArrayOf(1, 2, 3))
+        source.writeBytes(original)
+        val installer = InstalledGameInstaller(directory, MemoryInstalledCatalog())
+        val installed = installer.install("game", "Game", "Source", source, "[autoexec]\nGAME.EXE")
+        val staged = SessionBundleStaging(sessions).stage(source, "[autoexec]\nGAME.EXE", "session-1.jsdos")
+        assertEquals(original.toList(), source.readBytes().toList())
+        for (file in listOf(File(directory, installed.fileName), staged)) {
+            val entries = readZip(file.readBytes())
+            assertEquals(listOf<Byte>(1, 2, 3), entries.getValue("GAME.EXE").toList())
+            assertEquals("[autoexec]\nGAME.EXE", entries.getValue(".jsdos/dosbox.conf").toString(Charsets.UTF_8))
+        }
+    }
+
+    @Test
     fun installIsRestartableAndRemovalKeepsSeparateSaves() {
         val directory = temporaryFolder.newFolder("installed")
         val saves = temporaryFolder.newFolder("saves")

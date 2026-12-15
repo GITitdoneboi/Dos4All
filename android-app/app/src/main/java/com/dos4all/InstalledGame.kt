@@ -112,7 +112,7 @@ internal class InstalledGameInstaller(
             zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
         }
         val repaired = ArchiveReleaseResolver.repairLegacyStartup(configuration) ?: return game
-        return install(game.id, game.title, game.sourceLabel, file.readBytes(), repaired)
+        return install(game.id, game.title, game.sourceLabel, file, repaired)
     }
 
     @Synchronized
@@ -123,6 +123,25 @@ internal class InstalledGameInstaller(
         zip: ByteArray,
         dosboxConf: String,
         stripSelectedBank: Boolean = false
+    ): InstalledGame = installInput(id, title, sourceLabel, dosboxConf, stripSelectedBank) { ByteArrayInputStream(zip) }
+
+    @Synchronized
+    fun install(
+        id: String,
+        title: String,
+        sourceLabel: String,
+        zip: File,
+        dosboxConf: String,
+        stripSelectedBank: Boolean = false
+    ): InstalledGame = installInput(id, title, sourceLabel, dosboxConf, stripSelectedBank) { zip.inputStream() }
+
+    private fun installInput(
+        id: String,
+        title: String,
+        sourceLabel: String,
+        dosboxConf: String,
+        stripSelectedBank: Boolean,
+        source: () -> java.io.InputStream
     ): InstalledGame {
         if (id.isBlank() || id.indexOf('/') >= 0 || id.indexOf('\\') >= 0) {
             throw IOException("The game identity is invalid.")
@@ -142,7 +161,9 @@ internal class InstalledGameInstaller(
         val previous = catalog.find(id)
         try {
             FileOutputStream(partial).use { output ->
-                JsDosBundleWriter.write(ByteArrayInputStream(zip), dosboxConf, output, stripSelectedBank = stripSelectedBank)
+                source().use { input ->
+                    JsDosBundleWriter.write(input, dosboxConf, output, stripSelectedBank = stripSelectedBank)
+                }
                 output.fd.sync()
             }
             moveIntoPlace(partial, target)
@@ -233,6 +254,9 @@ internal class InstalledGameInstaller(
 internal class SessionBundleStaging(private val directory: File) {
     fun stage(zip: ByteArray, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank? = null): File =
         stageInput(ByteArrayInputStream(zip), dosboxConf, fileName, bank, 256L * 1024 * 1024)
+
+    fun stage(zip: File, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank? = null): File =
+        zip.inputStream().use { stageInput(it, dosboxConf, fileName, bank, 256L * 1024 * 1024) }
 
     fun readConfiguration(source: File): String =
         ZipFile(source).use { zip ->

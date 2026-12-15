@@ -2,6 +2,7 @@ package com.dos4all
 
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.zip.ZipFile
 
 internal object JsdosBundleValidator {
@@ -15,9 +16,16 @@ internal object JsdosBundleValidator {
     fun validate(file: File) = validateArchive(file, requireConfig = true)
 
     @Throws(IOException::class)
-    fun validatePlainArchive(file: File) = validateArchive(file, requireConfig = false)
+    fun validatePlainArchive(file: File, isCancelled: () -> Boolean = { false }) =
+        validateArchive(file, requireConfig = false, isCancelled = isCancelled)
 
-    private fun validateArchive(file: File, requireConfig: Boolean) {
+    private fun validateArchive(file: File, requireConfig: Boolean, isCancelled: () -> Boolean = { false }) {
+        fun checkCancelled() {
+            if (Thread.currentThread().isInterrupted || isCancelled()) {
+                throw InterruptedIOException("Archive validation was cancelled")
+            }
+        }
+        checkCancelled()
         if (!file.isFile || file.length() == 0L) {
             throw IOException("The selected file is empty or unavailable")
         }
@@ -33,6 +41,7 @@ internal object JsdosBundleValidator {
             ZipFile(file).use { zip ->
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
+                    checkCancelled()
                     val entry = entries.nextElement()
                     entryCount++
                     if (entryCount > MAX_ENTRIES) {
@@ -50,6 +59,7 @@ internal object JsdosBundleValidator {
                         zip.getInputStream(entry).use { input ->
                             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                             while (true) {
+                                checkCancelled()
                                 val read = input.read(buffer)
                                 if (read < 0) break
                                 if (read > MAX_EXPANDED_BYTES - streamedExpandedBytes) {

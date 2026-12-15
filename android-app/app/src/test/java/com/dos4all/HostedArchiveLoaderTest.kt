@@ -1,11 +1,14 @@
 package com.dos4all
 
+import com.dos4all.providers.ArchiveRelease
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertArrayEquals
@@ -94,6 +97,142 @@ class HostedArchiveLoaderTest {
                 .load("https://archive.org/game.zip", ArchiveReleaseLoader::isArchiveUrl)
         }
         assertTrue(blocked.disconnected)
+    }
+
+    @Test
+    fun streamingRequiresApprovalForKnownAndUnknownLargeTransfers() {
+        val directory = temporaryFolder.newFolder()
+        val bytes = zip("GAME.COM")
+        for (length in listOf(bytes.size.toLong(), -1L)) {
+            val warnings = mutableListOf<HostedArchiveLoader.LargeDownloadWarning>()
+            val progress = mutableListOf<Long>()
+            val file = HostedArchiveLoader(directory) { FakeConnection(bytes, length = length) }.loadToFile(
+                "https://example.test/game.zip",
+                warningBytes = 1, maxBytes = bytes.size.toLong() + 1,
+                approveLargeDownload = { warnings += it; true },
+                onProgress = { loaded, _ -> progress += loaded }
+            )
+            assertArrayEquals(bytes, file.readBytes())
+            assertEquals(1, warnings.size)
+            assertEquals(if (length == -1L) null else length, warnings.single().expectedBytes)
+            assertEquals(bytes.size.toLong(), progress.last())
+            assertTrue(file.delete())
+        }
+    }
+
+    @Test
+    fun streamingCleansUpOnDeclineCancellationFailureAndMisleadingLength() {
+        val directory = temporaryFolder.newFolder()
+        val bytes = zip("GAME.COM")
+        val connections = listOf(
+            FakeConnection(bytes, length = -1),
+            FakeConnection(bytes, length = bytes.size.toLong() - 1),
+            FakeConnection(bytes, length = -1, stream = object : InputStream() {
+                override fun read(): Int = throw IOException("interrupted transfer")
+            })
+        )
+        assertThrows(InterruptedIOException::class.java) {
+            HostedArchiveLoader(directory) { connections[0] }.loadToFile(
+                "https://example.test/game.zip", warningBytes = 1,
+                approveLargeDownload = { false }
+            )
+        }
+        assertThrows(IOException::class.java) {
+            HostedArchiveLoader(directory) { connections[1] }.loadToFile(
+                "https://example.test/game.zip", warningBytes = 1,
+                approveLargeDownload = { true }
+            )
+        }
+        assertThrows(IOException::class.java) {
+            HostedArchiveLoader(directory) { connections[2] }.loadToFile(
+                "https://example.test/game.zip", warningBytes = 1,
+                approveLargeDownload = { true }
+            )
+        }
+        assertThrows(InterruptedIOException::class.java) {
+            HostedArchiveLoader(directory) { FakeConnection(bytes) }.loadToFile(
+                "https://example.test/game.zip", approveLargeDownload = { true }, isCancelled = { true }
+            )
+        }
+        assertTrue(connections.all { it.disconnected })
+        assertEquals(0, directory.listFiles()!!.size)
+    }
+
+    @Test
+    fun streamingWarnsWhenActualDataExceedsMisleadingLengthAndCancelsMidTransfer() {
+        val directory = temporaryFolder.newFolder()
+        val bytes = zip("GAME.COM")
+        var warnings = 0
+        assertThrows(IOException::class.java) {
+            HostedArchiveLoader(directory) { FakeConnection(bytes, length = 1) }.loadToFile(
+                "https://example.test/game.zip", warningBytes = 2,
+                approveLargeDownload = { warnings++; true }
+            )
+        }
+        assertEquals(1, warnings)
+        var cancelled = false
+        assertThrows(InterruptedIOException::class.java) {
+            HostedArchiveLoader(directory) { FakeConnection(bytes, length = -1) }.loadToFile(
+                "https://example.test/game.zip", approveLargeDownload = { true },
+                onProgress = { loaded, _ -> if (loaded > 0) cancelled = true },
+                isCancelled = { cancelled }
+            )
+        }
+        assertEquals(0, directory.listFiles()!!.size)
+    }
+
+    @Test
+    fun knownOversizeCanBeDeclinedBeforeOpeningConnection() {
+        val directory = temporaryFolder.newFolder()
+        var connected = false
+        assertThrows(InterruptedIOException::class.java) {
+            HostedArchiveLoader(directory) { connected = true; FakeConnection(ByteArray(0)) }.loadToFile(
+                "https://example.test/game.zip", expectedBytes = 5, warningBytes = 4,
+                approveLargeDownload = { false }
+            )
+        }
+        assertTrue(!connected)
+        assertEquals(0, directory.listFiles()!!.size)
+    }
+
+    @Test
+    fun streamingEnforcesHardSizeAndArchiveSafety() {
+        val directory = temporaryFolder.newFolder()
+        val bytes = zip("GAME.COM")
+        assertThrows(IOException::class.java) {
+            HostedArchiveLoader(directory) { FakeConnection(bytes, length = -1) }.loadToFile(
+                "https://example.test/game.zip", warningBytes = 1, maxBytes = bytes.size.toLong() - 1,
+                approveLargeDownload = { true }
+            )
+        }
+        assertThrows(IOException::class.java) {
+            HostedArchiveLoader(directory) { FakeConnection(zip("../escape")) }.loadToFile(
+                "https://example.test/game.zip", approveLargeDownload = { true }
+            )
+        }
+        assertEquals(0, directory.listFiles()!!.size)
+    }
+
+    @Test
+    fun streamingCachePublishesOnlyVerifiedArchives() {
+        val directory = temporaryFolder.newFolder()
+        val bytes = zip("GAME.COM")
+        val hash = MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
+        val release = ArchiveRelease("item", "game.zip", hash, "run", "https://archive.org/details/item", bytes.size.toLong())
+        var requests = 0
+        val loader = ArchiveReleaseLoader(directory, hostedLoader = { cache ->
+            HostedArchiveLoader(cache) { requests++; FakeConnection(bytes) }
+        })
+        val file = loader.loadToFile(release, { true })
+        assertArrayEquals(bytes, file.readBytes())
+        assertEquals(file, loader.loadToFile(release, { throw AssertionError("Unexpected approval") }))
+        assertEquals(1, requests)
+        val badRelease = release.copy(sha1 = "a".repeat(40))
+        assertThrows(IOException::class.java) { loader.loadToFile(badRelease, { true }) }
+        assertEquals(listOf(file.name), file.parentFile!!.list()!!.toList())
+        assertThrows(IOException::class.java) { loader.loadToFile(release.copy(sizeBytes = bytes.size.toLong() + 1), { true }) }
+        assertArrayEquals(bytes, file.readBytes())
+        assertEquals(listOf(file.name), file.parentFile!!.list()!!.toList())
     }
 
     private fun zip(entry: String?): ByteArray {

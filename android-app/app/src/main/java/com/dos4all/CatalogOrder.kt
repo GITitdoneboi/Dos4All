@@ -4,6 +4,9 @@ import java.util.Random
 
 internal enum class CatalogOrder { RANDOM, TITLE }
 
+internal fun shouldLoadCatalogArtwork(index: Int, nearViewport: Boolean): Boolean =
+    index < 100 || nearViewport
+
 internal fun <T> orderCatalog(
     items: List<T>,
     order: CatalogOrder,

@@ -27,7 +27,7 @@ A confirms and B returns; touch and keyboard navigation remain available.
 Selected tabs/filters and keyboard/controller focus have distinct highlights.
 RGB Classic Games and eXoDOS default to a stable shuffled tile order, with
 title sorting available. Results grow in batches of 100 as you scroll; the
-first 20 screenshots are prefetched and later artwork loads near the viewport.
+first 100 screenshots are prefetched and later artwork loads near the viewport.
 The **eXoDOS** source browses the public `exodos-full` item as individual
 game ZIPs, with title search. It downloads the shared
 configuration index and only the selected game, not the full collection.

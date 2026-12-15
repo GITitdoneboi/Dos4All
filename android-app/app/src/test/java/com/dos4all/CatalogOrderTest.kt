@@ -2,9 +2,19 @@ package com.dos4all
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatalogOrderTest {
+    @Test
+    fun firstHundredArtworkItemsPreloadAndLaterItemsLoadNearViewport() {
+        assertTrue((0 until 100).all { shouldLoadCatalogArtwork(it, false) })
+        assertFalse(shouldLoadCatalogArtwork(100, false))
+        assertTrue(shouldLoadCatalogArtwork(100, true))
+        assertFalse(shouldLoadCatalogArtwork(199, false))
+    }
+
     @Test
     fun randomOrderIsStableAndPagesCoverEveryEntryOnce() {
         val entries = (1..251).map { "Game $it" }

@@ -1688,7 +1688,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
     }
 
-    // Artwork is fetched only for cards on or near the screen so the full grid stays light.
+    // Prefetch the first page; later artwork is retained only near the viewport.
     private fun loadVisibleThumbnails() {
         if (!::classicGrid.isInitialized || home.visibility != View.VISIBLE) return
         val viewport = android.graphics.Rect()
@@ -1700,12 +1700,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             for (i in 0 until grid.childCount) {
                 val card = grid.getChildAt(i) as? ViewGroup ?: continue
                 val image = card.getChildAt(0) as? ImageView ?: continue
-                val pending = image.tag as? PendingThumbnail ?: continue
                 if (!card.isLaidOut || card.isLayoutRequested) continue
                 card.getLocationOnScreen(location)
                 val top = location[1]
-                if (i >= 20 && (top + card.height < viewport.top - margin || top > viewport.bottom + margin)) continue
                 val fallback = if (grid === archiveGrid) card.getChildAt(1) else null
+                val nearViewport = top + card.height >= viewport.top - margin && top <= viewport.bottom + margin
+                if (!shouldLoadCatalogArtwork(i, nearViewport)) {
+                    releaseOffscreenThumbnail(image, fallback)
+                    continue
+                }
+                val pending = image.tag as? PendingThumbnail ?: continue
                 loadThumbnail(pending.url, image, fallback, pending.retriesRemaining)
             }
         }
@@ -1714,12 +1718,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val row = grid.getChildAt(i) as? ViewGroup ?: continue
                 val artwork = row.getChildAt(0) as? FrameLayout ?: continue
                 val image = artwork.getChildAt(1) as? ImageView ?: continue
-                val pending = image.tag as? PendingThumbnail ?: continue
                 if (!row.isLaidOut || row.isLayoutRequested) continue
                 row.getLocationOnScreen(location)
                 val top = location[1]
-                if (i >= 20 && (top + row.height < viewport.top - margin || top > viewport.bottom + margin)) continue
-                loadThumbnail(pending.url, image, artwork.getChildAt(0), pending.retriesRemaining)
+                val fallback = artwork.getChildAt(0)
+                val nearViewport = top + row.height >= viewport.top - margin && top <= viewport.bottom + margin
+                if (!shouldLoadCatalogArtwork(i, nearViewport)) {
+                    releaseOffscreenThumbnail(image, fallback)
+                    continue
+                }
+                val pending = image.tag as? PendingThumbnail ?: continue
+                loadThumbnail(pending.url, image, fallback, pending.retriesRemaining)
             }
         }
         if (::localGames.isInitialized && localGames.isShown) {
@@ -1734,6 +1743,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 loadInstalledArtwork(pending.game, image, artwork.getChildAt(0))
             }
         }
+    }
+
+    private fun releaseOffscreenThumbnail(image: ImageView, fallback: View?) {
+        val url = image.tag as? String ?: return
+        if (image.drawable == null) return
+        image.setImageDrawable(null)
+        image.tag = PendingThumbnail(url)
+        fallback?.visibility = View.VISIBLE
     }
 
     private fun launcherColumnCount(): Int =

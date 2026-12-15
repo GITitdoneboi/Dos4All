@@ -58,7 +58,7 @@ flowchart LR
   Public availability is not treated as a license.
   A playable download is wrapped into a local `.jsdos` bundle. Provider play
   stages that bundle for the current session; Save to device stores it under
-  the stable provider id and launches it later from the Installed filter
+  the stable provider id and launches it later from the Local Installs tab
   without another metadata request. js-dos filesystem changes are stored in
   IndexedDB under `game:{id}` and flushed on pause, backgrounding, and exit.
   Removing an installed bundle does not delete those saves. This is DOS file

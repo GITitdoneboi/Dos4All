@@ -13,8 +13,10 @@ Provider interfaces, licensing boundaries, `.jsdos` layout, js-dos Player API,
 touch controls, and save hooks have been researched and recorded in
 [the compatibility matrix](documentation/PROVIDER_COMPATIBILITY.md). The
 Android app now imports and indexes complete local `.jsdos` ZIP bundles and
-builds with the pinned js-dos 8.5.4 WebView runtime packaged locally. Internet
-Archive browse defaults to the Software Library: MS-DOS Games collection,
+builds with the pinned js-dos 8.5.4 WebView runtime packaged locally.
+Use **Browse Online** for provider catalogues and **Local Installs** for
+downloaded games and imported bundles. Local launches do not fetch provider
+metadata. Internet Archive browse defaults to the Software Library: MS-DOS Games collection,
 sorted by downloads. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.
 Items marked as access-restricted in Archive's search index are excluded.

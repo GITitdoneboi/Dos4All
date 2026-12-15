@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Separate provider catalogues into Browse Online and place downloaded games
+  and imported bundles together in Local Installs.
 - Default Internet Archive browsing to Software Library: MS-DOS Games and
   hide items marked as access-restricted in the search index. Other
   collections and all-collection browsing remain available.

@@ -10,6 +10,42 @@ internal data class LocalGame(
     val fileName: String
 )
 
+internal enum class LibraryFilter(val label: String) {
+    ALL("All"), FAVORITES("Favorites"), RECENT("Recent")
+}
+
+internal sealed interface LibraryItem {
+    val id: String
+    val title: String
+
+    data class Imported(val game: LocalGame) : LibraryItem {
+        override val id get() = game.id
+        override val title get() = game.title
+    }
+
+    data class Installed(val game: InstalledGame) : LibraryItem {
+        override val id get() = game.id
+        override val title get() = game.title
+    }
+}
+
+internal fun selectLibraryItems(
+    imported: List<LocalGame>,
+    installed: List<InstalledGame>,
+    state: LibraryActivityState,
+    filter: LibraryFilter,
+    query: String,
+    alphabetical: Boolean
+): List<LibraryItem> {
+    val items = imported.map(LibraryItem::Imported) + installed.map(LibraryItem::Installed)
+    val filtered = when (filter) {
+        LibraryFilter.ALL -> items
+        LibraryFilter.FAVORITES -> items.filter { it.id in state.favoriteIds }
+        LibraryFilter.RECENT -> state.recentIds.mapNotNull { id -> items.firstOrNull { it.id == id } }
+    }.filter { it.title.contains(query.trim(), ignoreCase = true) }
+    return if (alphabetical) filtered.sortedBy { it.title.lowercase() } else filtered
+}
+
 internal interface LocalGameCatalog {
     fun all(): List<LocalGame>
     fun find(id: String): LocalGame?

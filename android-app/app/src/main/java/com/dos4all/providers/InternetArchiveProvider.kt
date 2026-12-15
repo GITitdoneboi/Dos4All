@@ -57,15 +57,57 @@ internal class InternetArchiveProvider(
         pageSize: Int,
         year: Int?,
         sort: ArchiveSort = ArchiveSort.DOWNLOADS,
-        maximumYear: Int? = null
+        maximumYear: Int? = null,
+        randomSeed: Long = 0,
+        randomTotal: Int? = null
     ): CatalogPage {
         if (collection != null) {
             require(IDENTIFIER_PATTERN.matches(collection)) { "Invalid Internet Archive collection identifier" }
         }
         val normalized = query.trim()
         require(normalized.length <= MAX_QUERY_LENGTH) { "Search text must be $MAX_QUERY_LENGTH characters or fewer" }
-        return request(normalized, page, pageSize, year, hostedOnly = false, collection = collection, sort = sort,
-            maximumYear = maximumYear)
+        require(page >= 1) { "Page must be at least 1" }
+        require(pageSize in 1..MAX_PAGE_SIZE) { "Page size must be between 1 and $MAX_PAGE_SIZE" }
+        require(randomTotal == null || randomTotal >= 0) { "Result count must not be negative" }
+        if (sort != ArchiveSort.RANDOM) {
+            return request(normalized, page, pageSize, year, hostedOnly = false, collection = collection, sort = sort,
+                maximumYear = maximumYear)
+        }
+        val initial = if (randomTotal == null) {
+            request(normalized, 1, pageSize, year, false, collection, sort, maximumYear)
+        } else null
+        val total = randomTotal ?: initial!!.totalResults
+        val pages = maxOf(1, ((total.toLong() + pageSize - 1) / pageSize).toInt())
+        require(page in 1..pages) { "Page is outside the result set" }
+        val fullPages = total / pageSize
+        val sourcePage = if (page > fullPages) page else randomPage(page, fullPages, randomSeed)
+        val result = if (sourcePage == 1 && initial != null) initial else
+            request(normalized, sourcePage, pageSize, year, false, collection, sort, maximumYear)
+        if (result.totalResults != total) {
+            throw IOException("The Archive catalogue changed during browsing. Start the search again.")
+        }
+        val entries = result.entries.toMutableList()
+        java.util.Collections.shuffle(entries, java.util.Random(randomSeed xor sourcePage.toLong()))
+        return result.copy(page = page, entries = entries)
+    }
+
+    private fun randomPage(page: Int, pages: Int, seed: Long): Int {
+        if (pages == 1) return 1
+        val random = java.util.Random(seed)
+        var multiplier = random.nextInt(pages - 1) + 1
+        fun gcd(a: Int, b: Int): Int {
+            var x = a
+            var y = b
+            while (y != 0) {
+                val remainder = x % y
+                x = y
+                y = remainder
+            }
+            return x
+        }
+        while (gcd(multiplier, pages) != 1) multiplier = multiplier % (pages - 1) + 1
+        val offset = random.nextInt(pages)
+        return ((multiplier.toLong() * (page - 1) + offset) % pages).toInt() + 1
     }
 
     fun collectionScope(input: String): String? {
@@ -242,9 +284,9 @@ internal class InternetArchiveProvider(
             "rows=$pageSize",
             "page=$page",
             "output=json",
-            "sort%5B%5D=${encode(sort.parameter)}",
-            "sort%5B%5D=${encode("identifier asc")}"
+            "sort%5B%5D=${encode(sort.parameter)}"
         )
+        if (sort != ArchiveSort.RANDOM) parameters += "sort%5B%5D=${encode("identifier asc")}"
         SEARCH_FIELDS.forEach { field -> parameters += "fl%5B%5D=${encode(field)}" }
         return URL("$SEARCH_ENDPOINT?${parameters.joinToString("&")}")
     }

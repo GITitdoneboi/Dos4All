@@ -34,6 +34,7 @@ data class CatalogEntry(
 )
 
 internal enum class ArchiveSort(val parameter: String, val label: String) {
+    RANDOM("identifier asc", "Random"),
     DOWNLOADS("downloads desc", "Downloads"),
     TITLE("titleSorter asc", "Title"),
     ADDED("addeddate desc", "Newest"),

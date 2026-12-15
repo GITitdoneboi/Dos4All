@@ -35,6 +35,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -159,7 +160,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var currentArchiveYear: Int? = null
     private var currentArchiveMaxYear: Int? = null
     private var currentArchiveCollection: String? = InternetArchiveProvider.DEFAULT_COLLECTION
-    private var currentArchiveSort = ArchiveSort.DOWNLOADS
+    private var currentArchiveSort = ArchiveSort.RANDOM
     private var archiveSearchGeneration = 0
     private var archiveCurrentPage = 0
     private var archiveTotal = 0
@@ -507,11 +508,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
                 searchArchive(reuseSearch = archiveGrid != null)
             }
-            sortRow.addView(sortButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+            sortRow.addView(sortButton, LinearLayout.LayoutParams(dp(112), dp(48)).apply {
                 if (index > 0) setMargins(dp(6), 0, 0, 0)
             })
         }
-        archiveSection.addView(sortRow, margin(bottom = 8))
+        archiveSection.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(sortRow)
+        }, margin(bottom = 8))
         archiveResults = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -1130,6 +1134,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         currentArchiveCollection = collection
         val generation = ++archiveSearchGeneration
         val sort = currentArchiveSort
+        val randomTotal = if (sort == ArchiveSort.RANDOM && page > 1) archiveTotal else null
         archiveLoading = true
         archivePageFailed = false
         archivePageError?.let(archiveResults::removeView)
@@ -1147,11 +1152,21 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         Thread({
             try {
                 val result = archiveProvider.browseCollection(
-                    collection, query, page, ARCHIVE_PAGE_SIZE, year, sort, maximumYear
+                    collection, query, page, ARCHIVE_PAGE_SIZE, year, sort, maximumYear,
+                    randomSeed = catalogSeed, randomTotal = randomTotal
                 )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
                         archiveLoading = false
+                        if (page > 1 && (result.totalResults != archiveTotal ||
+                                result.entries.any { it.id in archiveSeen })) {
+                            archivePageFailed = true
+                            archiveMore?.isEnabled = false
+                            archiveResults.addView(button("Catalogue changed · restart search").apply {
+                                setOnClickListener { searchArchive(reuseSearch = true) }
+                            }, margin(top = 8))
+                            return@runOnUiThread
+                        }
                         showArchiveResults(result)
                     }
                 }
@@ -1162,12 +1177,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         archivePageFailed = true
                         archiveMore?.isEnabled = true
                         if (page == 1) archiveResults.removeAllViews()
+                        val restart = page > 1 && e.message?.contains("changed during browsing") == true
                         val retry = text(
-                            "Internet Archive search failed: ${e.message ?: e.javaClass.simpleName}. Tap to retry.",
+                            "Internet Archive search failed: ${e.message ?: e.javaClass.simpleName}. " +
+                                if (restart) "Tap to restart." else "Tap to retry.",
                             14f, 0xFFFFB4A9.toInt()
                         )
                         retry.setOnClickListener {
-                            searchArchive(page, reuseSearch = true)
+                            searchArchive(if (restart) 1 else page, reuseSearch = true)
                         }
                         archivePageError = retry
                         archiveResults.addView(retry)

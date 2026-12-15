@@ -16,6 +16,37 @@ import org.junit.Test
 
 class InternetArchiveProviderTest {
     @Test
+    fun randomBrowseIsStableAndVisitsEveryResultOnce() {
+        var total = 1251
+        val provider = InternetArchiveProvider { url ->
+            val query = URLDecoder.decode(url.query, StandardCharsets.UTF_8.name())
+            val sourcePage = Regex("(?:^|&)page=(\\d+)").find(query)!!.groupValues[1].toInt()
+            val first = (sourcePage - 1) * 100
+            val docs = (first until minOf(first + 100, total)).joinToString(",") {
+                """{"identifier":"game$it","title":"Game $it","mediatype":"software"}"""
+            }
+            FakeConnection(url, 200, """{"response":{"numFound":$total,"docs":[$docs]}}""")
+        }
+        fun browse(seed: Long): List<String> = (1..13).flatMap { page ->
+            provider.browseCollection(null, "", page, 100, null,
+                com.dos4all.providers.ArchiveSort.RANDOM, randomSeed = seed,
+                randomTotal = if (page == 1) null else 1251).entries.map { it.id }
+        }
+        val first = browse(42)
+        assertEquals(first, browse(42))
+        assertEquals(1251, first.size)
+        assertEquals((0 until 1251).map { "game$it" }.toSet(), first.toSet())
+        assertTrue(first != browse(43))
+        assertEquals(51, provider.browseCollection(null, "", 13, 100, null,
+            com.dos4all.providers.ArchiveSort.RANDOM, randomSeed = 42, randomTotal = 1251).entries.size)
+        total = 1252
+        assertThrows(IOException::class.java) {
+            provider.browseCollection(null, "", 2, 100, null,
+                com.dos4all.providers.ArchiveSort.RANDOM, randomSeed = 42, randomTotal = 1251)
+        }
+    }
+
+    @Test
     fun searchMapsMetadataAndKeepsRightsUnverified() {
         val response = """
             {"response":{"numFound":12,"docs":[

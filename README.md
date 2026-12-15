@@ -39,13 +39,15 @@ Public availability is not a license.
 Downloads over 64 MiB require explicit approval; the 512 MiB download and
 256 MiB expanded game-data safety limits still apply.
 Internet Archive browse defaults to the Software Library: MS-DOS Games collection,
-sorted by downloads. Enter another collection identifier or
+in a seeded random page-and-tile order. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.
 Its year sliders filter Archive metadata; undated items are excluded when a
 range is selected. An optional exact-year field overrides the sliders and
 accepts years outside their range. RGB and eXoDOS indexes do not supply a year for filtering.
-Archive sorting remains server-side: its random sort does not provide stable
-pagination, so it is not offered as a random ordering.
+Archive's random order shuffles identifier-sorted pages and the entries within
+each page rather than using its unstable server-side random sort. It is not a
+uniform shuffle across all entries. A detected catalogue change requires
+restarting the search.
 Items marked as access-restricted in Archive's search index are excluded.
 File-level restrictions are checked when the item is opened for play or download.
 Nested Archive games start in their executable's directory so relative music

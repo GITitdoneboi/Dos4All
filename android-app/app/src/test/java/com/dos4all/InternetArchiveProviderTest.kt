@@ -63,7 +63,8 @@ class InternetArchiveProviderTest {
         assertTrue(params.containsKey("fl[]"))
         assertTrue(params["q"]!!.startsWith("mediatype:software AND title:\"Game \\\"X\\\"\" AND year:1992 AND NOT ("))
         assertTrue(params["q"]!!.contains("access-restricted-item:true"))
-        assertEquals("downloads desc", params["sort[]"])
+        val query = URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
+        assertTrue(query.contains("sort[]=downloads desc&sort[]=identifier asc"))
     }
 
     @Test
@@ -154,6 +155,14 @@ class InternetArchiveProviderTest {
             .contains("q=mediatype:software"))
         assertTrue(URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
             .contains("sort[]=titleSorter asc"))
+        provider.browseCollection(null, "", 1, 100, 1985,
+            com.dos4all.providers.ArchiveSort.TITLE, 1995)
+        assertTrue(URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
+            .contains("year:[1985 TO 1995]"))
+        assertThrows(IllegalArgumentException::class.java) {
+            provider.browseCollection(null, "", 1, 100, 1995,
+                com.dos4all.providers.ArchiveSort.TITLE, 1985)
+        }
         assertTrue(decoded.contains("page=3"))
         provider.browseCollection("softwarelibrary_msdos_games", "", 1, 10, null)
         assertTrue(URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())

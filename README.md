@@ -25,8 +25,11 @@ settings separately, with bounded scrolling for small landscape screens.
 In menus, D-pad/stick up/down moves focus, left/right changes a selected value,
 A confirms and B returns; touch and keyboard navigation remain available.
 Selected tabs/filters and keyboard/controller focus have distinct highlights.
+RGB Classic Games and eXoDOS default to a stable shuffled tile order, with
+title sorting available. Results grow in batches of 100 as you scroll; the
+first 20 screenshots are prefetched and later artwork loads near the viewport.
 The **eXoDOS** source browses the public `exodos-full` item as individual
-game ZIPs, with title search and 100 results per page. It downloads the shared
+game ZIPs, with title search. It downloads the shared
 configuration index and only the selected game, not the full collection.
 Title screenshots are looked up in the public eXoDOS metadata archive when
 an unambiguous match exists; otherwise a placeholder is shown. Some games
@@ -36,6 +39,10 @@ Public availability is not a license.
 Internet Archive browse defaults to the Software Library: MS-DOS Games collection,
 sorted by downloads. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.
+Its year sliders filter Archive metadata; undated items are excluded when a
+range is selected. RGB and eXoDOS indexes do not supply a year for filtering.
+Archive sorting remains server-side: its random sort does not provide stable
+pagination, so it is not offered as a random ordering.
 Items marked as access-restricted in Archive's search index are excluded.
 File-level restrictions are checked when the item is opened for play or download.
 Nested Archive games start in their executable's directory so relative music

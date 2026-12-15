@@ -56,14 +56,16 @@ internal class InternetArchiveProvider(
         page: Int,
         pageSize: Int,
         year: Int?,
-        sort: ArchiveSort = ArchiveSort.DOWNLOADS
+        sort: ArchiveSort = ArchiveSort.DOWNLOADS,
+        maximumYear: Int? = null
     ): CatalogPage {
         if (collection != null) {
             require(IDENTIFIER_PATTERN.matches(collection)) { "Invalid Internet Archive collection identifier" }
         }
         val normalized = query.trim()
         require(normalized.length <= MAX_QUERY_LENGTH) { "Search text must be $MAX_QUERY_LENGTH characters or fewer" }
-        return request(normalized, page, pageSize, year, hostedOnly = false, collection = collection, sort = sort)
+        return request(normalized, page, pageSize, year, hostedOnly = false, collection = collection, sort = sort,
+            maximumYear = maximumYear)
     }
 
     fun collectionScope(input: String): String? {
@@ -187,13 +189,16 @@ internal class InternetArchiveProvider(
         year: Int?,
         hostedOnly: Boolean,
         collection: String?,
-        sort: ArchiveSort
+        sort: ArchiveSort,
+        maximumYear: Int? = null
     ): CatalogPage {
         require(page >= 1) { "Page must be at least 1" }
         require(pageSize in 1..MAX_PAGE_SIZE) { "Page size must be between 1 and $MAX_PAGE_SIZE" }
         require(year == null || year in 1..MAX_YEAR) { "Year must be between 1 and $MAX_YEAR" }
+        require(maximumYear == null || maximumYear in 1..MAX_YEAR) { "Year must be between 1 and $MAX_YEAR" }
+        require(year == null || maximumYear == null || year <= maximumYear) { "Minimum year must not exceed maximum year" }
 
-        val url = searchUrl(query, page, pageSize, year, hostedOnly, collection, sort)
+        val url = searchUrl(query, page, pageSize, year, hostedOnly, collection, sort, maximumYear)
         val connection = connectionFactory(url).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
@@ -220,10 +225,13 @@ internal class InternetArchiveProvider(
         year: Int?,
         hostedOnly: Boolean,
         collection: String?,
-        sort: ArchiveSort
+        sort: ArchiveSort,
+        maximumYear: Int?
     ): URL {
         val escapedQuery = query.replace("\\", "\\\\").replace("\"", "\\\"")
-        val yearClause = year?.let { " AND year:$it" }.orEmpty()
+        val yearClause = if (maximumYear != null) {
+            " AND year:[${year ?: "*"} TO $maximumYear]"
+        } else year?.let { " AND year:$it" }.orEmpty()
         val titleClause = if (query.isEmpty()) "" else " AND title:\"$escapedQuery\""
         val hostedClause = if (hostedOnly) " AND emulator:dosbox" else ""
         val scope = collection?.let { "collection:$it AND " }.orEmpty()
@@ -234,7 +242,8 @@ internal class InternetArchiveProvider(
             "rows=$pageSize",
             "page=$page",
             "output=json",
-            "sort%5B%5D=${encode(sort.parameter)}"
+            "sort%5B%5D=${encode(sort.parameter)}",
+            "sort%5B%5D=${encode("identifier asc")}"
         )
         SEARCH_FIELDS.forEach { field -> parameters += "fl%5B%5D=${encode(field)}" }
         return URL("$SEARCH_ENDPOINT?${parameters.joinToString("&")}")

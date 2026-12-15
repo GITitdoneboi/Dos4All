@@ -14,7 +14,6 @@ import android.os.SystemClock
 import android.util.Log
 import android.widget.ProgressBar
 import android.text.InputType
-import android.text.InputFilter
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.Editable
@@ -37,6 +36,7 @@ import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
@@ -85,10 +85,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var soundFontPickerGameId: String? = null
     private var stagedLocalUrl: String? = null
     private lateinit var archiveQuery: EditText
-    private lateinit var archiveYear: EditText
+    private lateinit var archiveMinYear: SeekBar
+    private lateinit var archiveMaxYear: SeekBar
     private lateinit var archiveCollection: EditText
     private lateinit var archiveResults: LinearLayout
     private var archiveGrid: GridLayout? = null
+    private var archiveMore: Button? = null
+    private var archivePageError: TextView? = null
     private lateinit var libraryQuery: EditText
     private lateinit var librarySortButton: Button
     private lateinit var libraryFilters: LinearLayout
@@ -99,6 +102,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var exoGeneration = 0
     private lateinit var exoQuery: EditText
     private lateinit var exoResults: LinearLayout
+    private var exoGrid: GridLayout? = null
+    private var exoMatches: List<ExoDosEntry> = emptyList()
+    private var exoShown = 0
     private lateinit var activityState: LibraryActivityStateStore
     private var libraryFilter = LibraryFilter.ALL
     private var alphabeticalSort = false
@@ -125,6 +131,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var classicGrid: GridLayout
     private val classicCatalog = ClassicDosGamesCatalog(userAgent = "Dos4All/${BuildConfig.VERSION_NAME}")
     private var classicGames: List<ClassicDosGame> = emptyList()
+    private var classicMatches: List<ClassicDosGame> = emptyList()
+    private var classicShown = 0
+    private val catalogSeed = System.nanoTime()
+    private var classicOrder = CatalogOrder.RANDOM
+    private var exoOrder = CatalogOrder.RANDOM
     private val classicCards = HashMap<String, View>()
     private var classicCardWidth = 0
     private lateinit var classicProgress: ProgressBar
@@ -140,9 +151,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var importMessage: TextView? = null
     private var currentArchiveQuery = ""
     private var currentArchiveYear: Int? = null
+    private var currentArchiveMaxYear: Int? = null
     private var currentArchiveCollection: String? = InternetArchiveProvider.DEFAULT_COLLECTION
     private var currentArchiveSort = ArchiveSort.DOWNLOADS
     private var archiveSearchGeneration = 0
+    private var archiveCurrentPage = 0
+    private var archiveTotal = 0
+    private var archiveLoading = false
+    private var archivePageFailed = false
+    private val archiveSeen = mutableSetOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -300,7 +317,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             classicTab.isSelected = false
             archiveTab.isSelected = false
             exoTab.isSelected = true
-            if (exoIndex == null) searchExoDos() else showExoDosResults(1)
+            if (exoIndex == null) searchExoDos() else showExoDosResults()
         }
         providerRow.addView(classicTab, LinearLayout.LayoutParams(0, dp(52), 1f))
         providerRow.addView(archiveTab, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
@@ -362,6 +379,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             LinearLayout.LayoutParams(dp(72), dp(48)).apply { setMargins(dp(6), 0, 0, 0) }
         )
         classicSection.addView(classicSearchRow, margin(bottom = 8))
+        classicSection.addView(button("Sort: Random").apply {
+            setOnClickListener {
+                classicOrder = if (classicOrder == CatalogOrder.RANDOM) CatalogOrder.TITLE else CatalogOrder.RANDOM
+                text = if (classicOrder == CatalogOrder.RANDOM) "Sort: Random" else "Sort: Title"
+                showClassicGames()
+            }
+        }, margin(bottom = 8))
         classicStatus = text("Loading online games…", 13f, 0xFF8F9AAA.toInt())
         classicSection.addView(classicStatus, margin(bottom = 4))
         classicProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -370,12 +394,22 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         classicSection.addView(classicProgress, margin(bottom = 8))
         classicGrid = GridLayout(this)
         classicSection.addView(classicGrid, margin(bottom = 20))
-        scroll.viewTreeObserver.addOnScrollChangedListener { loadVisibleThumbnails() }
+        scroll.viewTreeObserver.addOnScrollChangedListener {
+            loadVisibleThumbnails()
+            if (scroll.getChildAt(0).bottom - (scroll.height + scroll.scrollY) < dp(600)) {
+                if (classicGrid.isShown) appendClassicGames()
+                if (exoGrid?.isShown == true) appendExoDosGames()
+                if (archiveGrid?.isShown == true && !archiveLoading && !archivePageFailed &&
+                    archiveCurrentPage.toLong() * ARCHIVE_PAGE_SIZE < archiveTotal) {
+                    searchArchive(archiveCurrentPage + 1, reuseSearch = true)
+                }
+            }
+        }
         scroll.viewTreeObserver.addOnGlobalLayoutListener { loadVisibleThumbnails() }
 
         archiveSection.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
         archiveSection.addView(text(
-            "Browse public DOS games. Choose a collection below; downloads sort first.",
+            "Browse public DOS games. Year filtering uses Internet Archive metadata; undated items are excluded when a range is selected.",
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
@@ -405,21 +439,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             submitSearch { searchArchive() }
         }
         searchRow.addView(archiveQuery, LinearLayout.LayoutParams(0, dp(52), 1f))
-        archiveYear = EditText(this).apply {
-            hint = "Year"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            filters = arrayOf(InputFilter.LengthFilter(4))
-            setSingleLine(true)
-            setTextColor(0xFFF4F6FA.toInt())
-            setHintTextColor(0xFF8F9AAA.toInt())
-            setPadding(dp(8), 0, dp(8), 0)
-            setBackgroundColor(0xFF1C232D.toInt())
-            submitSearch { searchArchive() }
-        }
-        searchRow.addView(
-            archiveYear,
-            LinearLayout.LayoutParams(dp(78), dp(52)).apply { setMargins(dp(6), 0, 0, 0) }
-        )
         val searchButton = button("Search")
         searchButton.setOnClickListener {
             dismissSearchKeyboard(archiveQuery)
@@ -429,6 +448,31 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setMargins(dp(6), 0, 0, 0)
         })
         archiveSection.addView(searchRow, margin(bottom = 8))
+        val yearLabel = text("Years: Any", 13f, 0xFFAAB3C1.toInt())
+        archiveSection.addView(yearLabel)
+        archiveMinYear = SeekBar(this).apply { max = 200; contentDescription = "Minimum year" }
+        archiveMaxYear = SeekBar(this).apply { max = 200; progress = 200; contentDescription = "Maximum year" }
+        fun updateYears(changedMin: Boolean) {
+            if (archiveMinYear.progress > archiveMaxYear.progress) {
+                if (changedMin) archiveMaxYear.progress = archiveMinYear.progress
+                else archiveMinYear.progress = archiveMaxYear.progress
+            }
+            val min = if (archiveMinYear.progress == 0) "Any" else (1900 + archiveMinYear.progress).toString()
+            val max = if (archiveMaxYear.progress == 200) "Any" else (1900 + archiveMaxYear.progress).toString()
+            yearLabel.text = "Years: $min to $max"
+        }
+        archiveMinYear.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) = updateYears(true)
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+        archiveMaxYear.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) = updateYears(false)
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+        archiveSection.addView(archiveMinYear)
+        archiveSection.addView(archiveMaxYear, margin(bottom = 8))
         val browseHosted = button("Browse")
         browseHosted.setOnClickListener { searchArchive(browse = true) }
         archiveSection.addView(browseHosted, margin(bottom = 8))
@@ -475,6 +519,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setOnClickListener { dismissSearchKeyboard(exoQuery); searchExoDos() }
         }, LinearLayout.LayoutParams(dp(88), dp(48)).apply { setMargins(dp(6), 0, 0, 0) })
         exoSection.addView(exoSearchRow, margin(bottom = 8))
+        exoSection.addView(button("Sort: Random").apply {
+            setOnClickListener {
+                exoOrder = if (exoOrder == CatalogOrder.RANDOM) CatalogOrder.TITLE else CatalogOrder.RANDOM
+                text = if (exoOrder == CatalogOrder.RANDOM) "Sort: Random" else "Sort: Title"
+                showExoDosResults()
+            }
+        }, margin(bottom = 8))
         exoSection.addView(button("Refresh index").apply {
             setOnClickListener { dismissSearchKeyboard(exoQuery); searchExoDos(forceRefresh = true) }
         }, margin(bottom = 8))
@@ -833,7 +884,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun searchExoDos(forceRefresh: Boolean = false) {
         val index = exoIndex
         if (index != null && !forceRefresh) {
-            showExoDosResults(1)
+            showExoDosResults()
             return
         }
         val generation = ++exoGeneration
@@ -845,7 +896,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != exoGeneration) return@runOnUiThread
                     exoIndex = loaded
-                    showExoDosResults(1)
+                    showExoDosResults()
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -860,23 +911,38 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }, "dos4all-exodos-index").start()
     }
 
-    private fun showExoDosResults(page: Int) {
+    private fun showExoDosResults() {
         val index = exoIndex ?: return
         val query = exoQuery.text.toString().trim()
-        val matches = index.entries.filter { it.title.contains(query, ignoreCase = true) }
-        val count = 100
-        val pages = maxOf(1, (matches.size + count - 1) / count)
-        val current = page.coerceIn(1, pages)
+        exoMatches = orderCatalog(
+            index.entries.filter { it.title.contains(query, ignoreCase = true) },
+            exoOrder, catalogSeed, { it.title }, { it.id }
+        )
+        exoShown = 0
         exoResults.removeAllViews()
         exoResults.addView(text(
-            "${matches.size} games · eXoDOS Full · page $current of $pages",
+            "${exoMatches.size} games · eXoDOS Full",
             12f, 0xFF8F9AAA.toInt()
         ), margin(bottom = 8))
-        if (matches.isEmpty()) {
+        if (exoMatches.isEmpty()) {
+            exoGrid = null
             exoResults.addView(text("No matching eXoDOS games.", 14f, 0xFFD4DAE3.toInt()))
             return
         }
-        matches.drop((current - 1) * count).take(count).forEach { entry ->
+        exoGrid = GridLayout(this).apply { columnCount = launcherColumnCount() }
+        exoResults.addView(exoGrid)
+        appendExoDosGames()
+    }
+
+    private fun appendExoDosGames() {
+        val index = exoIndex ?: return
+        val grid = exoGrid ?: return
+        if (exoShown >= exoMatches.size) return
+        val columns = grid.columnCount
+        val cardWidth = dp((resources.configuration.screenWidthDp - 48).coerceAtLeast(1) / columns - 8)
+        val end = minOf(exoShown + 100, exoMatches.size)
+        for (position in exoShown until end) {
+            val entry = exoMatches[position]
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -902,21 +968,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             val detail = entry.unavailable ?: formatBytes(entry.size)
             row.addView(text(detail, 12f,
                 if (entry.unavailable == null) 0xFF9CA8B7.toInt() else 0xFFFFB4A9.toInt()))
-            exoResults.addView(row, margin(bottom = 6))
-        }
-        if (pages > 1) {
-            val pager = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            if (current > 1) pager.addView(button("Previous").apply {
-                setOnClickListener { showExoDosResults(current - 1); homeScroll.smoothScrollTo(0, 0) }
-            }, LinearLayout.LayoutParams(0, dp(48), 1f))
-            if (current < pages) pager.addView(button("Next").apply {
-                setOnClickListener { showExoDosResults(current + 1); homeScroll.smoothScrollTo(0, 0) }
-            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                if (current > 1) setMargins(dp(8), 0, 0, 0)
+            bindGridRightNavigation(grid, row, row)
+            grid.addView(row, GridLayout.LayoutParams(
+                GridLayout.spec(position / columns), GridLayout.spec(position % columns)
+            ).apply {
+                width = cardWidth
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                setMargins(dp(4), dp(4), dp(4), dp(4))
             })
-            exoResults.addView(pager, margin(top = 8))
         }
-        exoResults.post { loadVisibleThumbnails() }
+        exoShown = end
+        grid.post { loadVisibleThumbnails() }
     }
 
     private fun confirmExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
@@ -1000,13 +1062,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun searchArchive(page: Int = 1, browse: Boolean = false, reuseSearch: Boolean = false) {
         if (browse && !reuseSearch) {
             archiveQuery.text.clear()
-            archiveYear.text.clear()
         }
         val collection = if (!reuseSearch) {
             try {
                 archiveProvider.collectionScope(archiveCollection.text.toString())
             } catch (error: IllegalArgumentException) {
                 archiveSearchGeneration++
+                archiveLoading = false
+                archiveGrid = null
                 archiveResults.removeAllViews()
                 archiveResults.addView(text(error.message ?: "Invalid collection.", 14f, 0xFFFFB4A9.toInt()))
                 return
@@ -1015,54 +1078,60 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val query = if (!reuseSearch) {
             if (browse) "" else archiveQuery.text.toString().trim()
         } else currentArchiveQuery
-        val year = if (browse && !reuseSearch) {
-            null
-        } else if (!reuseSearch) {
-            val input = archiveYear.text.toString().trim()
-            if (input.isEmpty()) {
-                null
-            } else {
-                input.toIntOrNull()?.takeIf { it in 1..9999 } ?: run {
-                    archiveSearchGeneration++
-                    archiveResults.removeAllViews()
-                    archiveResults.addView(text(
-                        "Enter a year between 1 and 9999.",
-                        14f,
-                        0xFFFFB4A9.toInt()
-                    ))
-                    return
-                }
-            }
-        } else {
-            currentArchiveYear
-        }
+        val year = if (reuseSearch) currentArchiveYear
+            else if (archiveMinYear.progress == 0 && archiveMaxYear.progress == 200) null
+            else if (archiveMinYear.progress == 0) 1 else 1900 + archiveMinYear.progress
+        val maximumYear = if (reuseSearch) currentArchiveMaxYear
+            else if (year == null) null
+            else if (archiveMaxYear.progress == 200) 9999 else 1900 + archiveMaxYear.progress
 
         currentArchiveQuery = query
         currentArchiveYear = year
+        currentArchiveMaxYear = maximumYear
         currentArchiveCollection = collection
         val generation = ++archiveSearchGeneration
-        archiveGrid = null
-        archiveResults.removeAllViews()
-        archiveResults.addView(text("Searching Internet Archive…", 14f, 0xFFAAB3C1.toInt()))
+        val sort = currentArchiveSort
+        archiveLoading = true
+        archivePageFailed = false
+        archivePageError?.let(archiveResults::removeView)
+        archivePageError = null
+        archiveMore?.isEnabled = false
+        if (page == 1) {
+            archiveCurrentPage = 0
+            archiveTotal = 0
+            archiveSeen.clear()
+            archiveGrid = null
+            archiveMore = null
+            archiveResults.removeAllViews()
+            archiveResults.addView(text("Searching Internet Archive…", 14f, 0xFFAAB3C1.toInt()))
+        }
         Thread({
             try {
                 val result = archiveProvider.browseCollection(
-                    collection, query, page, ARCHIVE_PAGE_SIZE, year, currentArchiveSort
+                    collection, query, page, ARCHIVE_PAGE_SIZE, year, sort, maximumYear
                 )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
+                        archiveLoading = false
                         showArchiveResults(result)
                     }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
-                        archiveResults.removeAllViews()
-                        archiveResults.addView(text(
-                            "Internet Archive search failed: ${e.message ?: e.javaClass.simpleName}",
-                            14f,
-                            0xFFFFB4A9.toInt()
-                        ))
+                        archiveLoading = false
+                        archivePageFailed = true
+                        archiveMore?.isEnabled = true
+                        if (page == 1) archiveResults.removeAllViews()
+                        val retry = text(
+                            "Internet Archive search failed: ${e.message ?: e.javaClass.simpleName}. Tap to retry.",
+                            14f, 0xFFFFB4A9.toInt()
+                        )
+                        retry.setOnClickListener {
+                            searchArchive(page, reuseSearch = true)
+                        }
+                        archivePageError = retry
+                        archiveResults.addView(retry)
                     }
                 }
             }
@@ -1070,22 +1139,33 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun showArchiveResults(page: CatalogPage) {
-        archiveResults.removeAllViews()
-        archiveResults.addView(text(
-            "${page.totalResults} records · ${currentArchiveCollection ?: "all collections"} · " +
-                "${currentArchiveSort.label} · page ${page.page}" +
-                (page.yearFilter?.let { " · year $it" } ?: ""),
-            12f,
-            0xFF8F9AAA.toInt()
-        ), margin(bottom = 8))
-        if (page.entries.isEmpty()) {
-            archiveResults.addView(text("No matching DOS titles were found.", 14f, 0xFFD4DAE3.toInt()))
+        archiveCurrentPage = page.page
+        archiveTotal = page.totalResults
+        if (page.page == 1) {
+            archiveResults.removeAllViews()
+            archiveResults.addView(text(
+                "${page.totalResults} records · ${currentArchiveCollection ?: "all collections"} · " +
+                    currentArchiveSort.label +
+                    (page.yearFilter?.let { " · years $it–$currentArchiveMaxYear" } ?: ""),
+                12f, 0xFF8F9AAA.toInt()
+            ), margin(bottom = 8))
+            if (page.entries.isEmpty()) {
+                archiveResults.addView(text("No matching DOS titles were found.", 14f, 0xFFD4DAE3.toInt()))
+            }
+            archiveGrid = GridLayout(this).apply { columnCount = launcherColumnCount() }
+            archiveResults.addView(archiveGrid)
+            archiveMore = button("Load more").apply {
+                setOnClickListener {
+                    if (!archiveLoading) searchArchive(archiveCurrentPage + 1, reuseSearch = true)
+                }
+            }
+            archiveResults.addView(archiveMore, margin(top = 8))
         }
-        val columns = launcherColumnCount()
+        val grid = archiveGrid ?: return
+        val columns = grid.columnCount
         val cardWidth = dp((resources.configuration.screenWidthDp - 48).coerceAtLeast(1) / columns - 8)
-        val grid = GridLayout(this).apply { columnCount = columns }
-        archiveGrid = grid
-        page.entries.forEachIndexed { index, entry ->
+        page.entries.filter { archiveSeen.add(it.id) }.forEach { entry ->
+            val index = grid.childCount
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(6), dp(6), dp(6), dp(8))
@@ -1124,27 +1204,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             })
         }
-        archiveResults.addView(grid)
-        grid.post { loadVisibleThumbnails() }
-
-        if (page.page > 1 || page.page.toLong() * page.pageSize < page.totalResults) {
-            val pager = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-            }
-            if (page.page > 1) {
-                val previous = button("Previous")
-                previous.setOnClickListener { searchArchive(page.page - 1, reuseSearch = true) }
-                pager.addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f))
-            }
-            if (page.page.toLong() * page.pageSize < page.totalResults) {
-                val next = button("Next")
-                next.setOnClickListener { searchArchive(page.page + 1, reuseSearch = true) }
-                pager.addView(next, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                    if (page.page > 1) setMargins(dp(8), 0, 0, 0)
-                })
-            }
-            archiveResults.addView(pager, margin(top = 8))
+        archiveMore?.apply {
+            visibility = if (page.page.toLong() * page.pageSize < page.totalResults) View.VISIBLE else View.GONE
+            isEnabled = true
         }
+        grid.post { loadVisibleThumbnails() }
     }
 
     private fun openArchivePage(entry: CatalogEntry) {
@@ -1430,11 +1494,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         if (classicGames.isEmpty()) return
         classicStatus.setOnClickListener(null)
         val query = classicQuery.text.toString().trim()
-        val matches = classicGames.filter { it.title.contains(query, ignoreCase = true) }
-        classicStatus.text = if (matches.isEmpty()) {
+        classicMatches = orderCatalog(
+            classicGames.filter { it.title.contains(query, ignoreCase = true) },
+            classicOrder, catalogSeed, { it.title }, { it.id }
+        )
+        classicShown = 0
+        classicStatus.text = if (classicMatches.isEmpty()) {
             "No online games match this search."
         } else {
-            "${matches.size} online games · source: RGB Classic Games"
+            "${classicMatches.size} online games · source: RGB Classic Games"
         }
         val columns = launcherColumnCount()
         val contentWidthDp = (resources.configuration.screenWidthDp - 48).coerceAtLeast(1)
@@ -1444,7 +1512,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             classicCardWidth = cardWidth
         }
         classicGrid.columnCount = columns
-        matches.forEachIndexed { index, game ->
+        appendClassicGames()
+    }
+
+    private fun appendClassicGames() {
+        if (classicShown >= classicMatches.size) return
+        val columns = classicGrid.columnCount
+        val cardWidth = classicCardWidth
+        val end = minOf(classicShown + 100, classicMatches.size)
+        for (index in classicShown until end) {
+            val game = classicMatches[index]
             val card = classicCards.getOrPut(game.id) { classicCard(game, cardWidth) }
             classicGrid.addView(card, GridLayout.LayoutParams(
                 GridLayout.spec(index / columns),
@@ -1455,6 +1532,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             })
         }
+        classicShown = end
         classicGrid.post { loadVisibleThumbnails() }
     }
 
@@ -1528,21 +1606,21 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 if (!card.isLaidOut || card.isLayoutRequested) continue
                 card.getLocationOnScreen(location)
                 val top = location[1]
-                if (top + card.height < viewport.top - margin || top > viewport.bottom + margin) continue
+                if (i >= 20 && (top + card.height < viewport.top - margin || top > viewport.bottom + margin)) continue
                 val fallback = if (grid === archiveGrid) card.getChildAt(1) else null
                 loadThumbnail(pending.url, image, fallback, pending.retriesRemaining)
             }
         }
-        if (::exoResults.isInitialized && exoResults.isShown) {
-            for (i in 0 until exoResults.childCount) {
-                val row = exoResults.getChildAt(i) as? ViewGroup ?: continue
+        exoGrid?.takeIf { it.isShown }?.let { grid ->
+            for (i in 0 until grid.childCount) {
+                val row = grid.getChildAt(i) as? ViewGroup ?: continue
                 val artwork = row.getChildAt(0) as? FrameLayout ?: continue
                 val image = artwork.getChildAt(1) as? ImageView ?: continue
                 val pending = image.tag as? PendingThumbnail ?: continue
                 if (!row.isLaidOut || row.isLayoutRequested) continue
                 row.getLocationOnScreen(location)
                 val top = location[1]
-                if (top + row.height < viewport.top - margin || top > viewport.bottom + margin) continue
+                if (i >= 20 && (top + row.height < viewport.top - margin || top > viewport.bottom + margin)) continue
                 loadThumbnail(pending.url, image, artwork.getChildAt(0), pending.retriesRemaining)
             }
         }

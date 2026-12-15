@@ -5,6 +5,25 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Aspect-corrected rendering/artwork:** A synthetic raw-frame reproduction
+confirmed that the backend advertised hardware scaling for a software surface:
+320x200 content occupied only 200 rows of a 320x240 framebuffer. A reproducible
+backend patch now uses DOSBox's existing aspect-aware scaler. Packaged-worker
+regressions cover every scanline at 320x200 and 640x480 with aspect on/off and
+partial updates. On the Android x86_64 emulator, eXoDOS Cosmo's episode-one
+intro fills its 320x240 frame with no stale lower strip, while its original
+`aspect=true` and `normal2x` configuration remains intact. Alien Carnage's
+existing non-eXoDOS install also reaches its intro at 320x200. Overlay layout
+changes retain 4:3 geometry and unchanged paused framebuffer pixels. These are
+emulator observations, not physical-device gameplay verification.
+
+Online artwork loading now observes completed layouts and retries an I/O
+failure once after two seconds. Cosmo's screenshot appeared before installation
+with its image and title-mapping caches absent, then remained visible after
+installation and offline All/Favorites/All filtering. The first eXoDOS artwork lookup
+still needs the shared public title-mapping member; network latency, missing
+art and provider failures can still leave placeholders.
+
 **Audio timing:** A reproducibly patched js-dos mixer and latency-aware
 worklet passed sample-clock checks and short real-game audio-buffer tests on
 the Android x86_64 emulator and Retroid Pocket 6. The user reported that it

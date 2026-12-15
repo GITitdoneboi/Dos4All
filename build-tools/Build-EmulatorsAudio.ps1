@@ -11,6 +11,7 @@ if (-not [IO.Path]::IsPathRooted($OutputDirectory)) { $OutputDirectory = Join-Pa
 $source = [IO.Path]::GetFullPath($SourceDirectory)
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 $patch = Join-Path $PSScriptRoot 'patches\emulators-8.5.3-audio.patch'
+$aspectPatch = Join-Path $PSScriptRoot 'patches\emulators-8.5.3-aspect.patch'
 $commit = 'e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5'
 
 foreach ($command in @('git', 'node', 'corepack', 'emcc', 'emcmake', 'cmake', 'ninja')) {
@@ -54,14 +55,22 @@ if ($LASTEXITCODE -ne 0 -or ($submodules | Where-Object { $_ -match '^[-+U]' }))
 
 $changes = (& git -C $source diff HEAD --binary --unified=0) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw 'Checking emulator source changes failed.' }
-$expected = [IO.File]::ReadAllText($patch).Replace("`r`n", "`n").TrimEnd()
+$audioChanges = [IO.File]::ReadAllText($patch).Replace("`r`n", "`n").TrimEnd()
+$aspectChanges = [IO.File]::ReadAllText($aspectPatch).Replace("`r`n", "`n").TrimEnd()
+$expected = $aspectChanges + "`n" + $audioChanges
 if (-not $changes) {
     & git -C $source apply --unidiff-zero --check $patch
     if ($LASTEXITCODE -ne 0) { throw 'The audio patch does not apply to the pinned source.' }
     & git -C $source apply --unidiff-zero $patch
     if ($LASTEXITCODE -ne 0) { throw 'Applying the audio patch failed.' }
+}
+if (-not $changes -or $changes.TrimEnd() -eq $audioChanges) {
+    & git -C $source apply --unidiff-zero --check $aspectPatch
+    if ($LASTEXITCODE -ne 0) { throw 'The aspect-scaler patch does not apply to the pinned source.' }
+    & git -C $source apply --unidiff-zero $aspectPatch
+    if ($LASTEXITCODE -ne 0) { throw 'Applying the aspect-scaler patch failed.' }
 } elseif ($changes.TrimEnd() -ne $expected) {
-    throw "Emulator source has changes other than the expected audio patch: $source"
+    throw "Emulator source has changes other than the expected audio and aspect patches: $source"
 }
 
 Push-Location $source

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix incomplete aspect-corrected DOSBox frames by selecting the existing
+  software scanline scaler, preserving source settings and letterboxing.
+  Schedule online artwork after card layout and retry a failed thumbnail
+  request once without requiring installation or rebuilding the library.
 - Support validated DOS batch menus in eXoDOS startup, load unambiguous
   eXoDOS title screenshots, restore artwork after local filter changes, and
   wait for game-file saves and shutdown before a rapid relaunch.

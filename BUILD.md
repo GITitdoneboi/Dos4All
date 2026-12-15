@@ -128,11 +128,20 @@ The runtime source is checked out at
 `f9ab5b3afc2f8bb748a8cd688d8d3603df270351`; generated runtime assets are kept
 in ignored `build\dos4all-runtime`. The build also checks out js-dos emulators
 8.5.3 at `e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5`, initializes its pinned
-submodules, and applies `build-tools\patches\emulators-8.5.3-audio.patch`.
+submodules, and applies `build-tools\patches\emulators-8.5.3-audio.patch`
+and `build-tools\patches\emulators-8.5.3-aspect.patch`.
 `Build-EmulatorsAudio.ps1` builds the DOSBox worker with Emscripten 5.0.2 and
 the upstream worker bootstrap, and rebuilds the JavaScript worklet from that
 same patched source. It refuses unexpected source changes. The upstream
 GPL-2.0 notice and source reference are packaged with the runtime.
+
+The software framebuffer must not advertise `GFX_HARDWARE`: that selects
+DOSBox's linear scaler after an aspect-expanded surface has already been
+allocated. With `aspect=true`, a synthetic 320x200 frame previously supplied
+only 200 valid rows to a 320x240 surface. The aspect patch selects DOSBox's
+existing random-access scaler, which expands the scanlines correctly without
+changing game configuration, canvas fitting or touch coordinates. The patch
+and its source reference are included with the generated runtime.
 
 For the optional native sample-clock regression, install the debug APK on a
 disposable Android emulator, open a game in the local player, and forward its
@@ -141,9 +150,13 @@ test reloads the player, so do not run it against an active user game:
 
 ```powershell
 $env:DOS4ALL_WEBVIEW_CDP = 'http://127.0.0.1:9222'
-node --test tests\audio-webview.test.mjs
+node --test --test-concurrency=1 tests\audio-webview.test.mjs tests\framebuffer-webview.test.mjs
 Remove-Item Env:\DOS4ALL_WEBVIEW_CDP
 ```
+
+The framebuffer regression uses synthetic DOS programs, compares every row
+with aspect correction off/on at 320x200 and 640x480, and exercises partial
+updates. Run these WebView tests serially because both reload the same page.
 
 On an Android 15 x86_64 emulator with WebView 124.0.6367.219 and 48 kHz
 output, a synthetic PIT tone showed roughly 12% excess mixer samples before

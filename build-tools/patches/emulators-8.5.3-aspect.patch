@@ -1,0 +1,10 @@
+diff --git a/native/jsdos/dosbox/jsdos-main.cpp b/native/jsdos/dosbox/jsdos-main.cpp
+index 57bc3f1..6feb5bd 100644
+--- a/native/jsdos/dosbox/jsdos-main.cpp
++++ b/native/jsdos/dosbox/jsdos-main.cpp
+@@ -59 +59 @@ Bitu GFX_SetSize(Bitu width, Bitu height, Bitu flags, double scalex, double scal
+-        return GFX_CAN_32 | GFX_CAN_RANDOM | GFX_HARDWARE;
++        return GFX_CAN_32 | GFX_CAN_RANDOM;
+@@ -74 +74 @@ Bitu GFX_SetSize(Bitu width, Bitu height, Bitu flags, double scalex, double scal
+-    return GFX_CAN_32 | GFX_CAN_RANDOM | GFX_HARDWARE;
++    return GFX_CAN_32 | GFX_CAN_RANDOM;

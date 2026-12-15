@@ -360,6 +360,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         classicGrid = GridLayout(this)
         classicSection.addView(classicGrid, margin(bottom = 20))
         scroll.viewTreeObserver.addOnScrollChangedListener { loadVisibleThumbnails() }
+        scroll.viewTreeObserver.addOnGlobalLayoutListener { loadVisibleThumbnails() }
 
         archiveSection.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
         archiveSection.addView(text(
@@ -1461,11 +1462,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val card = grid.getChildAt(i) as? ViewGroup ?: continue
                 val image = card.getChildAt(0) as? ImageView ?: continue
                 val pending = image.tag as? PendingThumbnail ?: continue
+                if (!card.isLaidOut || card.isLayoutRequested) continue
                 card.getLocationOnScreen(location)
                 val top = location[1]
                 if (top + card.height < viewport.top - margin || top > viewport.bottom + margin) continue
                 val fallback = if (grid === archiveGrid) card.getChildAt(1) else null
-                loadThumbnail(pending.url, image, fallback)
+                loadThumbnail(pending.url, image, fallback, pending.retriesRemaining)
             }
         }
         if (::exoResults.isInitialized && exoResults.isShown) {
@@ -1474,10 +1476,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val artwork = row.getChildAt(0) as? FrameLayout ?: continue
                 val image = artwork.getChildAt(1) as? ImageView ?: continue
                 val pending = image.tag as? PendingThumbnail ?: continue
+                if (!row.isLaidOut || row.isLayoutRequested) continue
                 row.getLocationOnScreen(location)
                 val top = location[1]
                 if (top + row.height < viewport.top - margin || top > viewport.bottom + margin) continue
-                loadThumbnail(pending.url, image, artwork.getChildAt(0))
+                loadThumbnail(pending.url, image, artwork.getChildAt(0), pending.retriesRemaining)
             }
         }
         if (::localGames.isInitialized && localGames.isShown) {
@@ -1566,7 +1569,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
     }
 
-    private fun loadThumbnail(url: String, target: ImageView, fallback: View? = null) {
+    private fun loadThumbnail(
+        url: String,
+        target: ImageView,
+        fallback: View? = null,
+        retriesRemaining: Int = 1
+    ) {
         target.tag = url
         thumbnailCache.get(url)?.let { entry ->
             if (entry.expiresAt > System.currentTimeMillis()) {
@@ -1618,6 +1626,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     }
                 } catch (error: IOException) {
                     Log.w("Dos4All", "Could not load provider thumbnail", error)
+                    if (retriesRemaining > 0) target.postDelayed({
+                        if (target.isAttachedToWindow && target.tag == url) {
+                            target.tag = PendingThumbnail(url, retriesRemaining - 1)
+                            loadVisibleThumbnails()
+                        }
+                    }, 2_000)
                     null
                 } ?: return@execute
                 val (bitmap, expiresAt) = result
@@ -1632,7 +1646,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
-            target.tag = PendingThumbnail(url)
+            target.tag = PendingThumbnail(url, retriesRemaining)
         }
     }
 
@@ -2348,7 +2362,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         private const val ONLINE_NOTICE_ACCEPTED = "classic-online-notice-accepted"
     }
 
-    private data class PendingThumbnail(val url: String)
+    private data class PendingThumbnail(val url: String, val retriesRemaining: Int = 1)
     private data class PendingInstalledArtwork(val game: InstalledGame)
 
     private fun formatCount(value: Long): String =

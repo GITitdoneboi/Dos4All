@@ -4,8 +4,12 @@ Upstream commit: e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5
 DOSBox submodule commit: 528578d5a6f76afd4d5ef4e722b5670826f1183a
 
 The distributed DOSBox worker and audio worklet include the changes in
-build-tools/patches/emulators-8.5.3-audio.patch in the Dos4All source:
+build-tools/patches/emulators-8.5.3-audio.patch and
+build-tools/patches/emulators-8.5.3-aspect.patch in the Dos4All source:
 https://github.com/GITitdoneboi/Dos4Android/tree/gititdoneboi-dos2android-baseline
 
 BUILD.md and build-tools/Build-EmulatorsAudio.ps1 describe how to obtain the
-pinned sources, apply the patch, and rebuild the corresponding runtime.
+pinned sources, apply the patches, and rebuild the corresponding runtime.
+
+The aspect patch removes the hardware-scaler capability from the software
+framebuffer backend so DOSBox applies its per-scanline pixel-aspect expansion.

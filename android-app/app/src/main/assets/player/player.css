@@ -24,9 +24,12 @@ body {
   min-height: 48px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 6px 12px;
-  background: #1c232d;
+  gap: 6px;
+  padding: 8px 12px;
+  background: #171f2a;
+  border-bottom: 1px solid #35404d;
+  flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
 #back-button {
@@ -40,6 +43,7 @@ body {
 }
 
 #game-title {
+  flex: 1 1 100px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -55,6 +59,7 @@ body {
 
 #player-container {
   position: relative;
+  overflow: hidden;
 }
 
 body.overlay-idle #player-toolbar,
@@ -199,11 +204,12 @@ body.overlay-idle #player .emulator-control-select {
 #pause-menu {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 1050;
   display: grid;
   place-items: center;
   padding: 20px;
   background: rgb(7 10 14 / 78%);
+  grid-template-rows: minmax(0, 1fr);
 }
 
 #pause-menu[hidden] {
@@ -218,14 +224,17 @@ body.overlay-idle #player .emulator-control-select {
   place-items: center;
   padding: 16px;
   background: rgb(7 10 14 / 85%);
+  grid-template-rows: minmax(0, 1fr);
 }
 
 #gamepad-menu[hidden] { display: none; }
 
 #gamepad-panel {
-  width: min(100%, 520px);
+  width: min(100%, 680px);
   max-height: 100%;
   overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
   padding: 18px;
   border-radius: 12px;
   background: #1c232d;
@@ -269,7 +278,11 @@ body.settings-only #player-toolbar { display: none; }
 }
 
 #pause-panel {
-  width: min(100%, 380px);
+  width: min(100%, 680px);
+  max-height: 100%;
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
   display: grid;
   gap: 12px;
   padding: 24px;
@@ -314,11 +327,90 @@ body.settings-only #player-toolbar { display: none; }
   color: #aab3c1;
 }
 
-#speed-select {
-  min-height: 44px;
+#speed-select, #gamepad-mappings select {
+  min-height: 48px;
   border: 1px solid #35404d;
   border-radius: 10px;
   background: #11161d;
   color: #f2f5f8;
   padding: 0 10px;
+  font: inherit;
+}
+
+button, select { touch-action: manipulation; }
+button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel :focus {
+  outline: 3px solid #f4e3a8;
+  outline-offset: 3px;
+}
+
+#player-toolbar button, #gamepad-actions button, #pause-panel button {
+  min-height: 48px;
+  border: 1px solid #425365;
+  border-radius: 12px;
+  padding: 8px 14px;
+  background: #202b38;
+  color: #f4f6fa;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#pause-panel button:disabled {
+  background: #27313e;
+  border-color: #35404d;
+  color: #aab3c1;
+}
+#favorite-button[aria-pressed="true"] { border-color: #75d6c1; color: #75d6c1; }
+#pause-menu, #gamepad-menu {
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+#player-toolbar #pause-button, #pause-panel .primary {
+  background: #75d6c1;
+  border-color: #75d6c1;
+  color: #0b1718;
+}
+
+#player-toolbar button:hover, #gamepad-actions button:hover, #pause-panel button:hover {
+  border-color: #75d6c1;
+}
+.eyebrow {
+  color: #75d6c1 !important;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  margin: 0 0 6px !important;
+}
+.menu-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.menu-heading h1, #gamepad-title { font-size: 24px; font-weight: 700; }
+.pause-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.menu-section {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #35404d;
+  border-radius: 12px;
+  background: #151d27;
+}
+.menu-section h2 { font-size: 15px; font-weight: 700; margin: 0; }
+.menu-section p, #gamepad-description, #gamepad-evidence { font-size: 13px; line-height: 1.5; color: #aab3c1; }
+#gamepad-mappings label { padding: 8px 0; border-bottom: 1px solid #35404d; }
+#gamepad-mappings select { min-height: 48px; max-width: 60%; }
+#gamepad-actions button:disabled { background: #35404d; color: #cbd4df; }
+#save-status:empty, #speed-status:empty { display: none; }
+
+@media (max-height: 480px) {
+  #pause-panel, #gamepad-panel { padding: 14px; }
+  .menu-section { padding: 12px; gap: 8px; }
+}
+
+@media (max-width: 480px) {
+  .pause-sections { grid-template-columns: 1fr; }
+  #pause-menu, #gamepad-menu { padding: 12px; }
+  #pause-panel, #gamepad-panel { padding: 16px; }
+  #game-title { flex-basis: calc(100% - 110px); }
+  #player-toolbar button { flex: 1; padding-inline: 8px; }
+  #player-toolbar #back-button { flex: 0 0 auto; }
 }

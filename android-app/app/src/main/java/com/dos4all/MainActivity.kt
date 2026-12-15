@@ -40,6 +40,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.dos4all.providers.CatalogEntry
 import com.dos4all.providers.ArchiveCompatibility
 import com.dos4all.providers.ArchiveRelease
@@ -51,6 +53,8 @@ import com.dos4all.providers.ClassicDosGamesProvider
 import com.dos4all.providers.InternetArchiveProvider
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.util.LruCache
 import android.widget.ImageView
 import java.io.ByteArrayInputStream
@@ -97,6 +101,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var pendingHostedLaunch: HostedLaunch? = null
     private var pendingInstalled: InstalledGame? = null
     private var activeInstalled: InstalledGame? = null
+    private var activeProviderSession: ProviderSession? = null
+    private var savingGameId: String? = null
     private var installGeneration = 0
     private var pendingSaveFailure: String? = null
     private var activeHostedGame = false
@@ -145,6 +151,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         root = FrameLayout(this)
         root.setBackgroundColor(0xFF11151C.toInt())
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            insets
+        }
         home = buildHome()
         player = buildPlayer()
         root.addView(home, FrameLayout.LayoutParams(-1, -1))
@@ -180,25 +193,31 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         homeScroll = scroll
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(28), dp(24), dp(32))
+            setPadding(dp(24), dp(16), dp(24), dp(24))
         }
         scroll.addView(column)
 
-        column.addView(text("Dos4All", 32f, 0xFFF4F6FA.toInt(), bold = true))
-        column.addView(text(
-            "Your DOS collection, ready to play.",
-            15f,
-            0xFFAAB3C1.toInt()
-        ), margin(top = 4, bottom = 22))
-
-        val gamepadDefaults = button("Default gamepad mapping")
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text("Dos4All", 28f, 0xFFF4F6FA.toInt(), bold = true))
+            addView(text("Your DOS library", 13f, 0xFF9CA8B7.toInt()))
+        }
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        val gamepadDefaults = button("Gamepad").apply {
+            contentDescription = "Default gamepad mapping"
+        }
         gamepadDefaults.setOnClickListener {
             defaultGamepadSettingsOpen = true
             home.visibility = View.GONE
             player.visibility = View.VISIBLE
             if (playerReady) openDefaultGamepadSettings()
         }
-        column.addView(gamepadDefaults, margin(bottom = 20))
+        header.addView(gamepadDefaults, LinearLayout.LayoutParams(dp(108), dp(48)))
+        column.addView(header, margin(bottom = 16))
 
         onlineSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         localSection = LinearLayout(this).apply {
@@ -207,7 +226,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         onlineTab = button("Browse Online").apply {
-            isEnabled = false
+            isSelected = true
             setOnClickListener { selectHomeTab(local = false) }
         }
         localTab = button("Local Installs").apply {
@@ -229,19 +248,19 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val providerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val classicTab = button("RGB Classic Games")
         val archiveTab = button("Internet Archive")
-        classicTab.isEnabled = false
+        classicTab.isSelected = true
         classicTab.setOnClickListener {
             classicSection.visibility = View.VISIBLE
             archiveSection.visibility = View.GONE
-            classicTab.isEnabled = false
-            archiveTab.isEnabled = true
+            classicTab.isSelected = true
+            archiveTab.isSelected = false
             loadVisibleThumbnails()
         }
         archiveTab.setOnClickListener {
             classicSection.visibility = View.GONE
             archiveSection.visibility = View.VISIBLE
-            classicTab.isEnabled = true
-            archiveTab.isEnabled = false
+            classicTab.isSelected = false
+            archiveTab.isSelected = true
             loadVisibleThumbnails()
         }
         providerRow.addView(classicTab, LinearLayout.LayoutParams(0, dp(52), 1f))
@@ -254,7 +273,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
         classicSection.addView(text("PLAY ONLINE · RGB CLASSIC GAMES", 12f, 0xFF75D6C1.toInt(), bold = true))
         classicSection.addView(text(
-            "Tap a game to start it in Dos4All's player using the site's own archive and startup settings.",
+            "Choose a game to play, or save it for offline use.",
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
@@ -312,7 +331,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
         archiveSection.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
         archiveSection.addView(text(
-            "Browse Internet Archive software, sorted by downloads. Items marked as access-restricted in search are hidden. Supported public DOSBox archives can play locally; other items are checked before play.",
+            "Browse public DOS games. Choose a collection below; downloads sort first.",
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
@@ -372,8 +391,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val sortRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         ArchiveSort.entries.forEachIndexed { index, sort ->
             val sortButton = button(sort.label)
+            sortButton.isSelected = sort == currentArchiveSort
             sortButton.setOnClickListener {
                 currentArchiveSort = sort
+                for (buttonIndex in ArchiveSort.entries.indices) {
+                    sortRow.getChildAt(buttonIndex).isSelected =
+                        ArchiveSort.entries[buttonIndex] == sort
+                }
                 searchArchive(reuseSearch = archiveGrid != null)
             }
             sortRow.addView(sortButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
@@ -386,16 +410,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         archiveSection.addView(archiveResults, margin(bottom = 20))
 
-        val importButton = button("Import .jsdos / ZIP bundle")
+        val importButton = button("Import .jsdos / ZIP bundle", primary = true)
         importButton.setOnClickListener { openBundlePicker() }
-        localSection.addView(importButton, margin(bottom = 20))
+        localSection.addView(importButton, margin(bottom = 12))
         localSection.addView(text("LOCAL INSTALLS", 12f, 0xFF75D6C1.toInt(), bold = true))
         importMessage = text(
-            "Imported bundles and saved provider games stay on this device. DOS save files are kept if you remove a game.",
+            "Ready offline. Removing a game keeps its saves.",
             14f,
             0xFF8F9AAA.toInt()
         )
-        localSection.addView(importMessage, margin(top = 12, bottom = 8))
+        localSection.addView(importMessage, margin(top = 4, bottom = 12))
         val librarySearchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
@@ -473,8 +497,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun selectHomeTab(local: Boolean) {
         onlineSection.visibility = if (local) View.GONE else View.VISIBLE
         localSection.visibility = if (local) View.VISIBLE else View.GONE
-        onlineTab.isEnabled = local
-        localTab.isEnabled = !local
+        onlineTab.isSelected = !local
+        localTab.isSelected = local
         if (local) attemptedLocalArtwork.clear()
         homeScroll.post {
             homeScroll.smoothScrollTo(0, 0)
@@ -589,6 +613,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun refreshLibrary() {
+        for (index in LibraryFilter.entries.indices) {
+            libraryFilters.getChildAt(index).isSelected = LibraryFilter.entries[index] == libraryFilter
+        }
         localGames.removeAllViews()
         visibleGames = emptyList()
         val games = try {
@@ -659,7 +686,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             card.addView(artwork, LinearLayout.LayoutParams(-1, dp(120)).apply {
                 bottomMargin = dp(10)
             })
-            card.addView(text(game.title, 18f, 0xFFF4F6FA.toInt(), bold = true))
+            val title = if (game.id in state.favoriteIds) "Favorite: ${game.title}" else game.title
+            card.addView(text(title, 18f, 0xFFF4F6FA.toInt(), bold = true))
             val complete = game !is LibraryItem.Installed || installedInstaller.isComplete(game.game)
             val source = when (game) {
                 is LibraryItem.Imported -> "Local bundle · ${game.game.fileName.take(12)}…"
@@ -668,20 +696,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             card.addView(text(source, 12f, if (complete) 0xFF9CA8B7.toInt() else 0xFFE7B341.toInt()),
                 margin(top = 4, bottom = 10))
-            val favorite = button(
-                if (game.id in state.favoriteIds) "Remove from favorites" else "Add to favorites"
-            )
-            favorite.setOnClickListener {
-                try {
-                    activityState.toggleFavorite(game.id)
-                    refreshLibrary()
-                } catch (e: Exception) {
-                    showError("Could not update favorite", e)
-                }
-            }
-            card.addView(favorite, margin(bottom = 8))
-            val remove = button("Remove from device")
-            remove.setOnClickListener {
+            fun confirmRemove() {
                 AlertDialog.Builder(this)
                     .setTitle("Remove ${game.title}?")
                     .setMessage("The local copy will be removed. Saved game files will be kept.")
@@ -694,8 +709,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     }
                     .show()
             }
-            card.addView(remove, margin(bottom = 8))
-            val play = button(if (complete) "Play" else "Incomplete")
+            val play = button(if (complete) "Play" else "Incomplete", primary = true)
             play.isEnabled = complete
             play.setOnClickListener {
                 when (game) {
@@ -704,7 +718,26 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             }
             card.addView(play)
-            listOf(favorite, remove, play).forEach { control ->
+            val manage = button("Manage").apply { contentDescription = "Manage ${game.title}" }
+            manage.setOnClickListener {
+                val favoriteLabel = if (game.id in state.favoriteIds) "Remove from favorites" else "Add to favorites"
+                AlertDialog.Builder(this)
+                    .setTitle(game.title)
+                    .setItems(arrayOf(favoriteLabel, "Remove from device")) { _, action ->
+                        if (action == 1) confirmRemove() else {
+                            try {
+                                activityState.toggleFavorite(game.id)
+                                refreshLibrary()
+                            } catch (error: Exception) {
+                                showError("Could not update favorite", error)
+                            }
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            card.addView(manage, margin(top = 4))
+            listOf(play, manage).forEach { control ->
                 bindGridRightNavigation(localGames, card, control, card.indexOfChild(control))
             }
             val params = GridLayout.LayoutParams(
@@ -1000,11 +1033,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
-                        launchStagedSession(
-                            staged.name,
+                        launchStagedSession(ProviderSession(
                             "internet-archive:${release.identifier}",
-                            title
-                        )
+                            entry.title, "Internet Archive", staged, release.dosboxConf
+                        ))
                     }
                 }
             } catch (error: Exception) {
@@ -1047,6 +1079,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             return
         }
         activeGame = game
+        activeProviderSession = null
         pendingGame = game
         activeInstalled = null
         pendingInstalled = null
@@ -1436,7 +1469,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
-                        launchStagedSession(staged.name, "classicdosgames:${game.id}", title)
+                        launchStagedSession(ProviderSession(
+                            "classicdosgames:${game.id}", game.title, "RGB Classic Games",
+                            staged, launch.dosboxConf
+                        ))
                     }
                 }
             } catch (e: Exception) {
@@ -1481,6 +1517,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private data class ProviderPackage(val bytes: ByteArray, val dosboxConf: String)
 
+    private data class ProviderSession(
+        val id: String,
+        val title: String,
+        val sourceLabel: String,
+        val bundle: File,
+        val dosboxConf: String
+    )
+
     private fun installClassicGame(game: ClassicDosGame) {
         installProviderGame(
             "classicdosgames:${game.id}",
@@ -1501,7 +1545,26 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         sourceLabel: String,
         load: ((Long, Long) -> Unit) -> ProviderPackage
     ) {
+        if (savingGameId != null) {
+            AlertDialog.Builder(this).setMessage("A game is already being saved.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        try {
+            val existing = installedGames.find(id)
+            if (existing != null && installedInstaller.isComplete(existing)) {
+                updatePlayerLibraryState()
+                AlertDialog.Builder(this).setMessage("$title is already in your library.")
+                    .setPositiveButton("OK", null).show()
+                return
+            }
+        } catch (error: Exception) {
+            showError("Could not read installed games", error)
+            return
+        }
         val generation = ++installGeneration
+        savingGameId = id
+        updatePlayerLibraryState()
         val status = text("Preparing download…", 15f, 0xFFD4DAE3.toInt())
         val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
@@ -1515,7 +1578,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Save $title")
             .setView(column)
-            .setNegativeButton("Cancel") { _, _ -> installGeneration++ }
+            .setNegativeButton("Cancel") { _, _ ->
+                installGeneration++
+                savingGameId = null
+                updatePlayerLibraryState()
+            }
             .setCancelable(false)
             .create()
         dialog.show()
@@ -1550,6 +1617,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val installed = installedInstaller.install(id, title, sourceLabel, pack.bytes, pack.dosboxConf)
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != installGeneration) return@runOnUiThread
+                    savingGameId = null
                     if (dialog.isShowing) dialog.dismiss()
                     libraryFilter = LibraryFilter.ALL
                     libraryQuery.text.clear()
@@ -1561,12 +1629,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                             IllegalStateException("$title was indexed but its files are missing.")
                         )
                     }
+                    updatePlayerLibraryState()
                 }
             } catch (error: Exception) {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     if (dialog.isShowing) dialog.dismiss()
                     if (generation == installGeneration) {
+                        savingGameId = null
+                        updatePlayerLibraryState()
                         showError("Could not save $title to device", error)
                     }
                 }
@@ -1601,6 +1672,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         pendingHostedGame = false
         pendingHostedLaunch = null
         activeGame = null
+        activeProviderSession = null
         pendingGame = null
         activeInstalled = game
         pendingInstalled = game
@@ -1621,7 +1693,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
     }
 
-    private fun launchStagedSession(fileName: String, gameId: String, title: String) {
+    private fun launchStagedSession(session: ProviderSession) {
+        activeProviderSession = session
         activeHostedGame = true
         pendingHostedGame = false
         pendingHostedLaunch = null
@@ -1633,9 +1706,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         pendingInstalled = null
         player.evaluateJavascript(
             "window.Dos4AllPlayer && window.Dos4AllPlayer.launch(" +
-                "${JSONObject.quote("https://appassets.androidplatform.net/sessions/${Uri.encode(fileName)}")}," +
-                "${JSONObject.quote(gameId)}," +
-                "${JSONObject.quote(title)})",
+                "${JSONObject.quote("https://appassets.androidplatform.net/sessions/${Uri.encode(session.bundle.name)}")}," +
+                "${JSONObject.quote(session.id)}," +
+                "${JSONObject.quote("${session.title} - ${session.sourceLabel}")})",
             null
         )
     }
@@ -1684,6 +1757,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             player.visibility = View.GONE
         }
         activeGame = null
+        activeProviderSession = null
         pendingGame = null
         activeInstalled = null
         pendingInstalled = null
@@ -1693,6 +1767,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         hostedArchive = null
         hostedArchiveName = null
         home.visibility = View.VISIBLE
+        refreshLibrary()
         applyImmersiveMode(false)
     }
 
@@ -1789,13 +1864,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         } else {
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         }
+        ViewCompat.requestApplyInsets(root)
     }
 
     override fun onBackPressed() {
         if (defaultGamepadSettingsOpen) {
             returnToLibrary()
         } else if (isPlaying()) {
-            player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.togglePause()", null)
+            player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.handleBack()", null)
         } else {
             super.onBackPressed()
         }
@@ -1805,7 +1881,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val controller = event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
             event.isFromSource(InputDevice.SOURCE_DPAD) ||
             event.isFromSource(InputDevice.SOURCE_JOYSTICK)
-        if (isPlaying() && controller && event.keyCode in GAMEPAD_KEYS &&
+        if ((isPlaying() || defaultGamepadSettingsOpen) && controller && event.keyCode in GAMEPAD_KEYS &&
             (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)
         ) {
             if (event.repeatCount == 0) {
@@ -1821,7 +1897,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (isPlaying() && event.isFromSource(InputDevice.SOURCE_JOYSTICK) &&
+        if ((isPlaying() || defaultGamepadSettingsOpen) && event.isFromSource(InputDevice.SOURCE_JOYSTICK) &&
             event.actionMasked == MotionEvent.ACTION_MOVE
         ) {
             val axes = listOf(
@@ -1881,7 +1957,61 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun isPlaying(): Boolean = activeGame != null || activeHostedGame || activeInstalled != null
 
+    private fun activeLibraryGameId(): String? =
+        activeGame?.id ?: activeInstalled?.id ?: activeProviderSession?.id
+
+    private fun updatePlayerLibraryState() {
+        val id = activeLibraryGameId() ?: return
+        try {
+            val favorite = id in activityState.snapshot().favoriteIds
+            val installed = activeGame != null ||
+                installedGames.find(id)?.let(installedInstaller::isComplete) == true
+            player.evaluateJavascript(
+                "window.Dos4AllPlayer?.setLibraryState(${JSONObject.quote(id)}," +
+                    "$favorite,$installed,${savingGameId == id})", null
+            )
+        } catch (error: Exception) {
+            player.evaluateJavascript(
+                "window.Dos4AllPlayer?.libraryStateFailed(${JSONObject.quote(id)})", null
+            )
+            showError("Could not read game library state", error)
+        }
+    }
+
     private inner class PlayerBridge {
+        @JavascriptInterface
+        fun requestLibraryState(gameId: String) {
+            runOnUiThread {
+                if (gameId == activeLibraryGameId()) updatePlayerLibraryState()
+            }
+        }
+
+        @JavascriptInterface
+        fun toggleFavorite(gameId: String) {
+            runOnUiThread {
+                if (gameId != activeLibraryGameId()) return@runOnUiThread
+                try {
+                    activityState.toggleFavorite(gameId)
+                    refreshLibrary()
+                    updatePlayerLibraryState()
+                } catch (error: Exception) {
+                    showError("Could not update favorite", error)
+                    updatePlayerLibraryState()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun saveToLibrary(gameId: String) {
+            runOnUiThread {
+                if (gameId != activeLibraryGameId()) return@runOnUiThread
+                val session = activeProviderSession ?: return@runOnUiThread
+                installProviderGame(session.id, session.title, session.sourceLabel) { _ ->
+                    ProviderPackage(session.bundle.readBytes(), session.dosboxConf)
+                }
+            }
+        }
+
         @JavascriptInterface
         fun importBundle() {
             runOnUiThread { openBundlePicker() }
@@ -1906,12 +2036,44 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
 
-    private fun button(label: String) = Button(this).apply {
+    private fun button(label: String, primary: Boolean = false) = Button(this).apply {
         text = label
         isAllCaps = false
-        setTextColor(0xFF0B1718.toInt())
-        backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF75D6C1.toInt())
+        textSize = 14f
+        setPadding(dp(10), 0, dp(10), 0)
+        setTextColor(android.content.res.ColorStateList(
+            arrayOf(
+                intArrayOf(-android.R.attr.state_enabled),
+                intArrayOf(android.R.attr.state_focused),
+                intArrayOf(android.R.attr.state_pressed),
+                intArrayOf()
+            ),
+            intArrayOf(0xFF9CA8B7.toInt(), 0xFFF4F6FA.toInt(), 0xFFF4F6FA.toInt(),
+                if (primary) 0xFF0B1718.toInt() else 0xFFF4F6FA.toInt())
+        ))
+        backgroundTintList = null
+        fun surface(fill: Int, stroke: Int) = GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(2), stroke)
+        }
+        background = StateListDrawable().apply {
+            addState(intArrayOf(-android.R.attr.state_enabled),
+                surface(0xFF27313E.toInt(), 0xFF35404D.toInt()))
+            addState(intArrayOf(android.R.attr.state_focused),
+                surface(0xFF354D56.toInt(), 0xFF75D6C1.toInt()))
+            addState(intArrayOf(android.R.attr.state_pressed),
+                surface(0xFF3A6261.toInt(), 0xFF75D6C1.toInt()))
+            addState(intArrayOf(android.R.attr.state_selected),
+                surface(0xFF254940.toInt(), 0xFF75D6C1.toInt()))
+            addState(intArrayOf(),
+                surface(if (primary) 0xFF75D6C1.toInt() else 0xFF202B38.toInt(),
+                    if (primary) 0xFF75D6C1.toInt() else 0xFF35404D.toInt()))
+        }
         minHeight = dp(48)
+        minimumHeight = dp(48)
+        minWidth = 0
+        minimumWidth = 0
     }
 
     private fun margin(top: Int = 0, bottom: Int = 0): LinearLayout.LayoutParams =

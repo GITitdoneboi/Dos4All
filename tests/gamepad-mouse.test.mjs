@@ -115,7 +115,8 @@ test("Pointer mode reserves both sticks and shoulders, then restores saved keybo
     },
     releasePointer: id => events.push(["release", id]),
     pressKey: (id, key) => events.push(["key", id, key]),
-    axisDirections
+    axisDirections,
+    menuNavigation: { axes: () => false }
   };
   vm.createContext(context);
   vm.runInContext(`${physicalInput}\nglobalThis.bridge = {${axes}};`, context);

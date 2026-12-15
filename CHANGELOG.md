@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Compact the library header, highlight active tabs and filters, and keep Play
+  prominent on local cards. Move favorites/removal into Manage; keep saves on
+  removal. Group the pause menu into progress and performance sections, with
+  responsive scrolling layouts, system-inset padding and visible focus indicators.
+- Add favorite/unfavorite and Save to library to the game menu, showing current
+  state. Save the running provider game's staged bundle without a new download;
+  skip duplicate complete installs. Support controller navigation of pause and
+  gamepad menus, including offscreen actions and selection changes.
 - Start nested Internet Archive executables in their own directory so games
   such as SPIN find their bundled MOD/S3M music and relative data files.
   Existing installs with the exact old generated startup are repaired at

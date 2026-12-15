@@ -10,6 +10,7 @@ import { byteProgress, frameHasContent } from "./loading-progress.js";
 import { readSpeedPreference, speedEvents, speedModes, writeSpeedMode } from "./speed-preferences.js";
 import { createOverlayVisibility } from "./overlay-visibility.js";
 import { createGamepadMouse, createMouseButtons } from "./gamepad-mouse.js";
+import { createMenuNavigation } from "./menu-navigation.js";
 
 const loadingNode = document.getElementById("loading");
 const loadingTitle = document.getElementById("loading-title");
@@ -134,6 +135,21 @@ let gamepadSettingsFromLibrary = false;
 let launchGeneration = 0;
 let originalCycles = null;
 let firstPictureVisible = false;
+
+function visibleMenu() {
+  const gamepad = document.getElementById("gamepad-menu");
+  if (!gamepad.hidden) return gamepad;
+  const pause = document.getElementById("pause-menu");
+  return pause.hidden ? null : pause;
+}
+
+function handleBack() {
+  if (!document.getElementById("gamepad-menu").hidden) toggleGamepadSettings();
+  else setPaused(!paused);
+}
+
+const menuNavigation = createMenuNavigation(visibleMenu, handleBack);
+document.addEventListener("keydown", event => menuNavigation.keydown(event), true);
 
 const overlayVisibility = createOverlayVisibility((visible) => {
   document.body.classList.toggle("overlay-idle", !visible);
@@ -304,6 +320,7 @@ function physicalInput(deviceId, id, down) {
 }
 
 function releaseGamepad(deviceId = null) {
+  menuNavigation.release(deviceId);
   gamepadMouse.release(deviceId);
   const prefix = deviceId === null ? "gamepad:" : `gamepad:${deviceId}:`;
   for (const pointer of pressedPointers.keys()) {
@@ -319,6 +336,8 @@ function toggleGamepadSettings() {
       gamepadSettingsFromLibrary = false;
       document.body.classList.remove("settings-only");
       window.Dos4All.returnToLibrary();
+    } else {
+      document.getElementById(paused ? "pause-gamepad-button" : "gamepad-button").focus();
     }
     updateOverlayVisibility();
     return;
@@ -334,6 +353,7 @@ function openGamepadSettings(mode, fromLibrary = false) {
   document.body.classList.toggle("settings-only", fromLibrary);
   document.getElementById("gamepad-menu").hidden = false;
   renderGamepadSettings();
+  document.querySelector("#gamepad-actions button:not([hidden]):not(:disabled)")?.focus();
   updateOverlayVisibility();
 }
 
@@ -641,8 +661,36 @@ function setPaused(value) {
   dosPlayer.setPaused(paused);
   if (paused) void flushSaves();
   document.getElementById("pause-menu").hidden = !paused;
+  if (paused) {
+    document.getElementById("resume-button").focus();
+    requestLibraryState();
+  } else {
+    document.getElementById("pause-button").focus();
+  }
   document.getElementById("pause-button").textContent = paused ? "Resume" : "Pause";
   updateOverlayVisibility();
+}
+
+function requestLibraryState() {
+  document.getElementById("favorite-button").disabled = true;
+  document.getElementById("library-button").disabled = true;
+  document.getElementById("library-status").textContent = "Reading library status…";
+  window.Dos4All.requestLibraryState(activeGameId);
+}
+
+function setLibraryState(gameId, favorite, installed, saving) {
+  if (gameId !== activeGameId) return;
+  const favoriteButton = document.getElementById("favorite-button");
+  favoriteButton.disabled = false;
+  favoriteButton.textContent = favorite ? "Remove favorite" : "Add favorite";
+  favoriteButton.setAttribute("aria-pressed", String(favorite));
+  const libraryButton = document.getElementById("library-button");
+  libraryButton.disabled = installed || saving;
+  libraryButton.textContent = installed ? "In your library" : saving ? "Saving to library…" : "Save to library";
+  document.getElementById("library-status").textContent = installed
+    ? "Available offline. DOS saves are kept separately."
+    : saving ? "Saving the loaded bundle; no new download."
+    : "Save this game to play offline. Favorites do not download games.";
 }
 
 async function toggleControls() {
@@ -831,6 +879,20 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
 }
 
 window.Dos4AllPlayer = {
+  setLibraryState,
+  libraryStateFailed(gameId) {
+    if (gameId !== activeGameId) return;
+    document.getElementById("library-status").textContent = "Library status unavailable. Reopen this menu to retry.";
+  },
+  toggleFavorite() {
+    document.getElementById("favorite-button").disabled = true;
+    window.Dos4All.toggleFavorite(activeGameId);
+  },
+  saveToLibrary() {
+    document.getElementById("library-button").disabled = true;
+    window.Dos4All.saveToLibrary(activeGameId);
+  },
+  handleBack,
   emulationStats: () => emulationStats(),
   setSpeed: (mode) => setSpeed(mode),
   backendEvent: (event) => sendBackendEvents([event]),
@@ -882,9 +944,11 @@ window.Dos4AllPlayer = {
     if (!activeGameId) openGamepadSettings("default", true);
   },
   gamepadButton(deviceId, keyCode, down) {
+    if (menuNavigation.button(deviceId, keyCode, down)) return;
     physicalInput(deviceId, `key:${keyCode}`, down);
   },
   gamepadAxes(deviceId, lx, ly, hx, hy, rx, ry, lt, rt) {
+    if (menuNavigation.axes(deviceId, lx, ly, hx, hy)) return;
     if (!directTouch.hidden) gamepadMouse.axes(deviceId, lx, ly, rx, ry);
     for (const [axis, value] of Object.entries({ lx, ly, hx, hy, rx, ry, lt, rt })) {
       if (!directTouch.hidden && ["lx", "ly", "rx", "ry"].includes(axis)) continue;

@@ -12,6 +12,19 @@ sounds "a lot better"; sustained gameplay and independent audible pitch and
 tempo measurements remain unverified. See `BUILD.md` for measurements and
 build provenance.
 
+**Library/menu polish:** Compact navigation, selected filters, and Play/Manage
+cards are implemented. The game menu can favorite/unfavorite and save a running
+provider bundle to Local Installs without fetching it again, and shows install
+state. The x86_64 emulator exercised native favoriting, persistence across
+restart, Favorites filtering, controller-A unfavoriting, and saving the loaded
+Captain Comic bundle after Wi-Fi/mobile data were disabled. A duplicate install
+attempt with no active network left its catalogue row and bundle timestamp/size
+unchanged. Pause and gamepad panels passed bounds, 48-pixel target, hit-testing,
+and controller reachability checks at 960x540, 640x360, 480x270, and 360x640 CSS
+viewports. Longer menus scroll; system bars/cutouts are padded. Focused Node
+tests and JVM favorite/install/save-preservation tests pass. These are emulator
+results, not physical Retroid UI verification.
+
 1. **Research provider interfaces — complete.** Official js-dos docs, DOS.Zone
    public pages/robots rules, Internet Archive Search/Metadata APIs, and
    catalogue pages from ClassicReload, PlayDOSGames, and Classic DOS Games were

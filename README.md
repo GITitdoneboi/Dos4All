@@ -16,7 +16,16 @@ Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally.
 Use **Browse Online** for provider catalogues and **Local Installs** for
 downloaded games and imported bundles. Local launches do not fetch provider
-metadata. Internet Archive browse defaults to the Software Library: MS-DOS Games collection,
+metadata. The header's **Gamepad** button opens default mappings. Local cards
+keep **Play** prominent; **Manage** contains favorites and removal (which keeps
+saves). The pause menu also offers **Add/Remove favorite** and **Save to library**,
+shows the current offline-install state, and saves an online game's already-loaded
+bundle without downloading it again. It groups library/progress and performance
+settings separately, with bounded scrolling for small landscape screens.
+In menus, D-pad/stick up/down moves focus, left/right changes a selected value,
+A confirms and B returns; touch and keyboard navigation remain available.
+Selected tabs/filters and keyboard/controller focus have distinct highlights.
+Internet Archive browse defaults to the Software Library: MS-DOS Games collection,
 sorted by downloads. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.
 Items marked as access-restricted in Archive's search index are excluded.

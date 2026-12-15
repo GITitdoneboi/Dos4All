@@ -58,19 +58,22 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   validation also occurs at different points. Dropping the setting would
   not implement the requested policy; no repair/report/allow behavior is
   invented or silently substituted.
-- The active classic worker does not contain a FluidSynth/SoundFont or
-  MT-32 synthesizer. Its MIDI driver fallback can select a silent handler;
-  accepting `mididevice=mt32`, `mididevice=fluidsynth`, `fluid.soundfont` or
-  `mt32.romdir` would not provide the requested audio. These remain explicit
-  configuration failures, not silent music removal. A future integration
-  requires a validated offline synth and matching permitted bank/ROM data;
-  optional DOSBox-X source code is not proof of an integrated app capability.
-  No bank or ROM redistribution is assumed from provider availability.
-  An isolated official FluidSynth 2.6.4 WASM probe has rendered PCM with
-  the separately GPL-2-licensed TimGM6mb bank; this is dependency feasibility,
-  not app support. TimGM is not the external SoundCanvas bank requested by
-  eXoDOS and is not silently substituted. See `PROGRESS.md` for measured
-  component sizes, validation limits and remaining integration requirements.
+- The classic worker includes optional offline FluidSynth 2.6.4 synthesis.
+  Open the game's **SoundFont settings**, explicitly choose a local SF2
+  (maximum 128 MiB), and configure the DOS game's own setup for General MIDI
+  where required. Selection alone does not convert FM-only music to MIDI.
+  The selected name is shown per game; **Remove / use default** restores its
+  original audio configuration. Banks are stored separately from saves and
+  download cache and staged only into temporary launch bundles.
+  Source `fluid.soundfont`, `[fluid] soundfont` and SF2 `midiconfig` requests
+  require that explicit choice, with an actionable error when absent.
+  Unknown synth settings remain errors. No bank or ROM is bundled.
+  A different bank is an explicit override, not an exact SoundCanvas match
+  or a promise of complete Roland GS compatibility. TimGM6mb was used only
+  as a separately named GPL-2 test fixture, never a silent substitution.
+  MT-32 devices and ROM settings remain unsupported: SF2 is not MT-32 emulation.
+  Real Doom General MIDI produced nonzero PCM in the packaged Android
+  emulator WebView; physical-device synthesis remains unverified.
 - eXoDOS CPU cycles accept `auto`, bare `max`, or a fixed value from 1 to
   100000. `max` retains DOSBox's adaptive maximum-cycle mode; it is not
   silently converted to `auto` or a fixed speed.

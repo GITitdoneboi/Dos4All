@@ -121,7 +121,8 @@ internal class InstalledGameInstaller(
         title: String,
         sourceLabel: String,
         zip: ByteArray,
-        dosboxConf: String
+        dosboxConf: String,
+        stripSelectedBank: Boolean = false
     ): InstalledGame {
         if (id.isBlank() || id.indexOf('/') >= 0 || id.indexOf('\\') >= 0) {
             throw IOException("The game identity is invalid.")
@@ -141,7 +142,7 @@ internal class InstalledGameInstaller(
         val previous = catalog.find(id)
         try {
             FileOutputStream(partial).use { output ->
-                JsDosBundleWriter.write(ByteArrayInputStream(zip), dosboxConf, output)
+                JsDosBundleWriter.write(ByteArrayInputStream(zip), dosboxConf, output, stripSelectedBank = stripSelectedBank)
                 output.fd.sync()
             }
             moveIntoPlace(partial, target)
@@ -230,7 +231,26 @@ internal class InstalledGameInstaller(
 }
 
 internal class SessionBundleStaging(private val directory: File) {
-    fun stage(zip: ByteArray, dosboxConf: String, fileName: String): File {
+    fun stage(zip: ByteArray, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank? = null): File =
+        stageInput(ByteArrayInputStream(zip), dosboxConf, fileName, bank, 256L * 1024 * 1024)
+
+    fun readConfiguration(source: File): String =
+        ZipFile(source).use { zip ->
+            val entries = zip.entries().asSequence().filter {
+                !it.isDirectory && it.name == JsDosBundleWriter.CONFIG_PATH
+            }.toList()
+            if (entries.size != 1 || entries.single().size !in 1L..65536L) {
+                throw IOException("The bundle startup configuration is missing or ambiguous.")
+            }
+            zip.getInputStream(entries.single()).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }
+
+    fun stageExisting(source: File, fileName: String, bank: SoundFontStore.Bank?): File {
+        val configuration = readConfiguration(source)
+        return stageInput(source.inputStream(), configuration, fileName, bank, 2L * 1024 * 1024 * 1024)
+    }
+
+    private fun stageInput(source: java.io.InputStream, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank?, maxBytes: Long): File {
         if (!fileName.matches(Regex("^[a-z0-9-]{1,64}\\.jsdos$"))) {
             throw IOException("The session bundle name is invalid.")
         }
@@ -241,9 +261,12 @@ internal class SessionBundleStaging(private val directory: File) {
         val partial = File(directory, "$fileName.partial")
         partial.delete()
         try {
-            FileOutputStream(partial).use { output ->
-                JsDosBundleWriter.write(ByteArrayInputStream(zip), dosboxConf, output)
-                output.fd.sync()
+            source.use { input ->
+                FileOutputStream(partial).use { output ->
+                    JsDosBundleWriter.write(input, SoundFontConfiguration.apply(dosboxConf, bank != null), output, bank,
+                        maxUncompressedBytes = maxBytes, preserveConfiguration = bank != null)
+                    output.fd.sync()
+                }
             }
             moveIntoPlace(partial, target)
         } catch (error: Exception) {

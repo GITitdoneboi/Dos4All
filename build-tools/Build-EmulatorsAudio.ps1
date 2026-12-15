@@ -12,6 +12,7 @@ $source = [IO.Path]::GetFullPath($SourceDirectory)
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 $patch = Join-Path $PSScriptRoot 'patches\emulators-8.5.3-audio.patch'
 $aspectPatch = Join-Path $PSScriptRoot 'patches\emulators-8.5.3-aspect.patch'
+$fluidPatch = Join-Path $PSScriptRoot 'patches\emulators-8.5.3-fluidsynth.patch'
 $commit = 'e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5'
 
 foreach ($command in @('git', 'node', 'corepack', 'emcc', 'emcmake', 'cmake', 'ninja')) {
@@ -58,6 +59,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Checking emulator source changes failed.' }
 $audioChanges = [IO.File]::ReadAllText($patch).Replace("`r`n", "`n").TrimEnd()
 $aspectChanges = [IO.File]::ReadAllText($aspectPatch).Replace("`r`n", "`n").TrimEnd()
 $expected = $aspectChanges + "`n" + $audioChanges
+$fluidChanges = [IO.File]::ReadAllText($fluidPatch).Replace("`r`n", "`n").TrimEnd()
+$withFluid = $expected + "`n" + $fluidChanges
 if (-not $changes) {
     & git -C $source apply --unidiff-zero --check $patch
     if ($LASTEXITCODE -ne 0) { throw 'The audio patch does not apply to the pinned source.' }
@@ -69,15 +72,30 @@ if (-not $changes -or $changes.TrimEnd() -eq $audioChanges) {
     if ($LASTEXITCODE -ne 0) { throw 'The aspect-scaler patch does not apply to the pinned source.' }
     & git -C $source apply --unidiff-zero $aspectPatch
     if ($LASTEXITCODE -ne 0) { throw 'Applying the aspect-scaler patch failed.' }
-} elseif ($changes.TrimEnd() -ne $expected) {
+} elseif ($changes.TrimEnd() -ne $expected -and $changes.TrimEnd() -ne $withFluid) {
     throw "Emulator source has changes other than the expected audio and aspect patches: $source"
 }
+
+$changes = (& git -C $source diff HEAD --binary --unified=0) -join "`n"
+if ($changes.TrimEnd() -ne $withFluid) {
+    & git -C $source apply --unidiff-zero --check $fluidPatch
+    if ($LASTEXITCODE -ne 0) { throw 'The optional FluidSynth patch does not apply.' }
+    & git -C $source apply --unidiff-zero $fluidPatch
+    if ($LASTEXITCODE -ne 0) { throw 'Applying the FluidSynth patch failed.' }
+}
+Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-midi.cpp') (Join-Path $source 'native\jsdos\dosbox\dos4all-midi.cpp') -Force
+Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-dosbox.cpp') (Join-Path $source 'native\jsdos\dosbox\dos4all-dosbox.cpp') -Force
+& (Join-Path $PSScriptRoot 'Build-FluidSynth.ps1')
+if (-not $?) { throw 'Building the pinned FluidSynth dependency failed.' }
+$fluidSource = Join-Path $root 'build\fluidsynth-2.6.4'
+$fluidBuild = Join-Path $root 'build\fluidsynth-wasm'
 
 Push-Location $source
 try {
     & corepack yarn install --frozen-lockfile --non-interactive
     if ($LASTEXITCODE -ne 0) { throw 'Installing pinned emulator build dependencies failed.' }
-    & emcmake cmake -S . -B build\wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DDOSBOX_DEBUG=OFF
+    & emcmake cmake -S . -B build\wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DDOSBOX_DEBUG=OFF `
+        "-DDOS4ALL_FLUID_SOURCE=$fluidSource" "-DDOS4ALL_FLUID_BUILD=$fluidBuild"
     if ($LASTEXITCODE -ne 0) { throw 'Configuring the emulator WebAssembly build failed.' }
     & cmake --build build\wasm --target wdosbox --parallel 4
     if ($LASTEXITCODE -ne 0) { throw 'Building the emulator WebAssembly worker failed.' }

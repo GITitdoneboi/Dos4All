@@ -2,6 +2,7 @@ package com.dos4all
 
 import com.dos4all.providers.ExoDosProvider
 import com.dos4all.providers.ExoDosArtwork
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipEntry
@@ -93,6 +94,99 @@ class ExoDosProviderTest {
         @RUN
         exit
     """.trimIndent()
+
+    @Test fun soundFontMidiRequiresExplicitSelectionAndNeverAcceptsMt32OrUnknownAudio() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val midi = "[midi]\nmpu401=intelligent\nmididevice=fluidsynth\n[fluid]\nsoundfont=SoundCanvas.sf2\n"
+                val source = config.replace("[autoexec]", "${midi}[autoexec]")
+                val missing = assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", source, input)
+                }
+
+                assertTrue(missing.message!!.contains("Choose a local SF2"))
+                assertTrue(missing.message!!.contains("SoundCanvas.sf2"))
+                val translated = ExoDosProvider.translateConfig("GAME", source, input, true)
+                assertTrue(translated.contains("mpu401=intelligent"))
+                assertTrue(translated.contains("soundfont=SoundCanvas.sf2"))
+                for (other in listOf(
+                    source.replace("mididevice=fluidsynth", "mididevice=mt32"),
+                    source.replace("soundfont=SoundCanvas.sf2", "soundfont=SoundCanvas.sf2\nunknown=value"),
+                    source.replace("mpu401=intelligent", "mpu401=unknown")
+                )) {
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", other, input, true)
+                    }
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun preinstallExodosSoundCanvasChoiceStagesOverrideAndRetainsSourceRequirement() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        val root = game.parentFile
+        val bankDir = File(root, "${game.name}-banks")
+        val sessions = File(root, "${game.name}-sessions")
+        val source = config.replace("[autoexec]",
+            "[midi]\nmpu401=intelligent\nmididevice=fluidsynth\n" +
+                "fluid.soundfont=.\\mt32\\soundcanvas.sf2\n[autoexec]")
+        try {
+            ZipFile(game).use { input ->
+                val missing = assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", source, input)
+                }
+                assertTrue(missing.message!!.contains(".\\mt32\\soundcanvas.sf2"))
+                assertTrue(missing.message!!.contains("Choose a local SF2"))
+                val translated = ExoDosProvider.translateConfig("GAME", source, input, true)
+                assertTrue(translated.contains("fluid.soundfont=.\\mt32\\soundcanvas.sf2"))
+                assertThrows(IOException::class.java) { SoundFontConfiguration.apply(translated, false) }
+                val alternate = source.replace("fluid.soundfont=", "midiconfig=")
+                val alternateMissing = assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", alternate, input)
+                }
+                assertTrue(alternateMissing.message!!.contains(".\\mt32\\soundcanvas.sf2"))
+                val alternateTranslated = ExoDosProvider.translateConfig("GAME", alternate, input, true)
+                assertTrue(SoundFontConfiguration.apply(alternateTranslated, true)
+                    .contains("midiconfig=.jsdos/dos4all-selected.sf2"))
+                val body = ("sfbk" + listOf("INFO", "sdta", "pdta").joinToString("") {
+                    "LIST\u0004\u0000\u0000\u0000$it"
+                }).toByteArray(Charsets.ISO_8859_1)
+                val bankBytes = "RIFF".toByteArray() + byteArrayOf(body.size.toByte(), 0, 0, 0) + body
+                val store = SoundFontStore(bankDir)
+                store.select("exodos:game", "Different.sf2", ByteArrayInputStream(bankBytes))
+                val staged = SessionBundleStaging(sessions).stage(
+                    game.readBytes(), translated, "session-1.jsdos", store.get("exodos:game")
+                )
+                ZipFile(staged).use { session ->
+                    val conf = session.getInputStream(session.getEntry(".jsdos/dosbox.conf"))
+                        .bufferedReader().use { it.readText() }
+                    assertTrue(conf.contains("mididevice=fluidsynth"))
+                    assertTrue(conf.contains("midiconfig=.jsdos/dos4all-selected.sf2"))
+                    assertFalse(conf.contains("fluid.soundfont"))
+                    assertArrayEquals(bankBytes, session.getInputStream(session.getEntry(SoundFontStore.SESSION_PATH)).readBytes())
+                }
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", source.replace(
+                        "fluid.soundfont=.\\mt32\\soundcanvas.sf2",
+                        "fluid.soundfont=.\\mt32\\soundcanvas.sf2\nfluid.unknown=value"
+                    ), input, true)
+                }
+                val mt32 = assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", source.replace(
+                        "fluid.soundfont=.\\mt32\\soundcanvas.sf2", "mt32.romdir=.\\mt32"
+                    ), input, true)
+                }
+                assertTrue(mt32.message!!.contains("MT-32 requires"))
+            }
+        } finally {
+            game.delete()
+            bankDir.deleteRecursively()
+            sessions.deleteRecursively()
+        }
+    }
 
     @Test fun exactMetadataMatchTranslatesOnlyVerifiedSettingsAndExecutable() {
         val metadata = zip(

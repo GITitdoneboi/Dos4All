@@ -1,0 +1,36 @@
+diff --git a/src/protocol/protocol.ts b/src/protocol/protocol.ts
+index 32d6347..5de9269 100644
+--- a/src/protocol/protocol.ts
++++ b/src/protocol/protocol.ts
+@@ -160 +160 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+-    private ready: (err: Error | null) => void;
++    private ready?: (err: Error | null) => void;
+@@ -323,0 +324 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++                if (!this.ready) break;
+@@ -332 +333 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+-                delete (this as any).ready;
++                delete this.ready;
+@@ -568,0 +570,5 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++            if (this.ready) {
++                this.ready(new Error(JSON.stringify(this.panicMessages)));
++                delete this.ready;
++                this.transport.exit?.();
++            }
+diff --git a/targets/dosbox.cmake b/targets/dosbox.cmake
+index a8cd836..ad1bc85 100644
+--- a/targets/dosbox.cmake
++++ b/targets/dosbox.cmake
+@@ -23 +23 @@ set(SOURCES_CORE_CXX11
+-        "${NATIVE_DIR}/dosbox/src/dosbox.cpp"
++        "${NATIVE_DIR}/jsdos/dosbox/dos4all-dosbox.cpp"
+@@ -85 +85 @@ set(SOURCES_CORE_CXX03
+-        "${NATIVE_DIR}/dosbox/src/gui/midi.cpp"
++        "${NATIVE_DIR}/jsdos/dosbox/dos4all-midi.cpp"
+@@ -185,0 +186,7 @@ if (${EMSCRIPTEN})
++    if (NOT EXISTS "${DOS4ALL_FLUID_BUILD}/src/libfluidsynth.a")
++        message(FATAL_ERROR "Build the pinned offline FluidSynth library first")
++    endif()
++    target_include_directories(libdosbox-core PUBLIC
++        "${DOS4ALL_FLUID_SOURCE}/include" "${DOS4ALL_FLUID_BUILD}/include")
++    target_link_libraries(wdosbox "${DOS4ALL_FLUID_BUILD}/src/libfluidsynth.a")
++

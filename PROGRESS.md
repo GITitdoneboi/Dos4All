@@ -5,7 +5,37 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
-**Offline FluidSynth feasibility (not integrated or deployed):** An isolated
+**Optional local SoundFont integration:** The packaged classic worker now
+routes DOS MPU-401 MIDI through official FluidSynth into its existing mixer.
+Per-game **SoundFont settings** accepts an explicitly selected local SF2;
+the original game archive, touch configuration, save identity and default
+audio remain separate and unchanged. Banks are capped at 128 MiB and are not
+bundled. Removing a bank does not remove saves. Missing source-requested banks
+yield a local-selection error; choosing another bank is an explicit override,
+not an exact SoundCanvas match, MT-32 emulation or complete GS compatibility.
+Unknown synth options and MT-32 requests remain explicit errors.
+
+Validation used the actual packaged WebView on the disposable Android 15
+x86_64 emulator, not a physical Retroid. A synthetic MPU-401 tone produced
+178,688 samples (RMS 0.002642, peak 0.023468); default MIDI remained exactly
+silent. Shareware Doom 1.9, configured for General MIDI with SFX, OPL and
+speaker disabled, reached E1M1: 154 rendered frames, running program `DOOM`,
+659,456 PCM samples (RMS 0.007396, peak 0.099152), no panic or clipping.
+The captured frame shows the actual level, not just a menu. A missing SF2
+rejected startup promptly with the actionable native bank error instead of
+hanging; an invalid-but-present SF2 also rejected with that error.
+The seven audio/WebView tests and 31 focused Android tests passed.
+These are short functional PCM observations, not audible-quality
+or performance measurements. The earlier 3,783/7,666 default-configuration
+audit is not a selected-bank compatibility count.
+
+The integrated worker is 1,664,083 bytes, versus 1,459,002 before synthesis.
+FluidSynth and GCEM source pins, licences, integration sources and rebuild/
+relink instructions are shipped with the runtime. No SoundFont or ROM is bundled.
+TimGM6mb is only the explicitly identified GPL-2 fixture used for validation.
+Physical Retroid synthesis remains unverified.
+
+**Earlier offline FluidSynth feasibility (before integration):** An isolated
 build of official FluidSynth 2.6.4, commit
 `38a823746e55b19aa703efaecd5933e214bc2d6f`, successfully rendered actual
 SoundFont PCM in WebAssembly. This establishes that an offline synth

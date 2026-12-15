@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add optional offline FluidSynth MIDI with an explicitly chosen per-game
+  local SF2. Keep banks separate from saves/cache and permanent game bundles;
+  preserve default audio and report missing banks or unsupported settings.
+  Do not substitute SoundCanvas or claim MT-32/complete GS compatibility.
 - Preserve native eXoDOS mixer/OPL sample rates, including 49716 Hz,
   with packaged-worker PC-speaker/OPL pitch and worklet-resampling checks.
   Explain unsupported DOSBox Staging MCB fault policies explicitly.

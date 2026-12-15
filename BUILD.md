@@ -129,11 +129,23 @@ The runtime source is checked out at
 in ignored `build\dos4all-runtime`. The build also checks out js-dos emulators
 8.5.3 at `e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5`, initializes its pinned
 submodules, and applies `build-tools\patches\emulators-8.5.3-audio.patch`
-and `build-tools\patches\emulators-8.5.3-aspect.patch`.
+and `build-tools\patches\emulators-8.5.3-aspect.patch`, followed by
+`build-tools\patches\emulators-8.5.3-fluidsynth.patch`.
 `Build-EmulatorsAudio.ps1` builds the DOSBox worker with Emscripten 5.0.2 and
 the upstream worker bootstrap, and rebuilds the JavaScript worklet from that
 same patched source. It refuses unexpected source changes. The upstream
 GPL-2.0 notice and source reference are packaged with the runtime.
+
+The same build invokes `Build-FluidSynth.ps1` to build official FluidSynth
+2.6.4 (`38a823746e55b19aa703efaecd5933e214bc2d6f`, LGPL-2.1-or-later)
+with pinned GCEM (`012ae73c6d0a2cb09ffe86475f5c6fba3926e200`, Apache-2.0).
+It uses a static headless WASM library with device/network drivers, threaded
+rendering, OpenMP, DLS and SF3 disabled. Keep its default exception ABI aligned
+with the classic worker; do not enable WASM exception handling independently.
+The source pins, notices, integration sources and patch are packaged under
+the runtime's `licenses` directory. Rebuilding with modified dependency
+sources and these scripts relinks the worker; no proprietary dependency or
+bank is required to build. No SF2 or MT-32 ROM is included in the APK.
 
 The software framebuffer must not advertise `GFX_HARDWARE`: that selects
 DOSBox's linear scaler after an aspect-expanded surface has already been
@@ -157,6 +169,21 @@ Remove-Item Env:\DOS4ALL_WEBVIEW_CDP
 The framebuffer regression uses synthetic DOS programs, compares every row
 with aspect correction off/on at 320x200 and 640x480, and exercises partial
 updates. Run these WebView tests serially because both reload the same page.
+
+For the optional native MIDI regression, supply a locally obtained SF2 and
+a shareware Doom `.jsdos` fixture configured for General MIDI, no SFX, and
+`-warp 1 1`, with `mididevice=fluidsynth` and
+`midiconfig=.jsdos/dos4all-selected.sf2` referring to its embedded test bank:
+
+```powershell
+$env:DOS4ALL_TEST_SF2 = 'C:\fixtures\TimGM6mb.sf2'
+$env:DOS4ALL_TEST_MIDI_GAME = 'C:\fixtures\doom-midi.jsdos'
+node --test --test-concurrency=1 tests\audio-runtime.test.mjs tests\audio-webview.test.mjs tests\soundfont-webview.test.mjs
+```
+
+Set `DOS4ALL_WEBVIEW_CDP` as above on a disposable emulator. The test checks
+MPU-401 tone output, unchanged default MIDI, actionable missing/invalid-bank
+errors and real in-game Doom MIDI PCM. Fixtures remain outside source control.
 
 On an Android 15 x86_64 emulator with WebView 124.0.6367.219 and 48 kHz
 output, a synthetic PIT tone showed roughly 12% excess mixer samples before

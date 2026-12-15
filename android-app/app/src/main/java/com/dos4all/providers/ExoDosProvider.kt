@@ -47,7 +47,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
         return parseIndex(payload.toString(Charsets.UTF_8)).also { cachedIndex = it }
     }
 
-    fun prepare(index: ExoDosIndex, selected: ExoDosEntry, progress: (Long, Long) -> Unit): ExoDosPrepared {
+    fun prepare(index: ExoDosIndex, selected: ExoDosEntry, selectedSoundFont: Boolean = false, progress: (Long, Long) -> Unit): ExoDosPrepared {
         if (selected !in index.entries) throw IOException("The selected eXoDOS file is not in this index.")
         selected.unavailable?.let { throw IOException(it) }
         val configArchive = metadataZip(index.metadataArchive)
@@ -58,7 +58,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
         val temp = File.createTempFile("exodos-selected-", ".zip", cacheDir)
         try {
             temp.writeBytes(bytes)
-            val translated = ZipFile(temp).use { translateConfig(config.first, config.second, it) }
+            val translated = ZipFile(temp).use { translateConfig(config.first, config.second, it, selectedSoundFont) }
             return ExoDosPrepared(bytes, translated)
         } finally {
             if (!temp.delete()) throw IOException("Could not remove temporary eXoDOS archive.")
@@ -338,8 +338,8 @@ internal class ExoDosProvider(private val cacheDir: File) {
         private fun sha1(bytes: ByteArray): String = MessageDigest.getInstance("SHA-1")
             .digest(bytes).joinToString("") { "%02x".format(it) }
 
-        fun translateConfig(directory: String, configuration: String, zip: ZipFile): String {
-            return ExoDosConfig.translate(directory, configuration, zip)
+        fun translateConfig(directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false): String {
+            return ExoDosConfig.translate(directory, configuration, zip, selectedSoundFont)
         }
     }
 }

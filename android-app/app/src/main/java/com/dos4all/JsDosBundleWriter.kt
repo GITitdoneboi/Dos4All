@@ -11,9 +11,9 @@ internal object JsDosBundleWriter {
     const val CONFIG_PATH = ".jsdos/dosbox.conf"
     private const val MAX_UNCOMPRESSED_BYTES = 256L * 1024 * 1024
 
-    fun write(source: InputStream, dosboxConf: String, output: OutputStream) {
-        val configuration = dosboxConf.trim()
-        if (configuration.isEmpty() || configuration.indexOf('\u0000') >= 0) {
+    fun write(source: InputStream, dosboxConf: String, output: OutputStream, bank: SoundFontStore.Bank? = null, stripSelectedBank: Boolean = false, maxUncompressedBytes: Long = MAX_UNCOMPRESSED_BYTES, preserveConfiguration: Boolean = false) {
+        val configuration = if (preserveConfiguration) dosboxConf else dosboxConf.trim()
+        if (configuration.isBlank() || configuration.indexOf('\u0000') >= 0) {
             throw IOException("The startup configuration is missing or invalid.")
         }
         val destination = ZipOutputStream(output)
@@ -38,12 +38,13 @@ internal object JsDosBundleWriter {
                     if (entry.isDirectory) continue
                     val name = normalizedPath(entry.name)
                     if (name == CONFIG_PATH) continue
+                    if ((bank != null || stripSelectedBank) && name.equals(SoundFontStore.SESSION_PATH, true)) continue
                     if (!seen.add(name)) {
                         throw IOException("The archive contains a duplicate file.")
                     }
                     writeParents(name)
                     destination.putNextEntry(ZipEntry(name).apply { time = 0 })
-                    copiedBytes += copyLimited(zip, destination, MAX_UNCOMPRESSED_BYTES - copiedBytes)
+                    copiedBytes += copyLimited(zip, destination, maxUncompressedBytes - copiedBytes)
                     destination.closeEntry()
                     copiedFiles++
                 } finally {
@@ -59,6 +60,12 @@ internal object JsDosBundleWriter {
         val bytes = configuration.toByteArray(Charsets.UTF_8)
         destination.write(bytes)
         destination.closeEntry()
+        if (bank != null) {
+            writeParents(SoundFontStore.SESSION_PATH)
+            destination.putNextEntry(ZipEntry(SoundFontStore.SESSION_PATH).apply { time = 0 })
+            bank.open().use { copyLimited(it, destination, SoundFontStore.MAX_BYTES) }
+            destination.closeEntry()
+        }
         destination.finish()
     }
 

@@ -81,6 +81,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var sessionDirectory: File
     private lateinit var installedInstaller: InstalledGameInstaller
     private lateinit var bundleDirectory: File
+    private lateinit var soundFonts: SoundFontStore
+    private var soundFontPickerGameId: String? = null
+    private var stagedLocalUrl: String? = null
     private lateinit var archiveQuery: EditText
     private lateinit var archiveYear: EditText
     private lateinit var archiveCollection: EditText
@@ -144,11 +147,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         library = LocalGameLibrary(this)
+        soundFonts = SoundFontStore(File(filesDir, "soundfonts"))
+        soundFontPickerGameId = savedInstanceState?.getString("soundFontPickerGameId")
         installedGames = InstalledGameLibrary(this)
         exoProvider = ExoDosProvider(cacheDir)
         installedDirectory = File(filesDir, "installed-games").apply {
             if (!exists() && !mkdirs()) error("Could not create installed game storage")
         }
+
         sessionDirectory = File(cacheDir, "session-bundles").apply {
             if (!exists() && !mkdirs()) error("Could not create session storage")
         }
@@ -177,6 +183,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         applyImmersiveMode(false)
         refreshLibrary()
         loadClassicGames()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("soundFontPickerGameId", soundFontPickerGameId)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
@@ -779,8 +790,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val favoriteLabel = if (game.id in state.favoriteIds) "Remove from favorites" else "Add to favorites"
                 AlertDialog.Builder(this)
                     .setTitle(game.title)
-                    .setItems(arrayOf(favoriteLabel, "Remove from device")) { _, action ->
-                        if (action == 1) confirmRemove() else {
+                    .setItems(arrayOf(favoriteLabel, "SoundFont settings", "Remove from device")) { _, action ->
+                        if (action == 2) confirmRemove() else if (action == 1) {
+                            soundFontSettings(game.id, game.title)
+                        } else {
                             try {
                                 activityState.toggleFavorite(game.id)
                                 refreshLibrary()
@@ -920,10 +933,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     "Some games use unsupported settings or emulators and cannot be started. " +
                     "Artwork may be unavailable. DOS saves remain separate."
             )
+            .setView(soundFontButton(entry.id, entry.title))
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Save to device") { _, _ ->
                 installProviderGame(entry.id, entry.title, "eXoDOS · Internet Archive") { progress ->
-                    val prepared = exoProvider.prepare(index, entry, progress)
+                    val prepared = exoProvider.prepare(index, entry, soundFonts.get(entry.id) != null, progress)
                     ProviderPackage(prepared.bytes, prepared.configuration)
                 }
             }
@@ -932,6 +946,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun playExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
+        if (soundFontImportBusy()) return
         val generation = ++hostedLoadGeneration
         val title = "${entry.title} - eXoDOS"
         activeHostedGame = true
@@ -942,7 +957,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         Thread({
             try {
                 var lastUpdate = 0L
-                val prepared = exoProvider.prepare(index, entry) { loaded, total ->
+                val bank = soundFonts.get(entry.id)
+                val prepared = exoProvider.prepare(index, entry, bank != null) { loaded, total ->
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastUpdate >= 150 || loaded == total) {
                         lastUpdate = now
@@ -954,14 +970,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     }
                 }
                 val staged = SessionBundleStaging(sessionDirectory).stage(
-                    prepared.bytes, prepared.configuration, "session-$generation.jsdos"
+                    prepared.bytes, prepared.configuration, "session-$generation.jsdos", bank
                 )
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != hostedLoadGeneration) return@runOnUiThread
                     try {
                         activityState.recordLaunch(entry.id)
                         launchStagedSession(ProviderSession(
-                            entry.id, entry.title, "eXoDOS · Internet Archive", staged, prepared.configuration
+                            entry.id, entry.title, "eXoDOS · Internet Archive", staged, prepared.configuration, bank != null
                         ))
                     } catch (error: Exception) {
                         returnToLibrary()
@@ -1207,6 +1223,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     "and kept if you remove the installed copy. Emulator save states are not provided. " +
                     "Save to device to launch later without fetching this release again."
             )
+            .setView(soundFontButton("internet-archive:${release.identifier}", entry.title))
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Save to device") { _, _ ->
                 installProviderGame(
@@ -1225,6 +1242,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun playArchiveRelease(entry: CatalogEntry, release: ArchiveRelease) {
+        if (soundFontImportBusy()) return
         val generation = ++hostedLoadGeneration
         val title = "${entry.title} - Internet Archive"
         activeHostedGame = true
@@ -1246,16 +1264,18 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         }
                     }
                 }
+                val bank = soundFonts.get("internet-archive:${release.identifier}")
                 val staged = SessionBundleStaging(sessionDirectory).stage(
                     bytes,
                     release.dosboxConf,
-                    "session-$generation.jsdos"
+                    "session-$generation.jsdos",
+                    bank
                 )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
                         launchStagedSession(ProviderSession(
                             "internet-archive:${release.identifier}",
-                            entry.title, "Internet Archive", staged, release.dosboxConf
+                            entry.title, "Internet Archive", staged, release.dosboxConf, bank != null
                         ))
                     }
                 }
@@ -1285,16 +1305,56 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun playGame(game: LocalGame) {
-        hostedLoadGeneration++
+        if (soundFontImportBusy()) return
         val file = File(bundleDirectory, game.fileName)
         if (!file.isFile) {
             showError("The bundle is missing", IllegalStateException(game.fileName))
             return
         }
 
+        prepareLocalLaunch(game.id, game.title, file) { playGameReady(game) }
+    }
+
+    private fun prepareLocalLaunch(id: String, title: String, file: File, ready: () -> Unit) {
+        val generation = ++hostedLoadGeneration
+        stagedLocalUrl = null
+        home.visibility = View.GONE
+        player.visibility = View.VISIBLE
+        applyImmersiveMode(true)
+        showPlayerLoading(title, "Preparing game…")
+        Thread({
+            try {
+                val bank = soundFonts.get(id)
+                val staging = SessionBundleStaging(sessionDirectory)
+                val url = if (bank != null) {
+                    val staged = staging.stageExisting(file, "session-$generation.jsdos", bank)
+                    "https://appassets.androidplatform.net/sessions/${Uri.encode(staged.name)}"
+                } else {
+                    SoundFontConfiguration.apply(staging.readConfiguration(file), false)
+                    null
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
+                        stagedLocalUrl = url
+                        ready()
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
+                        returnToLibrary()
+                        showError("Could not start $title", error)
+                    }
+                }
+            }
+        }, "dos4all-local-session").start()
+    }
+
+    private fun playGameReady(game: LocalGame) {
         try {
             activityState.recordLaunch(game.id)
         } catch (e: Exception) {
+            returnToLibrary()
             showError("Could not update recent games", e)
             return
         }
@@ -1666,10 +1726,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun confirmClassicLaunch(game: ClassicDosGame) {
         val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-        if (preferences.getBoolean(ONLINE_NOTICE_ACCEPTED, false)) {
-            playClassicGame(game)
-            return
-        }
         AlertDialog.Builder(this)
             .setTitle("Online play")
             .setMessage(
@@ -1677,6 +1733,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     "DOS save files stay on this device and are kept if you remove an installed copy. " +
                     "Emulator save states are not provided. Save to device to launch later without fetching the page again."
             )
+            .setView(soundFontButton("classicdosgames:${game.id}", game.title))
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Save to device") { _, _ ->
                 preferences.edit().putBoolean(ONLINE_NOTICE_ACCEPTED, true).apply()
@@ -1690,6 +1747,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun playClassicGame(game: ClassicDosGame) {
+        if (soundFontImportBusy()) return
         val generation = ++hostedLoadGeneration
         val title = "${game.title} - RGB Classic Games"
         val started = SystemClock.elapsedRealtime()
@@ -1717,16 +1775,18 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     }
                 }
                 timing("archive-downloaded ${bytes.size} bytes")
+                val bank = soundFonts.get("classicdosgames:${game.id}")
                 val staged = SessionBundleStaging(sessionDirectory).stage(
                     bytes,
                     launch.dosboxConf,
-                    "session-$generation.jsdos"
+                    "session-$generation.jsdos",
+                    bank
                 )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
                         launchStagedSession(ProviderSession(
                             "classicdosgames:${game.id}", game.title, "RGB Classic Games",
-                            staged, launch.dosboxConf
+                            staged, launch.dosboxConf, bank != null
                         ))
                     }
                 }
@@ -1770,14 +1830,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
     }
 
-    private data class ProviderPackage(val bytes: ByteArray, val dosboxConf: String)
+    private data class ProviderPackage(val bytes: ByteArray, val dosboxConf: String, val stripSelectedBank: Boolean = false)
 
     private data class ProviderSession(
         val id: String,
         val title: String,
         val sourceLabel: String,
         val bundle: File,
-        val dosboxConf: String
+        val dosboxConf: String,
+        val hasSelectedBank: Boolean
     )
 
     private fun installClassicGame(game: ClassicDosGame) {
@@ -1800,6 +1861,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         sourceLabel: String,
         load: ((Long, Long) -> Unit) -> ProviderPackage
     ) {
+        if (soundFontImportBusy()) return
         if (savingGameId != null) {
             AlertDialog.Builder(this).setMessage("A game is already being saved.")
                 .setPositiveButton("OK", null).show()
@@ -1869,7 +1931,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     runOnUiThread { if (dialog.isShowing) dialog.dismiss() }
                     return@Thread
                 }
-                val installed = installedInstaller.install(id, title, sourceLabel, pack.bytes, pack.dosboxConf)
+                val installed = installedInstaller.install(id, title, sourceLabel, pack.bytes, pack.dosboxConf, pack.stripSelectedBank)
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != installGeneration) return@runOnUiThread
                     savingGameId = null
@@ -1901,6 +1963,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun playInstalled(selected: InstalledGame) {
+        if (soundFontImportBusy()) return
         val game = try {
             installedInstaller.prepareForLaunch(selected).also {
                 if (it != selected) Log.i("Dos4All", "Updated generated Archive startup for ${it.id}")
@@ -1916,13 +1979,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             )
             return
         }
+        prepareLocalLaunch(game.id, game.title, File(installedDirectory, game.fileName)) { playInstalledReady(game) }
+    }
+
+    private fun playInstalledReady(game: InstalledGame) {
         try {
             activityState.recordLaunch(game.id)
         } catch (e: Exception) {
+            returnToLibrary()
             showError("Could not update recent games", e)
             return
         }
-        hostedLoadGeneration++
         activeHostedGame = false
         pendingHostedGame = false
         pendingHostedLaunch = null
@@ -1941,7 +2008,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         pendingInstalled = null
         player.evaluateJavascript(
             "window.Dos4AllPlayer && window.Dos4AllPlayer.launch(" +
-                "${JSONObject.quote("https://appassets.androidplatform.net/installed/${Uri.encode(game.fileName)}")}," +
+                "${JSONObject.quote(stagedLocalUrl ?: "https://appassets.androidplatform.net/installed/${Uri.encode(game.fileName)}")}," +
                 "${JSONObject.quote(game.id)}," +
                 "${JSONObject.quote(game.title)})",
             null
@@ -1995,7 +2062,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         pendingGame = null
         val encodedId = JSONObject.quote(game.id)
         val encodedUrl = JSONObject.quote(
-            "https://appassets.androidplatform.net/bundles/${Uri.encode(game.fileName)}"
+            stagedLocalUrl ?: "https://appassets.androidplatform.net/bundles/${Uri.encode(game.fileName)}"
         )
         player.evaluateJavascript(
             "window.Dos4AllPlayer && window.Dos4AllPlayer.launch(" +
@@ -2012,6 +2079,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             player.visibility = View.GONE
         }
         activeGame = null
+        stagedLocalUrl = null
         activeProviderSession = null
         pendingGame = null
         activeInstalled = null
@@ -2039,12 +2107,88 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         startActivityForResult(intent, REQUEST_IMPORT)
     }
 
+    private fun soundFontButton(id: String, title: String): View =
+        button("SoundFont settings").apply { setOnClickListener { soundFontSettings(id, title) } }
+
+    private fun soundFontSettings(id: String, title: String) {
+        if (soundFontImportBusy()) return
+        val bank = try {
+            soundFonts.get(id)
+        } catch (error: IOException) {
+            showError("Could not read SoundFont", error)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("SoundFont for $title")
+            .setMessage(
+                "Selected: ${bank?.name ?: "None (default audio)"}\n\n" +
+                    "Choose your own local SF2 for FluidSynth. A different bank is an explicit " +
+                    "override, not an exact SoundCanvas match; SF2 does not emulate MT-32. " +
+                    "The bank is stored separately from game files and saves."
+            )
+            .setPositiveButton("Choose local SF2") { _, _ ->
+                soundFontPickerGameId = id
+                try {
+                    startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }, REQUEST_SOUNDFONT)
+                } catch (error: ActivityNotFoundException) {
+                    soundFontPickerGameId = null
+                    showError("Could not open document picker", error)
+                }
+            }
+            .setNeutralButton("Remove / use default") { _, _ ->
+                try { soundFonts.remove(id) } catch (error: IOException) {
+                    showError("Could not remove SoundFont", error)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     @Deprecated("Handled for the Android document picker")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_SOUNDFONT) {
+            val id = soundFontPickerGameId
+            soundFontPickerGameId = null
+            val uri = data?.data
+            if (resultCode == RESULT_OK && id != null && uri != null) {
+                soundFontImportInProgress = true
+                Thread({
+                    try {
+                        val name = displayName(uri)
+                        val input = contentResolver.openInputStream(uri)
+                            ?: throw IOException("Could not open the selected file.")
+                        soundFonts.select(id, name, input)
+                        runOnUiThread {
+                            soundFontImportInProgress = false
+                            if (!isFinishing && !isDestroyed) {
+                                AlertDialog.Builder(this).setMessage("Selected SoundFont: $name")
+                                    .setPositiveButton("OK", null).show()
+                            }
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            soundFontImportInProgress = false
+                            if (!isFinishing && !isDestroyed) showError("Could not select SoundFont", error)
+                        }
+                    }
+                }, "dos4all-soundfont").start()
+            }
+            return
+        }
         if (requestCode != REQUEST_IMPORT || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         importBundle(uri)
+    }
+
+    private fun soundFontImportBusy(): Boolean {
+        if (!soundFontImportInProgress) return false
+        AlertDialog.Builder(this).setMessage("The selected SoundFont is still being copied. Please wait.")
+            .setPositiveButton("OK", null).show()
+        return true
     }
 
     private fun importBundle(uri: Uri) {
@@ -2264,7 +2408,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 if (gameId != activeLibraryGameId()) return@runOnUiThread
                 val session = activeProviderSession ?: return@runOnUiThread
                 installProviderGame(session.id, session.title, session.sourceLabel) { _ ->
-                    ProviderPackage(session.bundle.readBytes(), session.dosboxConf)
+                    ProviderPackage(session.bundle.readBytes(), session.dosboxConf, session.hasSelectedBank)
                 }
             }
         }
@@ -2346,6 +2490,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
+        private var soundFontImportInProgress = false
         private val GAMEPAD_KEYS = setOf(
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A,
@@ -2356,6 +2501,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_MODE
         )
         private const val REQUEST_IMPORT = 41
+        private const val REQUEST_SOUNDFONT = 42
         private const val ARCHIVE_PAGE_SIZE = 100
         private const val TIMING_TAG = "Dos4AllTiming"
         private const val PREFERENCES = "dos4all-online"

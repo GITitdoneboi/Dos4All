@@ -116,6 +116,16 @@ try {
     Copy-Item (Join-Path $PSScriptRoot 'patches\jsdos-8.5.4-local-bundle-cache-SOURCE.txt') `
         (Join-Path $licenses 'jsdos-local-bundle-cache-SOURCE.txt') -Force
     Copy-Item $cachePatch (Join-Path $licenses 'jsdos-local-bundle-cache.patch') -Force
+    Copy-Item (Join-Path $repositoryRoot 'build\fluidsynth-2.6.4\LICENSE') `
+        (Join-Path $licenses 'FluidSynth-LGPL-2.1.txt') -Force
+    Copy-Item (Join-Path $repositoryRoot 'build\fluidsynth-2.6.4\gcem\LICENSE') `
+        (Join-Path $licenses 'GCEM-Apache-2.0.txt') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-fluidsynth-SOURCE.txt') `
+        (Join-Path $licenses 'emulators-fluidsynth-SOURCE.txt') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-fluidsynth.patch') `
+        (Join-Path $licenses 'emulators-fluidsynth.patch') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-midi.cpp') $licenses -Force
+    Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-dosbox.cpp') $licenses -Force
 }
 finally {
     Pop-Location
@@ -134,7 +144,13 @@ foreach ($required in @(
     'licenses\emulators-aspect.patch',
     'licenses\jsdos-local-bundle-cache-SOURCE.txt',
     'licenses\jsdos-local-bundle-cache.patch',
-    'licenses\libzip-LICENSE.txt'
+    'licenses\libzip-LICENSE.txt',
+    'licenses\FluidSynth-LGPL-2.1.txt',
+    'licenses\GCEM-Apache-2.0.txt',
+    'licenses\emulators-fluidsynth-SOURCE.txt',
+    'licenses\emulators-fluidsynth.patch',
+    'licenses\dos4all-midi.cpp',
+    'licenses\dos4all-dosbox.cpp'
 )) {
     if (-not (Test-Path (Join-Path $runtimeRoot $required))) {
         throw "Generated runtime is incomplete; missing '$required'."

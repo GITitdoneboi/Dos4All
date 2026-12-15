@@ -12,8 +12,27 @@ internal object ExoDosConfig {
         "svga_et3000", "svga_et4000", "svga_paradise", "vesa_nolfb", "vesa_oldvbe", "vgaonly")
     private val sampleRates = setOf("8000", "11025", "16000", "22050", "32000", "44100", "48000", "49716")
 
-    fun translate(directory: String, configuration: String, zip: ZipFile): String {
+    fun translate(directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false): String {
         fun unsupported(reason: String): Nothing = throw IOException("Unsupported eXoDOS configuration: $reason")
+        var sourceSection = ""
+        var requestedBank: String? = null
+        configuration.lineSequence().forEach { raw ->
+            val line = raw.trim()
+            val header = sectionName.matchEntire(line)
+            if (header != null) sourceSection = header.groupValues[1].lowercase()
+            else if (!line.startsWith("#") && !line.startsWith(";") && '=' in line) {
+                val key = line.substringBefore('=').trim().lowercase()
+                val value = line.substringAfter('=').trim()
+                if ((sourceSection == "fluid" && key == "soundfont") ||
+                    (sourceSection == "midi" && key == "fluid.soundfont") ||
+                    (sourceSection == "midi" && key == "midiconfig" && value.endsWith(".sf2", true))) {
+                    requestedBank = value
+                }
+            }
+        }
+        fun bankRequired(): Nothing = unsupported(
+            "requested SoundFont '${requestedBank ?: "unspecified"}' is unavailable. Choose a local SF2 in this game's SoundFont settings; a different bank is an explicit override, not SoundCanvas"
+        )
         val settings = linkedMapOf<String, MutableList<String>>()
         val commands = mutableListOf<String>()
         var section = ""
@@ -25,7 +44,8 @@ internal object ExoDosConfig {
             if (header != null) {
                 section = header.groupValues[1].lowercase()
                 if (!seen.add("[$section]")) unsupported("duplicate section $section")
-                if (section !in setOf("sdl", "dosbox", "render", "cpu", "mixer", "midi",
+                if (section == "mt32") unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                if (section !in setOf("sdl", "dosbox", "render", "cpu", "mixer", "midi", "fluid",
                         "sblaster", "gus", "speaker", "joystick", "serial", "dos", "ipx", "pci", "autoexec")) {
                     unsupported("section $section")
                 }
@@ -38,7 +58,8 @@ internal object ExoDosConfig {
             val eq = line.indexOf('=')
             if (section.isEmpty() || eq <= 0) unsupported("invalid setting")
             val key = line.substring(0, eq).trim().lowercase()
-            val value = line.substring(eq + 1).trim().lowercase()
+            val originalValue = line.substring(eq + 1).trim()
+            val value = originalValue.lowercase()
             if (!seen.add("$section.$key")) unsupported("duplicate $section.$key")
             val output = when ("$section.$key") {
                 "sdl.fullscreen", "sdl.fulldouble", "sdl.usescancodes", "sdl.autolock" -> value in setOf("true", "false")
@@ -68,13 +89,32 @@ internal object ExoDosConfig {
                 "mixer.prebuffer" -> value.toIntOrNull()?.let { it in 0..100 } == true
                 "mixer.rate", "sblaster.oplrate" -> value in sampleRates
                 "mixer.blocksize" -> value == "2048"
+                "midi.mididevice" -> {
+                    if (value in setOf("mt32", "mt-32")) unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                    if (value == "fluidsynth" && !selectedSoundFont) bankRequired()
+                    selectedSoundFont && value in setOf("fluidsynth", "default")
+                }
+                "midi.mpu401" -> {
+                    if (!selectedSoundFont && value in setOf("intelligent", "uart")) bankRequired()
+                    selectedSoundFont && value in setOf("intelligent", "uart")
+                }
+                "midi.midiconfig" -> {
+                    if (!selectedSoundFont && value.endsWith(".sf2")) bankRequired()
+                    selectedSoundFont && (value.isEmpty() || value.endsWith(".sf2"))
+                }
+                "midi.mt32.romdir" -> unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                "fluid.soundfont", "midi.fluid.soundfont" -> {
+                    if (!selectedSoundFont) bankRequired()
+                    value.endsWith(".sf2")
+                }
                 "sblaster.irq" -> value in setOf("3", "5", "7", "9", "10", "11", "12")
                 "joystick.timed" -> value in setOf("true", "false")
                 "dos.xms", "dos.ems", "dos.umb" -> value in setOf("true", "false")
                 else -> false
             }
             if (!output) unsupported("$section.$key=$value")
-            if (section != "sdl") settings.getOrPut(section) { mutableListOf() } += "$key=$value"
+            if (section != "sdl") settings.getOrPut(section) { mutableListOf() } +=
+                "$key=${if ("$section.$key" in setOf("fluid.soundfont", "midi.fluid.soundfont", "midi.midiconfig")) originalValue else value}"
         }
         if ("[autoexec]" !in seen) unsupported("missing startup commands")
         var mounted = false

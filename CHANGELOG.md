@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Default Internet Archive browsing to Software Library: MS-DOS Games and
+  hide items marked as access-restricted in the search index. Other
+  collections and all-collection browsing remain available.
 - Show 100 Internet Archive results per page.
 - Browse Internet Archive across all software collections by default, sorted by
   download count. A collection ID or details URL still narrows the search.

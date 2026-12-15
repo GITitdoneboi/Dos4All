@@ -227,7 +227,8 @@ internal class InternetArchiveProvider(
         val titleClause = if (query.isEmpty()) "" else " AND title:\"$escapedQuery\""
         val hostedClause = if (hostedOnly) " AND emulator:dosbox" else ""
         val scope = collection?.let { "collection:$it AND " }.orEmpty()
-        val criteria = "${scope}mediatype:software$titleClause$yearClause$hostedClause"
+        val criteria = "${scope}mediatype:software$titleClause$yearClause$hostedClause AND NOT (" +
+            ACCESS_FLAGS.flatMap { field -> listOf("$field:true", "$field:1") }.joinToString(" OR ") + ")"
         val parameters = mutableListOf(
             "q=${encode(criteria)}",
             "rows=$pageSize",
@@ -254,6 +255,9 @@ internal class InternetArchiveProvider(
         val docs = response.optJSONArray("docs") ?: JSONArray()
         val entries = (0 until docs.length()).mapNotNull { index ->
             val document = docs.optJSONObject(index) ?: return@mapNotNull null
+            if (ACCESS_FLAGS.any { document.flag(it) }) {
+                throw IOException("Internet Archive returned a restricted item despite the search filter. Please retry.")
+            }
             val identifier = document.textValue("identifier")
                 ?.takeIf(IDENTIFIER_PATTERN::matches) ?: return@mapNotNull null
             if (document.textValue("mediatype") != "software") return@mapNotNull null
@@ -324,10 +328,13 @@ internal class InternetArchiveProvider(
         }
     }
 
-    private fun JSONObject.flag(key: String): Boolean = when (val value = opt(key)) {
+    private fun JSONObject.flag(key: String): Boolean = flagValue(opt(key))
+
+    private fun flagValue(value: Any?): Boolean = when (value) {
         is Boolean -> value
         is Number -> value.toInt() != 0
         is String -> value == "1" || value.equals("true", ignoreCase = true)
+        is JSONArray -> (0 until value.length()).any { flagValue(value.opt(it)) }
         else -> false
     }
 
@@ -341,6 +348,8 @@ internal class InternetArchiveProvider(
         private const val MAX_YEAR = 9999
         private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
         private const val MAX_ART_BYTES = 2 * 1024 * 1024
+        const val DEFAULT_COLLECTION = "softwarelibrary_msdos_games"
+        private val ACCESS_FLAGS = listOf("access-restricted-item", "nodownload", "is_dark", "is_restricted")
         private val SEARCH_FIELDS = listOf(
             "identifier",
             "title",
@@ -352,7 +361,7 @@ internal class InternetArchiveProvider(
             "rights",
             "licenseurl",
             "downloads"
-        )
+        ) + ACCESS_FLAGS
         private val IDENTIFIER_PATTERN = Regex("(?!(?:\\.{1,2})$)[A-Za-z0-9._-]+")
         private val SCREENSHOT_PATTERN = Regex("(?i)[^/\\\\]*screenshot[^/\\\\]*\\.(jpg|jpeg|png)")
     }

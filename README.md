@@ -14,8 +14,11 @@ touch controls, and save hooks have been researched and recorded in
 [the compatibility matrix](documentation/PROVIDER_COMPATIBILITY.md). The
 Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally. Internet
-Archive browse defaults to all software collections, sorted by downloads.
-A collection identifier or `archive.org/details/` URL still narrows results.
+Archive browse defaults to the Software Library: MS-DOS Games collection,
+sorted by downloads. Enter another collection identifier or
+`archive.org/details/` URL, or clear the field for all software collections.
+Items marked as access-restricted in Archive's search index are excluded.
+File-level restrictions are checked when the item is opened for play or download.
 Title, newest, and year sorts, title/year search, paginated screenshot cards,
 and source-page links are implemented. Screenshots come from public item file
 metadata, with a neutral fallback when unavailable. Public DOSBox ZIP items

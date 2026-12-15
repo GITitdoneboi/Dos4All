@@ -46,11 +46,13 @@ flowchart LR
 - The current Android app imports complete local `.jsdos`/ZIP bundles into
   app-private storage, indexes them by SHA-256, and launches them through that
   local runtime. The Internet Archive provider uses documented search and
-  metadata APIs for all-collection browsing sorted by downloads, optional
-  collection scope, and screenshot-file discovery,
-  with bounded thumbnail caching, neutral missing-art placeholders,
-  metadata checks, bounded Archive-only HTTPS redirects and SHA-1 verification
-  against the item checksum before caching a ZIP. Supported public DOSBox ZIPs
+  metadata APIs for browsing the MS-DOS Games collection by default, with
+  optional all-collection or custom scope, sorted by downloads, and
+  screenshot-file discovery. Search excludes indexed access-restricted items
+  before pagination; file-level restrictions are checked when opening an item.
+  Thumbnails use bounded caching and neutral missing-art placeholders. ZIPs
+  use bounded Archive-only HTTPS redirects and SHA-1 verification against the
+  item checksum before caching. Supported public DOSBox ZIPs
   launch in the local player. Several usable public ZIPs ask for a choice.
   Restricted downloads and unsupported startup or archive shapes are rejected.
   Public availability is not treated as a license.

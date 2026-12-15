@@ -115,7 +115,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var importMessage: TextView? = null
     private var currentArchiveQuery = ""
     private var currentArchiveYear: Int? = null
-    private var currentArchiveCollection: String? = null
+    private var currentArchiveCollection: String? = InternetArchiveProvider.DEFAULT_COLLECTION
     private var currentArchiveSort = ArchiveSort.DOWNLOADS
     private var archiveSearchGeneration = 0
 
@@ -282,7 +282,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
         archiveSection.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
         archiveSection.addView(text(
-            "Browse all Internet Archive software collections, sorted by downloads. Supported public DOSBox archives can play locally. If an item has several usable ZIPs, choose one. Other unsupported or restricted items show why they cannot play.",
+            "Browse Internet Archive software, sorted by downloads. Items marked as access-restricted in search are hidden. Supported public DOSBox archives can play locally; other items are checked before play.",
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
@@ -290,6 +290,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             hint = "All collections, or a collection ID / URL"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine(true)
+            setText(InternetArchiveProvider.DEFAULT_COLLECTION)
             setTextColor(0xFFF4F6FA.toInt())
             setHintTextColor(0xFF8F9AAA.toInt())
             setPadding(dp(12), 0, dp(12), 0)

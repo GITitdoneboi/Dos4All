@@ -61,10 +61,8 @@ class InternetArchiveProviderTest {
         assertEquals("2", params["page"])
         assertEquals("json", params["output"])
         assertTrue(params.containsKey("fl[]"))
-        assertEquals(
-            "mediatype:software AND title:\"Game \\\"X\\\"\" AND year:1992",
-            params["q"]
-        )
+        assertTrue(params["q"]!!.startsWith("mediatype:software AND title:\"Game \\\"X\\\"\" AND year:1992 AND NOT ("))
+        assertTrue(params["q"]!!.contains("access-restricted-item:true"))
         assertEquals("downloads desc", params["sort[]"])
     }
 
@@ -162,6 +160,59 @@ class InternetArchiveProviderTest {
             .contains("q=collection:softwarelibrary_msdos_games AND mediatype:software"))
         assertThrows(IllegalArgumentException::class.java) {
             provider.browseCollection("games OR mediatype:audio", "", 1, 10, null)
+        }
+    }
+
+    @Test
+    fun restrictedItemsAreFilteredBeforePaginationForEveryScope() {
+        val requests = mutableListOf<URL>()
+        val provider = InternetArchiveProvider { url ->
+            requests += url
+            FakeConnection(url, 200, """{"response":{"numFound":201,"docs":[
+                {"identifier":"unknown-rights","title":"Game","mediatype":"software"}
+            ]}}""")
+        }
+        assertEquals("softwarelibrary_msdos_games", InternetArchiveProvider.DEFAULT_COLLECTION)
+        val first = provider.browseCollection(InternetArchiveProvider.DEFAULT_COLLECTION, "", 1, 100, null)
+        val second = provider.browseCollection("another_collection", "game", 2, 100, 1991)
+        val all = provider.browseCollection(provider.collectionScope(""), "", 3, 100, null)
+        assertEquals(201, first.totalResults)
+        assertEquals("unknown-rights", first.entries.single().id)
+        assertEquals(2, second.page)
+        assertEquals(3, all.page)
+        requests.forEachIndexed { index, url ->
+            val query = URLDecoder.decode(url.query, StandardCharsets.UTF_8.name())
+            assertTrue(query.contains("page=${index + 1}"))
+            assertTrue(query.contains("rows=100"))
+            assertTrue(query.contains("AND NOT (access-restricted-item:true OR access-restricted-item:1"))
+            assertTrue(query.contains("nodownload:true"))
+            assertTrue(query.contains("is_dark:true"))
+            assertTrue(query.contains("is_restricted:true"))
+            assertTrue(query.contains("fl[]=access-restricted-item"))
+        }
+        assertTrue(URLDecoder.decode(requests[0].query, StandardCharsets.UTF_8.name())
+            .contains("collection:softwarelibrary_msdos_games"))
+        assertTrue(URLDecoder.decode(requests[1].query, StandardCharsets.UTF_8.name())
+            .contains("collection:another_collection"))
+    }
+
+    @Test
+    fun rejectsRestrictedSearchResultsIfArchiveReturnsThemDespiteFilter() {
+        for ((key, value) in listOf(
+            "access-restricted-item" to "\"true\"",
+            "nodownload" to "1",
+            "is_dark" to "true",
+            "is_restricted" to "[\"false\",\"1\"]"
+        )) {
+            val provider = InternetArchiveProvider { url ->
+                FakeConnection(url, 200, """{"response":{"numFound":1,"docs":[
+                    {"identifier":"restricted","mediatype":"software","$key":$value}
+                ]}}""")
+            }
+            val error = assertThrows(IOException::class.java) {
+                provider.browseCollection(null, "", 1, 100, null)
+            }
+            assertTrue(error.message.orEmpty().contains("restricted item"))
         }
     }
 

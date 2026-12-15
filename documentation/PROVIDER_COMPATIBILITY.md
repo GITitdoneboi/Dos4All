@@ -18,9 +18,13 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
 
 ### Product implications
 
-- Internet Archive browse defaults to all software collections, sorted by
-  download count. A collection identifier or `archive.org/details/` URL still
-  narrows results. Title, newest, and year sorts are also available. Cards use
+- Internet Archive browse defaults to `softwarelibrary_msdos_games`, sorted by
+  download count. A different collection identifier or `archive.org/details/`
+  URL changes scope; an empty field searches all software collections. Search
+  excludes indexed item-level access restrictions before pagination. File-level
+  restrictions or changes not represented in the index are checked when an
+  item is opened and cannot reliably be hidden in advance. Title, newest, and
+  year sorts are also available. Cards use
   public screenshot-named files from item metadata when available, otherwise
   a neutral fallback; thumbnails are cached separately from game data.
   Records can also be inspected for local play.

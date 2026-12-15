@@ -22,6 +22,8 @@ data class ClassicDosLaunch(
     val batchStartup: Boolean
 )
 
+internal data class ThumbnailDownload(val bytes: ByteArray, val expiresAt: Long?)
+
 class UnsupportedOnlineGameException(message: String) : IOException(message)
 
 /** Reads the published online-game list and js-dos 6 player pages from RGB Classic Games. */
@@ -37,12 +39,30 @@ internal class ClassicDosGamesCatalog(
     fun fetchLaunch(game: ClassicDosGame): ClassicDosLaunch =
         parsePlayerPage(game.playerPageUrl, fetch(game.playerPageUrl, MAX_PAGE_BYTES).decodeToString())
 
-    fun fetchThumbnail(url: String): ByteArray = fetch(url, MAX_THUMBNAIL_BYTES)
+    fun fetchThumbnail(url: String): ThumbnailDownload {
+        var expiresAt: Long? = null
+        val bytes = fetch(url, MAX_THUMBNAIL_BYTES, onHeaders = { connection ->
+            val now = System.currentTimeMillis()
+            val expiresHeader = connection.getHeaderFieldDate("Expires", -1)
+            val dateHeader = connection.getHeaderFieldDate("Date", now)
+            val lifetime = thumbnailCacheLifetime(
+                connection.getHeaderField("Cache-Control"),
+                connection.getHeaderField("Pragma"),
+                connection.getHeaderField("Age"),
+                expiresHeader,
+                dateHeader,
+                now
+            )
+            expiresAt = lifetime?.let { now + it }
+        })
+        return ThumbnailDownload(bytes, expiresAt)
+    }
 
     private fun fetch(
         url: String,
         maxBytes: Int,
-        onProgress: (loaded: Long, total: Long) -> Unit = { _, _ -> }
+        onProgress: (loaded: Long, total: Long) -> Unit = { _, _ -> },
+        onHeaders: (HttpURLConnection) -> Unit = {}
     ): ByteArray {
         if (!ClassicDosGamesProvider.isAllowedPageUrl(url)) throw IOException("Blocked non-provider URL")
         val connection = connectionFactory(URL(url)).apply {
@@ -56,6 +76,7 @@ internal class ClassicDosGamesCatalog(
             if (connection.responseCode !in 200..299) {
                 throw IOException("RGB Classic Games returned HTTP ${connection.responseCode}")
             }
+            onHeaders(connection)
             val total = connection.contentLengthLong
             val output = ByteArrayOutputStream()
             onProgress(0, total)
@@ -76,8 +97,32 @@ internal class ClassicDosGamesCatalog(
     }
 
     companion object {
+        private const val MAX_THUMBNAIL_AGE_MS = 7L * 24 * 60 * 60 * 1000
         private const val MAX_PAGE_BYTES = 2 * 1024 * 1024
         private const val MAX_THUMBNAIL_BYTES = 1024 * 1024
+
+        internal fun thumbnailCacheLifetime(
+            cacheControl: String?, pragma: String?, age: String?,
+            expires: Long, date: Long, now: Long
+        ): Long? {
+            val directives = cacheControl?.split(',')?.map { it.trim().lowercase() } ?: emptyList()
+            if (directives.any { it.substringBefore('=').trim() in setOf("no-store", "no-cache") } ||
+                (cacheControl == null && pragma?.contains("no-cache", ignoreCase = true) == true)) return null
+            val maxAge = directives.firstOrNull { it.substringBefore('=').trim() == "max-age" }
+            val freshness = if (maxAge != null) {
+                val seconds = maxAge.substringAfter('=', "").trim().trim('"').toLongOrNull() ?: return null
+                if (seconds <= 0) return null
+                seconds.coerceAtMost(MAX_THUMBNAIL_AGE_MS / 1000) * 1000
+            } else {
+                if (expires < 0 || expires <= date) return null
+                (expires - date).coerceAtMost(MAX_THUMBNAIL_AGE_MS)
+            }
+            val ageSeconds = age?.trim()?.toLongOrNull() ?: 0
+            if (ageSeconds < 0) return null
+            val apparentAge = (now - date).coerceAtLeast(0)
+            val currentAge = maxOf(apparentAge, ageSeconds.coerceAtMost(MAX_THUMBNAIL_AGE_MS / 1000) * 1000)
+            return (freshness - currentAge).takeIf { it > 0 }
+        }
         private val figurePattern = Regex("""<figure class="thumbnail">([\s\S]*?)</figure>""")
         private val gameLinkPattern = Regex("""<a href="([^"]+)" class="([^"]*)">\s*<img src="([^"]+)"""")
         private val captionPattern = Regex("""<figcaption>\s*<a [^>]*>([^<]+)</a>""")

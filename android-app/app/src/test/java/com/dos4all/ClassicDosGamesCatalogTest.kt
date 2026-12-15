@@ -4,11 +4,27 @@ import com.dos4all.providers.ClassicDosGamesCatalog
 import com.dos4all.providers.UnsupportedOnlineGameException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ClassicDosGamesCatalogTest {
+    @Test
+    fun thumbnailCacheRespectsProviderFreshnessAndNoStore() {
+        val now = 1_000_000L
+        fun lifetime(control: String?, pragma: String? = null, age: String? = null, expires: Long = -1) =
+            ClassicDosGamesCatalog.thumbnailCacheLifetime(control, pragma, age, expires, now, now)
+        assertEquals(7L * 24 * 60 * 60 * 1000, lifetime("public, max-age=2592000"))
+        assertEquals(30_000L, lifetime("max-age=60", age = "30"))
+        assertEquals(20_000L, lifetime(null, expires = now + 20_000))
+        assertNull(lifetime("no-store, max-age=100"))
+        assertNull(lifetime("no-cache, max-age=100"))
+        assertNull(lifetime("max-age=0"))
+        assertNull(lifetime(null, pragma = "no-cache", expires = now + 20_000))
+        assertNull(lifetime(null))
+    }
+
     @Test
     fun parsesThumbnailCatalogIntoLauncherEntries() {
         val html = """

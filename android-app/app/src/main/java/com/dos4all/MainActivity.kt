@@ -50,6 +50,7 @@ import android.util.LruCache
 import android.widget.ImageView
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
@@ -92,8 +93,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private val classicSearchRefresh = Runnable { showClassicGames() }
     private var classicLoadGeneration = 0
     private val thumbnailExecutor = Executors.newFixedThreadPool(4)
-    private val thumbnailCache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    private lateinit var thumbnailDiskCache: ThumbnailDiskCache
+    private data class ThumbnailMemoryEntry(val bitmap: Bitmap, val expiresAt: Long)
+    private val thumbnailCache = object : LruCache<String, ThumbnailMemoryEntry>(16 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ThumbnailMemoryEntry) = value.bitmap.byteCount
     }
     private var importMessage: TextView? = null
     private var currentArchiveQuery = ""
@@ -105,6 +108,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         super.onCreate(savedInstanceState)
         library = LocalGameLibrary(this)
         activityState = LibraryActivityStateStore(this)
+        thumbnailDiskCache = ThumbnailDiskCache(File(cacheDir, "classic-thumbnails"))
         bundleDirectory = File(filesDir, "game-bundles").apply {
             if (!exists() && !mkdirs()) error("Could not create private game storage")
         }
@@ -805,19 +809,55 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun loadThumbnail(url: String, target: ImageView) {
         target.tag = url
-        thumbnailCache.get(url)?.let {
-            target.setImageBitmap(it)
-            return
+        thumbnailCache.get(url)?.let { entry ->
+            if (entry.expiresAt > System.currentTimeMillis()) {
+                target.setImageBitmap(entry.bitmap)
+                return
+            }
+            thumbnailCache.remove(url)
         }
         val targetWidth = target.width.takeIf { it > 0 } ?: classicCardWidth
         try {
             thumbnailExecutor.execute {
-                val bitmap = try {
-                    decodeThumbnail(classicCatalog.fetchThumbnail(url), targetWidth)
-                } catch (_: Exception) {
+                val result = try {
+                    val cached = try {
+                        thumbnailDiskCache.get(url)
+                    } catch (error: IOException) {
+                        Log.w("Dos4All", "Could not read cached thumbnail", error)
+                        null
+                    }
+                    val cachedBitmap = cached?.let { decodeThumbnail(it.bytes, targetWidth) }
+                    if (cached != null && cachedBitmap == null) {
+                        try {
+                            thumbnailDiskCache.remove(url)
+                        } catch (error: IOException) {
+                            Log.w("Dos4All", "Could not remove invalid cached thumbnail", error)
+                        }
+                    }
+                    if (cached != null && cachedBitmap != null) {
+                        cachedBitmap to cached.expiresAt
+                    } else {
+                        val download = classicCatalog.fetchThumbnail(url)
+                        val decoded = decodeThumbnail(download.bytes, targetWidth)
+                            ?: throw IOException("Provider thumbnail is not a supported image")
+                        val remaining = download.expiresAt?.minus(System.currentTimeMillis()) ?: 0
+                        if (remaining > 0) {
+                            try {
+                                thumbnailDiskCache.put(url, download.bytes, remaining)
+                            } catch (error: IOException) {
+                                Log.w("Dos4All", "Could not cache thumbnail", error)
+                            }
+                        }
+                        decoded to download.expiresAt
+                    }
+                } catch (error: IOException) {
+                    Log.w("Dos4All", "Could not load provider thumbnail", error)
                     null
                 } ?: return@execute
-                thumbnailCache.put(url, bitmap)
+                val (bitmap, expiresAt) = result
+                if (expiresAt != null && expiresAt > System.currentTimeMillis()) {
+                    thumbnailCache.put(url, ThumbnailMemoryEntry(bitmap, expiresAt))
+                }
                 runOnUiThread { if (target.tag == url) target.setImageBitmap(bitmap) }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {

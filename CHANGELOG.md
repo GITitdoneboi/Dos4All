@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Cache RGB Classic Games thumbnails in a bounded, seven-day Android cache,
+  separate from game bundles and saves.
 - Hide gameplay chrome after five seconds without touchscreen input and resize
   the game into the available space at its native frame aspect ratio. A touch
   brings controls back after release without consuming it; Dos4All menus stay

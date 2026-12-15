@@ -5,6 +5,50 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Native audio rates / MCB policy boundary:** The pinned `dosbox.cpp`
+registers 49716 Hz for both the mixer and OPL. The actual compiled
+`native/jsdos/dosbox/jsdos-mixer.cpp` reads the configured mixer rate and
+reports it unchanged to the worker; the packaged worklet resamples that
+source clock to the Android audio output clock. Translation now preserves
+all eight declared native mixer/OPL rates, without replacing 49716 with
+44100 or 48000. The same source inspection found fixed 2048-frame streaming
+blocks, not a configurable desktop audio device: other `mixer.blocksize`
+values are now explicitly rejected instead of being accepted but unused.
+
+The actual source configurations include 537 mixer-rate requests for 49716,
+546 OPL-rate requests for 49716, and 705 `mcb_fault_strategy=deny` requests.
+Staging 0.81.1's `deny` policy is not equivalent to this backend's fixed MCB
+checks, particularly upper-memory process cleanup and coalescing. It remains
+rejected with an explicit capability explanation; no memory-fault policy is
+silently discarded. Supporting it properly would require separate backend
+work, not an allow-list alias.
+
+The full 7,666-config structural audit now reaches named-file lookup for
+3,783 configs, up from 3,781; no previously eligible config regressed.
+Removing a first blocker is not a successful import: most affected
+high-rate configs next require external SoundFonts/MIDI/GUS or another
+unsupported feature. Current leading first blockers include external
+SoundFont (740), MCB `deny` (700), MT-32 MIDI (655) and GUS (357).
+
+Both newly eligible games, Flash Facts Add Subtract (1993) and Flash Facts
+Drill (1994), were acquired through the public Archive item API, matched to
+their exact source configurations and verified against provider size/SHA-1.
+The production translator/writer preserved `rate=49716`; both packaged
+workers reached their information/registration screens, reported 49716 Hz,
+and kept their expected FLASH1/FLASH executables running without panic.
+These are startup observations, not sustained gameplay or audible-device
+quality checks. Game data and screenshots remain session-only.
+
+On the Windows-hosted API 35 x86_64 emulator (Android Emulator 37.3.10.0,
+SwiftShader, Vulkan disabled), synthetic packaged-worker tones reported
+49716 Hz and measured approximately 436.56 Hz for the PC-speaker tone and
+440.02 Hz for the OPL tone (420-460 Hz acceptance range). Five-second
+packet-window throughput was approximately 50,154 and 50,276 samples/second,
+within the existing 6% clock tolerance. Worklet simulation also resampled
+49716 to 48000 with no underruns or pitch drift outside its tolerance.
+These checks use emulators 8.5.3 with the existing audio/aspect patches;
+they are not physical Retroid measurements or compilation-based benchmarks.
+
 **eXoDOS startup/config audit:** Inspected all 7,666 primary `dosbox.conf`
 files in the acquired metadata snapshot. Collection-root mounts and game
 mounts without a subsequent `cd` now resolve the explicitly named executable

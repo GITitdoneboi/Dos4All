@@ -29,21 +29,35 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   have literal DOS-name arguments, but not shell operators, environment
   expansion, traversal or missing external helpers.
 - Additional eXoDOS settings preserve native CGA/EGA/Tandy/PCjr and supported
-  SVGA modes, CPU cycle-step values, XMS/EMS/UMB booleans, mixer block sizes
-  and Sound Blaster IRQs. Recognized desktop SDL resolution, renderer,
+  SVGA modes, CPU cycle-step values, XMS/EMS/UMB booleans and Sound Blaster
+  IRQs. Mixer and OPL sample rates retain the native values 8000, 11025,
+  16000, 22050, 32000, 44100, 48000 and 49716; 49716 is not replaced with
+  44100 or 48000. The packaged js-dos mixer uses fixed 2048-frame blocks:
+  only a matching `mixer.blocksize=2048` is accepted, not unused desktop
+  device block sizes. Recognized desktop SDL resolution, renderer,
   fullscreen, input-lock/scancode and priority preferences are omitted:
   Android/js-dos manages those desktop concerns. Empty `[pci]` markers
   require no translation; actual Voodoo settings are still rejected.
   Startup `echo off`, `echo.` and `cls` are accepted before the program.
 - A structural audit inspected all 7,666 primary configs in the acquired
   metadata snapshot. After the mount fixes, the expanded setting allow-list
-  increased configs reaching named executable lookup from 3,479 to 3,781.
+  and native audio-rate support increased configs reaching named executable
+  lookup from 3,479 to 3,783 (3,781 before the audio-rate change).
   This used an empty game archive: it measures config eligibility, not
   successful imports or game compatibility. Remaining blockers include
   foreign `mcb_fault_strategy`, external MIDI/SoundFont/GUS requirements,
   unsupported audio settings, dynamic CPU cores, network startup, disk
   images and unavailable helpers. Actual sampled startup observations are
   recorded in `PROGRESS.md`.
+- `dosbox.mcb_fault_strategy` remains unsupported, including `deny`.
+  [DOSBox Staging 0.81.1](https://raw.githubusercontent.com/dosbox-staging/dosbox-staging/v0.81.1/src/dos/dos_memory.cpp)
+  triages conventional and upper-memory MCB corruption according to this
+  policy. The pinned DOSBox has different fixed checks: for example,
+  its upper-memory process cleanup stops on a non-middle block, whereas
+  Staging validates the block and exits under `deny`. Its coalescing
+  validation also occurs at different points. Dropping the setting would
+  not implement the requested policy; no repair/report/allow behavior is
+  invented or silently substituted.
 - eXoDOS CPU cycles accept `auto`, bare `max`, or a fixed value from 1 to
   100000. `max` retains DOSBox's adaptive maximum-cycle mode; it is not
   silently converted to `auto` or a fixed speed.

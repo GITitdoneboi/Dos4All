@@ -48,7 +48,7 @@ test("worklet buffer target follows output latency with sensible bounds", async 
   }
 });
 
-for (const sourceRate of [22050, 44100, 48000]) {
+for (const sourceRate of [22050, 44100, 48000, 49716]) {
 test(`worklet handles bursty output at ${sourceRate} Hz without pitch drift or underruns`, async () => {
   const source = await workletSource();
   const code = source.match(/export const audioWorkletCode = `([\s\S]*?)`;/)?.[1];

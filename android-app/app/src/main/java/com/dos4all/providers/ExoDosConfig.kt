@@ -10,6 +10,7 @@ internal object ExoDosConfig {
     private val call = Regex("^call\\s+([A-Za-z0-9_+\\$~-]{1,8}(?:\\.(?:bat|exe|com))?)$", RegexOption.IGNORE_CASE)
     private val machines = setOf("svga_s3", "cga", "tandy", "pcjr", "ega", "hercules",
         "svga_et3000", "svga_et4000", "svga_paradise", "vesa_nolfb", "vesa_oldvbe", "vgaonly")
+    private val sampleRates = setOf("8000", "11025", "16000", "22050", "32000", "44100", "48000", "49716")
 
     fun translate(directory: String, configuration: String, zip: ZipFile): String {
         fun unsupported(reason: String): Nothing = throw IOException("Unsupported eXoDOS configuration: $reason")
@@ -53,6 +54,10 @@ internal object ExoDosConfig {
                 "sdl.mapperfile" -> value == "mapper.map"
                 "dosbox.machine" -> value in machines
                 "dosbox.memsize" -> value.toIntOrNull()?.let { it in 1..64 } == true
+                "dosbox.mcb_fault_strategy" -> unsupported(
+                    "dosbox.mcb_fault_strategy=$value requires a DOSBox Staging memory-fault policy; " +
+                        "the packaged backend has different fixed checks"
+                )
                 "render.aspect" -> value in setOf("true", "false")
                 "render.scaler" -> value == "normal2x"
                 "cpu.core" -> value in setOf("auto", "normal", "simple")
@@ -61,7 +66,8 @@ internal object ExoDosConfig {
                     value.toIntOrNull()?.let { it in 1..100000 } == true
                 "cpu.cycleup", "cpu.cycledown" -> value.toIntOrNull()?.let { it in 1..100000 } == true
                 "mixer.prebuffer" -> value.toIntOrNull()?.let { it in 0..100 } == true
-                "mixer.blocksize" -> value in setOf("256", "512", "1024", "2048", "4096", "8192")
+                "mixer.rate", "sblaster.oplrate" -> value in sampleRates
+                "mixer.blocksize" -> value == "2048"
                 "sblaster.irq" -> value in setOf("3", "5", "7", "9", "10", "11", "12")
                 "joystick.timed" -> value in setOf("true", "false")
                 "dos.xms", "dos.ems", "dos.umb" -> value in setOf("true", "false")

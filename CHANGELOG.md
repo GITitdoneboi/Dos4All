@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Preserve native eXoDOS mixer/OPL sample rates, including 49716 Hz,
+  with packaged-worker PC-speaker/OPL pitch and worklet-resampling checks.
+  Explain unsupported DOSBox Staging MCB fault policies explicitly.
+- Accept only the packaged mixer's actual fixed 2048-frame block size,
+  rather than claiming to apply other desktop audio device block sizes.
 - Resolve supported eXoDOS collection/game mounts against the named startup
   executable, including game mounts without `cd`, explicit extensions and
   validated batch commands with literal arguments. Keep true ambiguity and

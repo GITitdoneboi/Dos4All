@@ -167,6 +167,52 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun preservesNativeMixerAndOplRatesWithoutDowngradingThem() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                for (rate in listOf(8000, 11025, 16000, 22050, 32000, 44100, 48000, 49716)) {
+                    val actual = ExoDosProvider.translateConfig(
+                        "GAME", config.replace("prebuffer=20", "rate=$rate\nprebuffer=20")
+                            .replace("[autoexec]", "[sblaster]\noplrate=$rate\n[autoexec]"), input
+                    )
+                    assertTrue(actual.contains("[mixer]\nrate=$rate\nprebuffer=20\n"))
+                    assertTrue(actual.contains("[sblaster]\noplrate=$rate\n"))
+                }
+                for (rate in listOf("0", "4800", "497160", "49716 garbage")) {
+                    for (setting in listOf("[mixer]\nrate=$rate", "[sblaster]\noplrate=$rate")) {
+                        assertThrows(IOException::class.java) {
+                            ExoDosProvider.translateConfig(
+                                "GAME", "$setting\n[autoexec]\nmount c .\\eXoDOS\\GAME\nc:\nRUN", input
+                            )
+                        }
+                    }
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun doesNotSilentlyDiscardForeignMcbFaultPolicies() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                for (policy in listOf("deny", "repair", "report", "allow")) {
+                    val error = assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig(
+                            "GAME", config.replace("memsize=16", "memsize=16\nmcb_fault_strategy=$policy"), input
+                        )
+                    }
+                    assertTrue(error.message!!.contains("dosbox.mcb_fault_strategy=$policy"))
+                    assertTrue(error.message!!.contains("requires a DOSBox Staging memory-fault policy"))
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun preservesSupportedMachineAndMemorySettingsAndHandlesDesktopOnlyPreferences() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         try {
@@ -195,13 +241,14 @@ class ExoDosProviderTest {
         }
     }
 
-    @Test fun rejectsActiveVoodooAndInvalidAdditionalPreferencesAndHardwareValues() {
+    @Test fun rejectsActiveVoodooAndUnsupportedAdditionalPreferencesAndHardwareValues() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         try {
             ZipFile(game).use { input ->
                 for (setting in listOf(
                     "[pci]\nvoodoo=opengl", "[sdl]\ntexture_renderer=unknown",
-                    "[mixer]\nblocksize=42", "[dos]\numb=auto", "[sblaster]\nirq=17",
+                    "[mixer]\nblocksize=42", "[mixer]\nblocksize=1024", "[mixer]\nblocksize=4096",
+                    "[dos]\numb=auto", "[sblaster]\nirq=17",
                     "[sdl]\npriority=higher garbage", "[sdl]\npriority=higher,,higher"
                 )) {
                     val minimal = "$setting\n[autoexec]\nmount c .\\eXoDOS\\GAME\nc:\nRUN"

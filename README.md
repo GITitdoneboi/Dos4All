@@ -28,7 +28,7 @@ player page, fetches the published archive for the current session, and starts
 it in the local player using the page's startup settings, without the site
 interface. Games using the site's Windows (Boxedwine) player or without a
 compatible js-dos page show a clear unsupported message. Online play requires
-internet and does not yet save progress.
+internet. DOS save files stay on the device; emulator save states are not provided.
 The local collection also has favorites, recent
 games, title search, sorting, and random play. Real-game validation remains in
 progress. A synthetic bundle has been imported and launched offline in the

@@ -543,6 +543,26 @@ async function saveOperation(mode, key, value) {
   });
 }
 
+async function flushSaves() {
+  if (!dosPlayer || hostedSession) return { ok: true, skipped: true };
+  const status = document.getElementById("save-status");
+  try {
+    const saved = await dosPlayer.save();
+    if (status) {
+      status.textContent = saved
+        ? "Game files saved. This is not an emulator save state."
+        : "No pending game-file changes.";
+    }
+    return { ok: true, saved: Boolean(saved) };
+  } catch (error) {
+    const message = error?.message || "Could not save game files.";
+    if (status) status.textContent = message;
+    window.Dos4All?.reportSaveFailure?.(message);
+    console.error("Dos4All save failed", error);
+    return { ok: false, message };
+  }
+}
+
 async function stop(keepLoading = false) {
   const generation = ++launchGeneration;
   firstPictureVisible = false;
@@ -552,7 +572,16 @@ async function stop(keepLoading = false) {
   hideDirectTouch();
   if (dosPlayer) {
     const current = dosPlayer;
+    const persistFiles = !hostedSession;
     dosPlayer = null;
+    if (persistFiles) {
+      try {
+        await current.save();
+      } catch (error) {
+        window.Dos4All?.reportSaveFailure?.(error?.message || "Could not save game files.");
+        console.error("Dos4All save failed", error);
+      }
+    }
     await current.stop();
   }
   if (generation !== launchGeneration) return false;
@@ -565,7 +594,7 @@ async function stop(keepLoading = false) {
   hostedSession = false;
   document.getElementById("save-button").hidden = false;
   document.getElementById("save-explanation").textContent =
-    "Game files are saved separately from the imported bundle.";
+    "DOS game files are saved on this device, separately from the installed copy. Emulator save states are not provided.";
   gamepadMapping = null;
   gameControlProfile = null;
   gameControlError = "";
@@ -593,6 +622,7 @@ function setPaused(value) {
     document.getElementById("gamepad-menu").hidden = true;
   }
   dosPlayer.setPaused(paused);
+  if (paused) void flushSaves();
   document.getElementById("pause-menu").hidden = !paused;
   document.getElementById("pause-button").textContent = paused ? "Resume" : "Pause";
   updateOverlayVisibility();
@@ -684,8 +714,10 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
     throw new Error("The packaged js-dos runtime is unavailable.");
   }
   const parsed = new URL(bundleUrl, location.origin);
-  const allowedPath = dosboxConf === null ? "/bundles/" : "/hosted/";
-  if (parsed.origin !== location.origin || !parsed.pathname.startsWith(allowedPath)) {
+  const allowedPath = dosboxConf === null
+    ? ["/bundles/", "/installed/", "/sessions/"]
+    : ["/hosted/"];
+  if (parsed.origin !== location.origin || !allowedPath.some((root) => parsed.pathname.startsWith(root))) {
     throw new Error("The selected bundle is outside the local library.");
   }
 
@@ -841,5 +873,12 @@ window.Dos4AllPlayer = {
   },
   saveProgress() {
     return saveProgress();
+  },
+  flushSaves() {
+    return flushSaves();
   }
 };
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) void flushSaves();
+});

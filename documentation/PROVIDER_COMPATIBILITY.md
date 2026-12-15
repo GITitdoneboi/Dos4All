@@ -32,8 +32,10 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
 - The user identified RGB Classic Games as their site and requested a test.
   Its published online catalog opens in a separate online WebView. The Alien
   Carnage action fetches the published ZIP for a session and uses the supplied
-  startup settings in the locally packaged player; it does not add the game
-  to the offline library or persist online-session saves.
+  startup settings in the locally packaged player. Save to device keeps a
+  local `.jsdos` for the Installed filter. DOS file changes are stored by
+  stable game id and are not deleted with the installed copy. Emulator save
+  states are not provided, and physical save/reload is not yet verified.
 - Keep DOS.Zone, ClassicReload, and PlayDOSGames as
   link-only providers until their supported API, integration terms, and content
   rights are established. Do not replace missing APIs with scraping.

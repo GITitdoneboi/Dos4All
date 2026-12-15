@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Add an Installed library filter. Supported Internet Archive and RGB Classic
+  Games releases can be saved as local `.jsdos` bundles and launched later
+  without fetching provider metadata. Removing an installed copy does not
+  delete DOS save files. Incomplete, cancelled, and failed installs are not
+  listed as playable.
+- Persist DOS in-game file changes for local, installed, and provider sessions
+  under the stable game id. Saves flush on pause, backgrounding, and exit.
+  Emulator save states are not provided. Physical save/reload is not yet
+  verified.
 - Remove the Internet Archive curated rights allowlist and rights warning.
   Public DOSBox ZIP items with a supported startup command can be acquired.
   Restricted, oversized, ambiguous, and unsupported items are still rejected.

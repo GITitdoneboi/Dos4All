@@ -61,6 +61,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var home: View
     private lateinit var player: android.webkit.WebView
     private lateinit var library: LocalGameLibrary
+    private lateinit var installedGames: InstalledGameLibrary
+    private lateinit var installedDirectory: File
+    private lateinit var sessionDirectory: File
+    private lateinit var installedInstaller: InstalledGameInstaller
     private lateinit var bundleDirectory: File
     private lateinit var archiveQuery: EditText
     private lateinit var archiveYear: EditText
@@ -83,6 +87,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     @Volatile private var hostedArchive: ByteArray? = null
     @Volatile private var hostedArchiveName: String? = null
     private var pendingHostedLaunch: HostedLaunch? = null
+    private var pendingInstalled: InstalledGame? = null
+    private var activeInstalled: InstalledGame? = null
+    private var installGeneration = 0
+    private var pendingSaveFailure: String? = null
     private var activeHostedGame = false
     private var pendingHostedGame = false
     private var hostedLoadGeneration = 0
@@ -112,6 +120,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         library = LocalGameLibrary(this)
+        installedGames = InstalledGameLibrary(this)
+        installedDirectory = File(filesDir, "installed-games").apply {
+            if (!exists() && !mkdirs()) error("Could not create installed game storage")
+        }
+        sessionDirectory = File(cacheDir, "session-bundles").apply {
+            if (!exists() && !mkdirs()) error("Could not create session storage")
+        }
+        installedInstaller = InstalledGameInstaller(installedDirectory, installedGames)
         activityState = LibraryActivityStateStore(this)
         thumbnailDiskCache = ThumbnailDiskCache(File(cacheDir, "classic-thumbnails"))
         bundleDirectory = File(filesDir, "game-bundles").apply {
@@ -137,6 +153,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         classicLoadGeneration++
         thumbnailExecutor.shutdownNow()
         hostedLoadGeneration++
+        installGeneration++
         hostedArchive = null
         if (::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
@@ -325,7 +342,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
         column.addView(text("YOUR LIBRARY", 12f, 0xFF75D6C1.toInt(), bold = true))
         importMessage = text(
-            "Complete local .jsdos bundles stay on this device.",
+            "Imported bundles and saved provider games stay on this device. DOS save files are kept if you remove a game.",
             14f,
             0xFF8F9AAA.toInt()
         )
@@ -362,7 +379,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
         val randomButton = button("Random")
         randomButton.setOnClickListener {
-            if (visibleGames.isEmpty()) {
+            if (libraryFilter == LibraryFilter.INSTALLED) {
+                val installed = visibleInstalled()
+                if (installed.isEmpty()) {
+                    AlertDialog.Builder(this)
+                        .setMessage("No installed games match the current search.")
+                        .setPositiveButton("OK", null)
+                        .show()
+                } else {
+                    playInstalled(installed.random())
+                }
+            } else if (visibleGames.isEmpty()) {
                 AlertDialog.Builder(this)
                     .setMessage("No games match the current library filters.")
                     .setPositiveButton("OK", null)
@@ -417,6 +444,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 "/bundles/",
                 WebViewAssetLoader.InternalStoragePathHandler(this, bundleDirectory)
             )
+            .addPathHandler(
+                "/installed/",
+                WebViewAssetLoader.InternalStoragePathHandler(this, installedDirectory)
+            )
+            .addPathHandler(
+                "/sessions/",
+                WebViewAssetLoader.InternalStoragePathHandler(this, sessionDirectory)
+            )
             .build()
         return android.webkit.WebView(this).apply {
             setBackgroundColor(0xFF11151C.toInt())
@@ -460,6 +495,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         playerReady = true
                         if (defaultGamepadSettingsOpen) openDefaultGamepadSettings()
                         pendingGame?.let(::launchPendingGame)
+                        pendingInstalled?.let(::launchPendingInstalled)
                         if (pendingHostedGame) launchPendingHostedGame()
                     }
                 }
@@ -472,9 +508,26 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         player.evaluateJavascript("window.Dos4AllPlayer?.openDefaultGamepadSettings()", null)
     }
 
+    private fun visibleInstalled(): List<InstalledGame> {
+        val games = try {
+            installedGames.all()
+        } catch (e: Exception) {
+            showError("Could not read installed games", e)
+            return emptyList()
+        }
+        return games.filter { it.title.contains(libraryQuery.text.toString().trim(), ignoreCase = true) }
+            .let { matches ->
+                if (alphabeticalSort) matches.sortedBy { it.title.lowercase() } else matches
+            }
+    }
+
     private fun refreshLibrary() {
         localGames.removeAllViews()
         visibleGames = emptyList()
+        if (libraryFilter == LibraryFilter.INSTALLED) {
+            showInstalledGames()
+            return
+        }
         val games = try {
             library.all()
         } catch (e: Exception) {
@@ -493,6 +546,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             LibraryFilter.RECENT -> state.recentIds.mapNotNull { id ->
                 games.firstOrNull { it.id == id }
             }
+            LibraryFilter.INSTALLED -> emptyList()
         }.filter { it.title.contains(libraryQuery.text.toString().trim(), ignoreCase = true) }
         val orderedGames = if (alphabeticalSort) {
             displayedGames.sortedBy { it.title.lowercase() }
@@ -517,6 +571,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     LibraryFilter.ALL -> "No games yet."
                     LibraryFilter.FAVORITES -> "No favorites yet. Mark a game to keep it here."
                     LibraryFilter.RECENT -> "Recently played games will appear here."
+                    LibraryFilter.INSTALLED -> "No installed games yet."
                 }
             }
             localGames.addView(text(emptyMessage, 15f, 0xFFD4DAE3.toInt()), margin(top = 8))
@@ -758,11 +813,23 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                             .setTitle("Play ${entry.title}")
                             .setMessage(
                                 "Source: Internet Archive\n\n" +
-                                    "This archive is cached separately from your saves. " +
-                                    "Internet is required to verify the release. Saving progress in this " +
-                                    "online archive mode is not yet supported."
+                                    "Play uses the local player. DOS save files are stored on this device " +
+                                    "and kept if you remove the installed copy. Emulator save states are not provided. " +
+                                    "Save to device to launch later without fetching this release again."
                             )
                             .setNegativeButton("Cancel", null)
+                            .setNeutralButton("Save to device") { _, _ ->
+                                installProviderGame(
+                                    "internet-archive:${result.release.identifier}",
+                                    entry.title,
+                                    "Internet Archive"
+                                ) { onProgress ->
+                                    ProviderPackage(
+                                        ArchiveReleaseLoader(cacheDir).load(result.release, onProgress),
+                                        result.release.dosboxConf
+                                    )
+                                }
+                            }
                             .setPositiveButton("Play") { _, _ -> playArchiveRelease(entry, result.release) }
                             .show()
                     }
@@ -800,18 +867,18 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         }
                     }
                 }
+                val staged = SessionBundleStaging(sessionDirectory).stage(
+                    bytes,
+                    release.dosboxConf,
+                    "session-$generation.jsdos"
+                )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
-                        hostedArchiveName = "archive-${generation}.zip"
-                        hostedArchive = bytes
-                        pendingHostedLaunch = HostedLaunch(
-                            archiveName = hostedArchiveName!!,
-                            gameId = "internet-archive:${release.identifier}",
-                            title = title,
-                            dosboxConf = release.dosboxConf
+                        launchStagedSession(
+                            staged.name,
+                            "internet-archive:${release.identifier}",
+                            title
                         )
-                        pendingHostedGame = true
-                        if (playerReady) launchPendingHostedGame()
                     }
                 }
             } catch (error: Exception) {
@@ -855,6 +922,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         activeGame = game
         pendingGame = game
+        activeInstalled = null
+        pendingInstalled = null
+        activeHostedGame = false
         home.visibility = View.GONE
         player.visibility = View.VISIBLE
         applyImmersiveMode(true)
@@ -960,6 +1030,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             ellipsize = TextUtils.TruncateAt.END
         }, margin(top = 6))
         card.addView(text("▶ Play · ${game.licenseClass}", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
+        val save = button("Save to device")
+        save.setOnClickListener { installClassicGame(game) }
+        card.addView(save, margin(top = 6))
         bindGridRightNavigation(classicGrid, card, card)
         return card
     }
@@ -1099,10 +1172,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         AlertDialog.Builder(this)
             .setTitle("Online play")
             .setMessage(
-                "Dos4All loads each game's original archive and startup settings from RGB Classic Games. " +
-                    "Internet is required, nothing is installed, and saving progress in this mode is not yet supported."
+                "Dos4All loads this game's archive and startup settings from RGB Classic Games into the local player. " +
+                    "DOS save files stay on this device and are kept if you remove an installed copy. " +
+                    "Emulator save states are not provided. Save to device to launch later without fetching the page again."
             )
             .setNegativeButton("Cancel", null)
+            .setNeutralButton("Save to device") { _, _ ->
+                preferences.edit().putBoolean(ONLINE_NOTICE_ACCEPTED, true).apply()
+                installClassicGame(game)
+            }
             .setPositiveButton("Play") { _, _ ->
                 preferences.edit().putBoolean(ONLINE_NOTICE_ACCEPTED, true).apply()
                 playClassicGame(game)
@@ -1138,18 +1216,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     }
                 }
                 timing("archive-downloaded ${bytes.size} bytes")
+                val staged = SessionBundleStaging(sessionDirectory).stage(
+                    bytes,
+                    launch.dosboxConf,
+                    "session-$generation.jsdos"
+                )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
-                        hostedArchiveName = "classic-${generation}.zip"
-                        hostedArchive = bytes
-                        pendingHostedLaunch = HostedLaunch(
-                            archiveName = hostedArchiveName!!,
-                            gameId = "classicdosgames:${game.id}",
-                            title = title,
-                            dosboxConf = launch.dosboxConf
-                        )
-                        pendingHostedGame = true
-                        if (playerReady) launchPendingHostedGame()
+                        launchStagedSession(staged.name, "classicdosgames:${game.id}", title)
                     }
                 }
             } catch (e: Exception) {
@@ -1192,6 +1266,212 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
     }
 
+    private data class ProviderPackage(val bytes: ByteArray, val dosboxConf: String)
+
+    private fun installClassicGame(game: ClassicDosGame) {
+        installProviderGame(
+            "classicdosgames:${game.id}",
+            game.title,
+            "RGB Classic Games"
+        ) { onProgress ->
+            val launch = classicCatalog.fetchLaunch(game)
+            ProviderPackage(
+                HostedArchiveLoader(cacheDir).load(launch.archiveUrl, onProgress = onProgress),
+                launch.dosboxConf
+            )
+        }
+    }
+
+    private fun installProviderGame(
+        id: String,
+        title: String,
+        sourceLabel: String,
+        load: ((Long, Long) -> Unit) -> ProviderPackage
+    ) {
+        val generation = ++installGeneration
+        val status = text("Preparing download…", 15f, 0xFFD4DAE3.toInt())
+        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+            addView(status)
+            addView(progress, margin(top = 12))
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Save $title")
+            .setView(column)
+            .setNegativeButton("Cancel") { _, _ -> installGeneration++ }
+            .setCancelable(false)
+            .create()
+        dialog.show()
+        Thread({
+            try {
+                var lastUpdate = 0L
+                val pack = load { loaded, total ->
+                    val now = SystemClock.elapsedRealtime()
+                    if (generation != installGeneration || (now - lastUpdate < 150 && loaded != total)) return@load
+                    lastUpdate = now
+                    runOnUiThread {
+                        if (generation != installGeneration) return@runOnUiThread
+                        status.text = "Downloading… " + formatTransfer(loaded, total)
+                        if (total > 0) {
+                            progress.isIndeterminate = false
+                            progress.max = 1000
+                            progress.progress = (loaded * 1000 / total).toInt()
+                        }
+                    }
+                }
+                if (generation != installGeneration) {
+                    runOnUiThread { if (dialog.isShowing) dialog.dismiss() }
+                    return@Thread
+                }
+                runOnUiThread {
+                    if (generation == installGeneration) status.text = "Writing the installed copy…"
+                }
+                if (generation != installGeneration) {
+                    runOnUiThread { if (dialog.isShowing) dialog.dismiss() }
+                    return@Thread
+                }
+                val installed = installedInstaller.install(id, title, sourceLabel, pack.bytes, pack.dosboxConf)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || generation != installGeneration) return@runOnUiThread
+                    if (dialog.isShowing) dialog.dismiss()
+                    libraryFilter = LibraryFilter.INSTALLED
+                    refreshLibrary()
+                    if (!installedInstaller.isComplete(installed)) {
+                        showError(
+                            "Incomplete install",
+                            IllegalStateException("$title was indexed but its files are missing.")
+                        )
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (dialog.isShowing) dialog.dismiss()
+                    if (generation == installGeneration) {
+                        showError("Could not save $title to device", error)
+                    }
+                }
+            }
+        }, "dos4all-install").start()
+    }
+
+    private fun showInstalledGames() {
+        val games = visibleInstalled()
+        if (games.isEmpty()) {
+            localGames.addView(text(
+                "No installed games yet. Save a supported game from Internet Archive or RGB Classic Games.",
+                15f,
+                0xFFD4DAE3.toInt()
+            ), margin(top = 8))
+            return
+        }
+        val columns = libraryColumnCount()
+        localGames.columnCount = columns
+        games.forEachIndexed { index, game ->
+            val complete = installedInstaller.isComplete(game)
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                setBackgroundColor(0xFF1C232D.toInt())
+            }
+            card.addView(text(game.title, 18f, 0xFFF4F6FA.toInt(), bold = true))
+            card.addView(text(
+                if (complete) "Installed · ${game.sourceLabel}" else "Incomplete install · ${game.sourceLabel}",
+                12f,
+                if (complete) 0xFF9CA8B7.toInt() else 0xFFE7B341.toInt()
+            ), margin(top = 4, bottom = 10))
+            val remove = button("Remove from device")
+            remove.setOnClickListener {
+                AlertDialog.Builder(this)
+                    .setTitle("Remove ${game.title}?")
+                    .setMessage("The installed copy will be removed. DOS save files will be kept.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Remove") { _, _ -> removeInstalled(game) }
+                    .show()
+            }
+            card.addView(remove, margin(bottom = 8))
+            val play = button(if (complete) "Play" else "Incomplete")
+            play.isEnabled = complete
+            play.setOnClickListener { playInstalled(game) }
+            card.addView(play)
+            val params = GridLayout.LayoutParams(
+                GridLayout.spec(index / columns),
+                GridLayout.spec(index % columns)
+            ).apply {
+                val contentWidthDp = (resources.configuration.screenWidthDp - 48).coerceAtLeast(1)
+                width = dp(contentWidthDp / columns - 8)
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+            localGames.addView(card, params)
+        }
+    }
+
+    private fun playInstalled(game: InstalledGame) {
+        if (!installedInstaller.isComplete(game)) {
+            showError(
+                "Incomplete install",
+                IllegalStateException("${game.title} is missing its files. Remove it and save it again. Saved game files were not deleted.")
+            )
+            return
+        }
+        hostedLoadGeneration++
+        activeHostedGame = false
+        pendingHostedGame = false
+        pendingHostedLaunch = null
+        activeGame = null
+        pendingGame = null
+        activeInstalled = game
+        pendingInstalled = game
+        home.visibility = View.GONE
+        player.visibility = View.VISIBLE
+        applyImmersiveMode(true)
+        if (playerReady) launchPendingInstalled(game)
+    }
+
+    private fun launchPendingInstalled(game: InstalledGame) {
+        pendingInstalled = null
+        player.evaluateJavascript(
+            "window.Dos4AllPlayer && window.Dos4AllPlayer.launch(" +
+                "${JSONObject.quote("https://appassets.androidplatform.net/installed/${Uri.encode(game.fileName)}")}," +
+                "${JSONObject.quote(game.id)}," +
+                "${JSONObject.quote(game.title)})",
+            null
+        )
+    }
+
+    private fun launchStagedSession(fileName: String, gameId: String, title: String) {
+        activeHostedGame = true
+        pendingHostedGame = false
+        pendingHostedLaunch = null
+        hostedArchive = null
+        hostedArchiveName = null
+        activeGame = null
+        pendingGame = null
+        activeInstalled = null
+        pendingInstalled = null
+        player.evaluateJavascript(
+            "window.Dos4AllPlayer && window.Dos4AllPlayer.launch(" +
+                "${JSONObject.quote("https://appassets.androidplatform.net/sessions/${Uri.encode(fileName)}")}," +
+                "${JSONObject.quote(gameId)}," +
+                "${JSONObject.quote(title)})",
+            null
+        )
+    }
+
+    private fun removeInstalled(game: InstalledGame) {
+        try {
+            installedInstaller.remove(game.id)
+            refreshLibrary()
+        } catch (error: Exception) {
+            showError("Could not remove the installed game", error)
+        }
+    }
+
     private fun removeGame(game: LocalGame) {
         val file = File(bundleDirectory, game.fileName)
         if (file.exists() && !file.delete()) {
@@ -1228,6 +1508,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         activeGame = null
         pendingGame = null
+        activeInstalled = null
+        pendingInstalled = null
         activeHostedGame = false
         pendingHostedGame = false
         pendingHostedLaunch = null
@@ -1403,6 +1685,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     override fun onPause() {
         if (isPlaying() && ::player.isInitialized) {
+            player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.flushSaves()", null)
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.setPaused(true)", null)
         }
         super.onPause()
@@ -1410,12 +1693,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     override fun onResume() {
         super.onResume()
+        pendingSaveFailure?.let { message ->
+            pendingSaveFailure = null
+            showError("Could not save game files", IllegalStateException(message))
+        }
         if (isPlaying() && ::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.setPaused(false)", null)
         }
     }
 
-    private fun isPlaying(): Boolean = activeGame != null || activeHostedGame
+    private fun isPlaying(): Boolean = activeGame != null || activeHostedGame || activeInstalled != null
 
     private inner class PlayerBridge {
         @JavascriptInterface
@@ -1426,6 +1713,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         @JavascriptInterface
         fun returnToLibrary() {
             runOnUiThread { this@MainActivity.returnToLibrary() }
+        }
+
+        @JavascriptInterface
+        fun reportSaveFailure(message: String) {
+            pendingSaveFailure = message.ifBlank { "The game files could not be saved." }
         }
     }
 
@@ -1490,6 +1782,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private enum class LibraryFilter(val label: String) {
         ALL("All"),
         FAVORITES("Favorites"),
-        RECENT("Recent")
+        RECENT("Recent"),
+        INSTALLED("Installed")
     }
 }

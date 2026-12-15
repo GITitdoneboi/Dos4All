@@ -65,8 +65,10 @@ build provenance.
    incomplete; popularity is not invented.
 7. **Provider one-tap launch — partial.** Local bundles launch in the offline
    player. RGB Classic Games launcher cards use the local player with
-   session-only archive bytes; verified Archive ZIPs use a separate cache. No
-   provider download is added to the offline library.
+   session-only archive bytes; verified Archive ZIPs use a separate cache.
+   Save to device writes a local `.jsdos` and lists it under Installed for
+   offline relaunch. DOS file saves are keyed by stable game id. Physical
+   install/save rounds are not yet verified.
 8. **Fallback touch controls — partial.** Bundle-defined js-dos controls remain
    available. An opt-in JSON-profiled virtual keyboard sends directional and
    action keys; an optional pointer mode maps the letterboxed game area to

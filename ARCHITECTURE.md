@@ -52,11 +52,18 @@ flowchart LR
   against the item checksum before caching a ZIP. Supported public DOSBox ZIPs
   launch in the local player. Restricted downloads and unsupported startup or
   archive shapes are rejected. Public availability is not treated as a license.
-  Online-session saves and offline metadata verification are not supported. The RGB Classic Games provider
+  A playable download is wrapped into a local `.jsdos` bundle. Provider play
+  stages that bundle for the current session; Save to device stores it under
+  the stable provider id and launches it later from the Installed filter
+  without another metadata request. js-dos filesystem changes are stored in
+  IndexedDB under `game:{id}` and flushed on pause, backgrounding, and exit.
+  Removing an installed bundle does not delete those saves. This is DOS file
+  persistence, not an emulator save state. Physical save/reload has not been
+  verified. Offline metadata verification is not supported. The RGB Classic Games provider
   (`ClassicDosGamesCatalog`) parses the site's online catalog and each js-dos 6
   player page, converts its single-archive startup into a js-dos 8
   `dosbox.conf` autoexec, loads the ZIP into memory, and passes it to the
-  local player. Unsupported page shapes are rejected explicitly. General download management remains unimplemented.
+  local player. Unsupported page shapes are rejected explicitly. Provider installs are explicit per game; there is no background download manager.
 - Local `.jsdos` bundles are ZIP archives with an embedded
   `.jsdos/dosbox.conf`; `.jsdos/jsdos.json` optionally carries player settings
   and mobile control layers. Dos4All should pass complete bundles to the

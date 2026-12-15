@@ -1,0 +1,78 @@
+package com.dos4all
+
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+internal object JsDosBundleWriter {
+    const val CONFIG_PATH = ".jsdos/dosbox.conf"
+    private const val MAX_UNCOMPRESSED_BYTES = 256L * 1024 * 1024
+
+    fun write(source: InputStream, dosboxConf: String, output: OutputStream) {
+        val configuration = dosboxConf.trim()
+        if (configuration.isEmpty() || configuration.indexOf('\u0000') >= 0) {
+            throw IOException("The startup configuration is missing or invalid.")
+        }
+        val destination = ZipOutputStream(output)
+        var copiedFiles = 0
+        var copiedBytes = 0L
+        val seen = HashSet<String>()
+        ZipInputStream(source).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                try {
+                    if (entry.isDirectory) continue
+                    val name = normalizedPath(entry.name)
+                    if (name == CONFIG_PATH) continue
+                    if (!seen.add(name)) {
+                        throw IOException("The archive contains a duplicate file.")
+                    }
+                    destination.putNextEntry(ZipEntry(name).apply { time = 0 })
+                    copiedBytes += copyLimited(zip, destination, MAX_UNCOMPRESSED_BYTES - copiedBytes)
+                    destination.closeEntry()
+                    copiedFiles++
+                } finally {
+                    zip.closeEntry()
+                }
+            }
+        }
+        if (copiedFiles == 0) {
+            throw IOException("The archive has no game files.")
+        }
+        destination.putNextEntry(ZipEntry(CONFIG_PATH).apply { time = 0 })
+        val bytes = configuration.toByteArray(Charsets.UTF_8)
+        destination.write(bytes)
+        destination.closeEntry()
+        destination.finish()
+    }
+
+    private fun normalizedPath(raw: String): String {
+        val cleaned = raw.replace('\\', '/').trim().trimStart('/')
+        if (cleaned.isEmpty() || cleaned.indexOf('\u0000') >= 0) {
+            throw IOException("The archive contains an invalid path.")
+        }
+        val parts = cleaned.split('/')
+        if (parts.any { it.isEmpty() || it == "." || it == ".." }) {
+            throw IOException("The archive contains an unsafe path.")
+        }
+        return parts.joinToString("/")
+    }
+
+    private fun copyLimited(source: InputStream, destination: OutputStream, remaining: Long): Long {
+        if (remaining <= 0) throw IOException("The installed bundle exceeds the size limit.")
+        val buffer = ByteArray(16 * 1024)
+        var copied = 0L
+        while (true) {
+            val read = source.read(buffer)
+            if (read < 0) return copied
+            if (copied + read > remaining) {
+                throw IOException("The installed bundle exceeds the size limit.")
+            }
+            destination.write(buffer, 0, read)
+            copied += read
+        }
+    }
+}

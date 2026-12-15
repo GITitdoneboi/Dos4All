@@ -5,6 +5,72 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Offline FluidSynth feasibility (not integrated or deployed):** An isolated
+build of official FluidSynth 2.6.4, commit
+`38a823746e55b19aa703efaecd5933e214bc2d6f`, successfully rendered actual
+SoundFont PCM in WebAssembly. This establishes that an offline synth
+dependency is practical; it does not establish DOSBox, Android or game
+compatibility. The pinned DOSBox-X vendored implementation is guarded by
+`!C_FLUIDSYNTH && defined(WIN32)`. Setting `C_FLUIDSYNTH` requests an external
+library; it does not enable that Windows implementation for WASM.
+
+The official LGPL-2.1-or-later library built with Emscripten 5.0.2,
+`MinSizeRel`, static linking and the `cpp11` OS abstraction. Device audio/MIDI
+drivers, networking, threaded rendering, OpenMP, DLS, SF3 and optional effects
+dependencies were disabled. GCEM revision
+`012ae73c6d0a2cb09ffe86475f5c6fba3926e200` supplies Apache-2.0-licensed
+compile-time table calculations; the upstream downloader verifies its SHA-256.
+Any production source/notice package must account for both dependencies.
+
+| Measured isolated component | Bytes | Boundary |
+|---|---:|---|
+| Linked synth-probe WASM | 241,973 | Not an integrated worker or APK size delta |
+| Node probe JavaScript | 69,922 | Includes host-filesystem test support, not shipping browser glue |
+| TimGM6mb SF2 | 5,969,788 | Separate GPL-2 bank; not SoundCanvas and not included in the app |
+
+The bank came from Debian's `timgm6mb-soundfont_1.3.orig.tar.gz`, verified
+against the published source checksum
+`af8f3a00e416dfb262bcaa904a1c84df04a51b72bbc1313aed012bc754bdf99b`.
+The extracted bank SHA-256 is
+`c5378b62028c920cb11e4803327983fee2f2cdff5dc89c708e39da417e51c854`.
+Debian's copyright record identifies Tim Brechbill and David Bolton and
+provides GPL-2 distribution terms. This is a usable separately identified
+GM-bank candidate, not permission to rename it to a requested SoundCanvas
+bank. GeneralUser GS also permits software distribution, but its own licence
+discloses sample-origin uncertainty; it is not an identity match either.
+
+The probe ran under Node 24.16.0 on Windows 11 x64, with a configured 64 MiB
+initial WASM heap. Piano, violin and lead presets each rendered 102,400
+stereo frames at 48 kHz. Peaks were 773, 1,375 and 1,245 respectively;
+all-sounds-off reduced dry output to peak 1. This is synthetic MIDI-to-PCM
+validation, not audible WebView playback, DOS MPU-401/mixer validation,
+Retroid testing or a RAM/performance benchmark. Source and configure/build/
+playback logs are retained with the session evidence.
+
+**Release decision:** No APK update or production synth support is claimed.
+The classic worker still needs an explicit MIDI-to-mixer adapter, offline
+bank staging, actionable missing/invalid-bank errors instead of silent MIDI
+fallback, source/notice packaging and real game/WebView validation. All 1,492
+source SoundFont requests name the external `mt32\soundcanvas.sf2`; the
+per-game importer does not stage a matching shared bank. A third-party
+installer renames Patch93's SC-55 bank to this filename, but that is not
+authoritative eXoDOS bank identity or redistribution evidence. Its Archive
+metadata has no explicit licence grant and describes bank-0-only GM, not
+full GS. No SC-55 bank or Roland ROM was downloaded or bundled.
+
+The safest next implementation is an explicitly selected, named GM bank or
+a user-selected exact bank, connected to the existing mixer and enabled only
+for an explicit synth selection. Preserve existing default MIDI behavior,
+keep MT-32 separate, and never silently map SoundCanvas to TimGM/GeneralUser.
+Provider acquisition policies and device data are unchanged.
+
+Evidence sources: [FluidSynth release and source](https://github.com/FluidSynth/fluidsynth/tree/38a823746e55b19aa703efaecd5933e214bc2d6f),
+[TimGM copyright/licence](https://sources.debian.org/data/main/t/timgm6mb-soundfont/1.3-5/debian/copyright),
+[TimGM source archive/checksums](https://deb.debian.org/debian/pool/main/t/timgm6mb-soundfont/),
+[GeneralUser GS licence](https://github.com/mrbumpy409/GeneralUser-GS/blob/684543d5e5efaef08d02be50dcda8d552478fa60/documentation/LICENSE.txt),
+[third-party filename alias](https://github.com/obrie/retrokit/blob/f6c391c80a042c2d5c9b8e63d892b0ca7d7ca2fd/bin/setup/systems/pc/soundfonts.sh),
+and [SC-55 provider metadata](https://archive.org/metadata/sc-55).
+
 **Largest remaining dependency blockers (bounded investigation):** No safe
 allow-list-only improvement was found for external SoundFonts, MT-32 or MCB
 `deny`. Coverage remains 3,783 of 7,666 configurations reaching named-file

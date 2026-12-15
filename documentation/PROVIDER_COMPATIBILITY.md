@@ -66,6 +66,11 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   requires a validated offline synth and matching permitted bank/ROM data;
   optional DOSBox-X source code is not proof of an integrated app capability.
   No bank or ROM redistribution is assumed from provider availability.
+  An isolated official FluidSynth 2.6.4 WASM probe has rendered PCM with
+  the separately GPL-2-licensed TimGM6mb bank; this is dependency feasibility,
+  not app support. TimGM is not the external SoundCanvas bank requested by
+  eXoDOS and is not silently substituted. See `PROGRESS.md` for measured
+  component sizes, validation limits and remaining integration requirements.
 - eXoDOS CPU cycles accept `auto`, bare `max`, or a fixed value from 1 to
   100000. `max` retains DOSBox's adaptive maximum-cycle mode; it is not
   silently converted to `auto` or a fixed speed.

@@ -1,0 +1,14 @@
+diff --git a/src/host/bundle-storage.ts b/src/host/bundle-storage.ts
+index 99e57a9b..b610333c 100644
+--- a/src/host/bundle-storage.ts
++++ b/src/host/bundle-storage.ts
+@@ -43,0 +44 @@ export async function bundleFromUrl(url: string, store: Store): Promise<Uint8Arr
++    const isLocalLibraryBundle = url.startsWith("https://appassets.androidplatform.net/");
+@@ -45 +46 @@ export async function bundleFromUrl(url: string, store: Store): Promise<Uint8Arr
+-        if (!isDhry2Bundle(url)) {
++        if (!isLocalLibraryBundle && !isDhry2Bundle(url)) {
+@@ -68 +69,3 @@ export async function bundleFromUrl(url: string, store: Store): Promise<Uint8Arr
+-    putBundle(url, complete, opfsRoot).catch(console.error);
++    if (!isLocalLibraryBundle) {
++        putBundle(url, complete, opfsRoot).catch(console.error);
++    }

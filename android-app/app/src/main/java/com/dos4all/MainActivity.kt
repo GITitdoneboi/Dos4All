@@ -113,6 +113,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var classicLoadGeneration = 0
     private val thumbnailExecutor = Executors.newFixedThreadPool(4)
     private lateinit var thumbnailDiskCache: ThumbnailDiskCache
+    private val attemptedLocalArtwork = mutableSetOf<String>()
     private data class ThumbnailMemoryEntry(val bitmap: Bitmap, val expiresAt: Long)
     private val thumbnailCache = object : LruCache<String, ThumbnailMemoryEntry>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ThumbnailMemoryEntry) = value.bitmap.byteCount
@@ -465,8 +466,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         localSection.visibility = if (local) View.VISIBLE else View.GONE
         onlineTab.isEnabled = local
         localTab.isEnabled = !local
-        homeScroll.post { homeScroll.smoothScrollTo(0, 0) }
-        if (!local) loadVisibleThumbnails()
+        if (local) attemptedLocalArtwork.clear()
+        homeScroll.post {
+            homeScroll.smoothScrollTo(0, 0)
+            loadVisibleThumbnails()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -604,14 +608,21 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 setPadding(dp(12), dp(12), dp(12), dp(12))
                 setBackgroundColor(0xFF1C232D.toInt())
             }
-            card.addView(TextView(this).apply {
-                text = game.title.take(2).uppercase()
-                textSize = 30f
+            val artwork = FrameLayout(this).apply { setBackgroundColor(0xFF27343E.toInt()) }
+            val fallback = text("Artwork unavailable", 12f, 0xFF9CA8B7.toInt()).apply {
                 gravity = Gravity.CENTER
-                setTextColor(0xFF75D6C1.toInt())
-                setBackgroundColor(0xFF27343E.toInt())
-                contentDescription = "No cover artwork"
-            }, LinearLayout.LayoutParams(-1, dp(92)).apply {
+                contentDescription = "Artwork unavailable"
+            }
+            artwork.addView(fallback, FrameLayout.LayoutParams(-1, -1))
+            if (game is LibraryItem.Installed) {
+                val image = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    contentDescription = "Artwork for ${game.title}"
+                    tag = PendingInstalledArtwork(game.game)
+                }
+                artwork.addView(image, FrameLayout.LayoutParams(-1, -1))
+            }
+            card.addView(artwork, LinearLayout.LayoutParams(-1, dp(120)).apply {
                 bottomMargin = dp(10)
             })
             card.addView(text(game.title, 18f, 0xFFF4F6FA.toInt(), bold = true))
@@ -673,6 +684,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             localGames.addView(card, params)
         }
+        localGames.post { loadVisibleThumbnails() }
     }
 
     private fun libraryColumnCount(): Int =
@@ -1039,6 +1051,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         classicGames = games
                         classicCards.clear()
                         showClassicGames()
+                        attemptedLocalArtwork.removeAll { it.startsWith("classicdosgames:") }
+                        loadVisibleThumbnails()
                     }
                 }
             } catch (e: Exception) {
@@ -1162,10 +1176,90 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 loadThumbnail(pending.url, image, fallback)
             }
         }
+        if (::localGames.isInitialized && localGames.isShown) {
+            for (i in 0 until localGames.childCount) {
+                val card = localGames.getChildAt(i) as? ViewGroup ?: continue
+                val artwork = card.getChildAt(0) as? FrameLayout ?: continue
+                val image = artwork.getChildAt(1) as? ImageView ?: continue
+                val pending = image.tag as? PendingInstalledArtwork ?: continue
+                card.getLocationOnScreen(location)
+                val top = location[1]
+                if (top + card.height < viewport.top - margin || top > viewport.bottom + margin) continue
+                loadInstalledArtwork(pending.game, image, artwork.getChildAt(0))
+            }
+        }
     }
 
     private fun launcherColumnCount(): Int =
         ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 150).coerceIn(2, 6)
+
+    private fun loadInstalledArtwork(game: InstalledGame, target: ImageView, fallback: View) {
+        if (!attemptedLocalArtwork.add(game.id)) return
+        val source = when {
+            game.id.startsWith("internet-archive:") ->
+                "archive-screenshot:${game.id.removePrefix("internet-archive:")}"
+            game.id.startsWith("classicdosgames:") ->
+                classicGames.firstOrNull { "classicdosgames:${it.id}" == game.id }?.thumbnailUrl
+            else -> null
+        }
+        val targetWidth = target.width.takeIf { it > 0 } ?: dp(220)
+        try {
+            thumbnailExecutor.execute {
+                val bitmap = try {
+                    val persisted = try {
+                        installedInstaller.readArtwork(game)
+                    } catch (error: IOException) {
+                        Log.w("Dos4All", "Could not read installed artwork for ${game.id}", error)
+                        null
+                    }
+                    val localBitmap = persisted?.let { decodeThumbnail(it.bytes, targetWidth) }
+                    if (localBitmap != null) {
+                        localBitmap
+                    } else if (source != null) {
+                        val cached = try {
+                            thumbnailDiskCache.get(source)
+                        } catch (error: IOException) {
+                            Log.w("Dos4All", "Could not read cached provider artwork", error)
+                            null
+                        }
+                        val cachedBitmap = cached?.let { decodeThumbnail(it.bytes, targetWidth) }
+                        val download = if (cached != null && cachedBitmap != null) {
+                            CachedThumbnail(cached.bytes, cached.expiresAt)
+                        } else {
+                            val fetched = if (source.startsWith("archive-screenshot:")) {
+                                archiveProvider.fetchScreenshot(source.removePrefix("archive-screenshot:"))
+                            } else {
+                                classicCatalog.fetchThumbnail(source)
+                            }
+                            fetched?.expiresAt?.let { CachedThumbnail(fetched.bytes, it) }
+                        }
+                        if (download == null) {
+                            null
+                        } else {
+                            val decoded = cachedBitmap ?: decodeThumbnail(download.bytes, targetWidth)
+                                ?: throw IOException("Provider artwork is not a supported image")
+                            installedInstaller.saveArtwork(game, download.bytes, download.expiresAt)
+                            decoded
+                        }
+                    } else null
+                } catch (error: IOException) {
+                    Log.w("Dos4All", "Could not load installed artwork for ${game.id}", error)
+                    null
+                }
+                if (bitmap != null) runOnUiThread {
+                    if ((target.tag as? PendingInstalledArtwork)?.game == game && target.isAttachedToWindow) {
+                        target.setImageBitmap(bitmap)
+                        fallback.visibility = View.GONE
+                    } else {
+                        attemptedLocalArtwork.remove(game.id)
+                        localGames.post { loadVisibleThumbnails() }
+                    }
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            attemptedLocalArtwork.remove(game.id)
+        }
+    }
 
     private fun loadThumbnail(url: String, target: ImageView, fallback: View? = null) {
         target.tag = url
@@ -1237,6 +1331,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun decodeThumbnail(bytes: ByteArray, targetWidth: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0 ||
+            bounds.outWidth.toLong() * bounds.outHeight > 40_000_000L
+        ) return null
         var sample = 1
         while (targetWidth > 0 && bounds.outWidth / (sample * 2) >= targetWidth) sample *= 2
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
@@ -1800,6 +1897,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private data class PendingThumbnail(val url: String)
+    private data class PendingInstalledArtwork(val game: InstalledGame)
 
     private fun formatCount(value: Long): String =
         "%,d".format(java.util.Locale.US, value)

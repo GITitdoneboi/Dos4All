@@ -73,6 +73,14 @@ flowchart LR
   and mobile control layers. Dos4All should pass complete bundles to the
   backend without translating game-specific startup configuration.
 - Cache/downloaded bundle bytes and per-game save data are separate stores.
+  The js-dos local-bundle-cache patch bypasses OPFS bundle reads/writes for
+  appassets URLs: Android owns these files, and session URLs can be reused
+  after a process restart. Legacy OPFS bundles are left intact but ignored;
+  IndexedDB save keys remain `game:{id}` without migration or deletion.
+  Installed provider artwork is a bounded, atomic sidecar keyed by stable
+  game id. Visible cards backfill missing artwork from provider caches or the
+  provider. Expired or non-cacheable art is not retained offline; imported
+  bundles currently use a placeholder. Artwork errors do not block launch.
   Removing a cached game must not delete its saves unless the user explicitly
   chooses that action.
 - The default control profile preserves bundle-defined js-dos layers and adds

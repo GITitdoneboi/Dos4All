@@ -13,6 +13,7 @@ $runtimeRoot = Join-Path $repositoryRoot 'build\dos4all-runtime'
 $patchedEmulators = Join-Path $repositoryRoot 'build\emulators-audio'
 $repositoryUrl = 'https://github.com/caiiiycuk/js-dos.git'
 $pinnedCommit = 'f9ab5b3afc2f8bb748a8cd688d8d3603df270351'
+$cachePatch = Join-Path $PSScriptRoot 'patches\jsdos-8.5.4-local-bundle-cache.patch'
 
 foreach ($command in @('git', 'node', 'corepack')) {
     if (-not (Get-Command $command -ErrorAction SilentlyContinue)) {
@@ -38,6 +39,18 @@ if (-not (Test-Path (Join-Path $sourceRoot '.git'))) {
 $actualCommit = (& git -C $sourceRoot rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $actualCommit -ne $pinnedCommit) {
     throw "Expected js-dos commit $pinnedCommit, found '$actualCommit'."
+}
+
+$changes = (& git -C $sourceRoot diff HEAD --binary --unified=0) -join "`n"
+if ($LASTEXITCODE -ne 0) { throw 'Checking js-dos source changes failed.' }
+$expected = [IO.File]::ReadAllText($cachePatch).Replace("`r`n", "`n").TrimEnd()
+if (-not $changes) {
+    & git -C $sourceRoot apply --unidiff-zero --check $cachePatch
+    if ($LASTEXITCODE -ne 0) { throw 'The local bundle cache patch does not apply to the pinned source.' }
+    & git -C $sourceRoot apply --unidiff-zero $cachePatch
+    if ($LASTEXITCODE -ne 0) { throw 'Applying the local bundle cache patch failed.' }
+} elseif ($changes.TrimEnd() -ne $expected) {
+    throw "js-dos source has changes other than the expected local bundle cache patch: $sourceRoot"
 }
 
 Push-Location $sourceRoot
@@ -98,6 +111,9 @@ try {
         (Join-Path $licenses 'libzip-LICENSE.txt') -Force
     Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-audio-SOURCE.txt') `
         (Join-Path $licenses 'emulators-audio-SOURCE.txt') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\jsdos-8.5.4-local-bundle-cache-SOURCE.txt') `
+        (Join-Path $licenses 'jsdos-local-bundle-cache-SOURCE.txt') -Force
+    Copy-Item $cachePatch (Join-Path $licenses 'jsdos-local-bundle-cache.patch') -Force
 }
 finally {
     Pop-Location
@@ -113,6 +129,8 @@ foreach ($required in @(
     'emulators\wdosbox.wasm',
     'licenses\emulators-GPL-2.0.txt',
     'licenses\emulators-audio-SOURCE.txt',
+    'licenses\jsdos-local-bundle-cache-SOURCE.txt',
+    'licenses\jsdos-local-bundle-cache.patch',
     'licenses\libzip-LICENSE.txt'
 )) {
     if (-not (Test-Path (Join-Path $runtimeRoot $required))) {

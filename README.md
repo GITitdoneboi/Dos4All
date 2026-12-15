@@ -21,6 +21,13 @@ sorted by downloads. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.
 Items marked as access-restricted in Archive's search index are excluded.
 File-level restrictions are checked when the item is opened for play or download.
+Local Installs tiles persist provider artwork while its cache freshness allows,
+and older installs fetch missing artwork when available. Imported bundles show
+an honest placeholder. Artwork is separate from DOS saves.
+Local bundle launches bypass js-dos's persistent URL cache so a reused session
+URL cannot start an earlier game. Existing installs and saves are retained.
+Provider bundles now include parent directories required by the runtime's ZIP
+extractor. Re-save an older affected install if nested files fail to extract.
 Title, newest, and year sorts, title/year search, paginated screenshot cards,
 and source-page links are implemented. Screenshots come from public item file
 metadata, with a neutral fallback when unavailable. Public DOSBox ZIP items

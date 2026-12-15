@@ -28,6 +28,9 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   public screenshot-named files from item metadata when available, otherwise
   a neutral fallback; thumbnails are cached separately from game data.
   Records can also be inspected for local play.
+  Local Installs backfills and persists provider artwork with the installed
+  game while cache freshness permits. Expired or non-cacheable art falls back
+  offline; imported bundles currently display a placeholder.
   Acquisition is not limited to a curated rights allowlist. A public item can
   be cached when it is DOSBox software, has a chosen public ZIP at or under
   64 MiB, has an Archive SHA-1, and has a supported startup command. Several

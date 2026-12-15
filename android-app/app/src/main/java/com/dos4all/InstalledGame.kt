@@ -2,6 +2,8 @@ package com.dos4all
 
 import android.content.Context
 import java.io.ByteArrayInputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -97,6 +99,7 @@ internal class InstalledGameInstaller(
     private val directory: File,
     private val catalog: InstalledGameCatalog
 ) {
+    @Synchronized
     fun install(
         id: String,
         title: String,
@@ -136,15 +139,65 @@ internal class InstalledGameInstaller(
         }
     }
 
+    @Synchronized
     fun remove(id: String) {
         val game = catalog.find(id) ?: return
         val file = File(directory, game.fileName)
         if (file.exists() && !file.delete()) {
             throw IOException("Could not remove the installed game files.")
         }
+        val artwork = artworkFileFor(id)
+        if (artwork.exists() && !artwork.delete()) {
+            throw IOException("Could not remove the installed game artwork.")
+        }
         File(directory, "${game.fileName}.partial").delete()
         catalog.remove(id)
     }
+
+    @Synchronized
+    fun readArtwork(game: InstalledGame, now: Long = System.currentTimeMillis()): CachedThumbnail? {
+        val file = artworkFileFor(game.id)
+        if (!file.isFile) return null
+        if (file.length() !in 9L..(MAX_ARTWORK_BYTES.toLong() + 8)) {
+            throw IOException("Installed artwork has an invalid size.")
+        }
+        DataInputStream(file.inputStream().buffered()).use { input ->
+            val expiresAt = input.readLong()
+            if (expiresAt <= now) return null
+            return CachedThumbnail(input.readBytes(), expiresAt)
+        }
+    }
+
+    @Synchronized
+    fun saveArtwork(
+        game: InstalledGame,
+        bytes: ByteArray,
+        expiresAt: Long,
+        now: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (catalog.find(game.id) != game || !isComplete(game)) return false
+        if (bytes.isEmpty() || bytes.size > MAX_ARTWORK_BYTES || expiresAt <= now) {
+            throw IOException("Installed artwork is invalid or expired.")
+        }
+        val target = artworkFileFor(game.id)
+        val partial = File.createTempFile("installed-art-", ".partial", directory)
+        try {
+            FileOutputStream(partial).use { output ->
+                val data = DataOutputStream(output)
+                data.writeLong(expiresAt)
+                data.write(bytes)
+                data.flush()
+                output.fd.sync()
+            }
+            moveIntoPlace(partial, target)
+        } finally {
+            Files.deleteIfExists(partial.toPath())
+        }
+        return true
+    }
+
+    private fun artworkFileFor(id: String): File =
+        File(directory, fileNameFor(id).removeSuffix(".jsdos") + ".art")
 
     fun isComplete(game: InstalledGame): Boolean {
         val file = File(directory, game.fileName)
@@ -152,6 +205,7 @@ internal class InstalledGameInstaller(
     }
 
     companion object {
+        private const val MAX_ARTWORK_BYTES = 2 * 1024 * 1024
         fun fileNameFor(id: String): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(id.toByteArray(Charsets.UTF_8))
             return digest.joinToString("") { "%02x".format(it) } + ".jsdos"

@@ -1,0 +1,5 @@
+Dos4All modifies js-dos 8.5.4 to bypass its OPFS bundle cache for local
+appassets.androidplatform.net URLs. The corresponding source is the pinned
+js-dos commit and jsdos-8.5.4-local-bundle-cache.patch in this repository:
+https://github.com/GITitdoneboi/Dos4Android
+https://github.com/caiiiycuk/js-dos/tree/f9ab5b3afc2f8bb748a8cd688d8d3603df270351

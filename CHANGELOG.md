@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Prevent reused local session URLs from loading another game's stale OPFS
+  bundle. Always read current Android-owned bundle bytes; retain existing
+  installs and per-game saves.
+- Write parent directories into generated provider bundles so nested archive
+  paths such as Street Rod SE's Mac resource sidecars extract correctly.
+  Existing affected installs need Save to device again to rebuild their bundle;
+  saved game files are retained.
+- Show provider cover artwork in Local Installs, persist it while provider
+  cache freshness allows, and backfill older installs. Imported bundles use
+  an artwork-unavailable placeholder.
 - Separate provider catalogues into Browse Online and place downloaded games
   and imported bundles together in Local Installs.
 - Default Internet Archive browsing to Software Library: MS-DOS Games and

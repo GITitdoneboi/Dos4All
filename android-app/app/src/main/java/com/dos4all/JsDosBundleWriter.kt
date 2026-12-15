@@ -20,6 +20,17 @@ internal object JsDosBundleWriter {
         var copiedFiles = 0
         var copiedBytes = 0L
         val seen = HashSet<String>()
+        val directories = HashSet<String>()
+        fun writeParents(name: String) {
+            var parent = ""
+            for (part in name.split('/').dropLast(1)) {
+                parent += "$part/"
+                if (directories.add(parent)) {
+                    destination.putNextEntry(ZipEntry(parent).apply { time = 0 })
+                    destination.closeEntry()
+                }
+            }
+        }
         ZipInputStream(source).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -30,6 +41,7 @@ internal object JsDosBundleWriter {
                     if (!seen.add(name)) {
                         throw IOException("The archive contains a duplicate file.")
                     }
+                    writeParents(name)
                     destination.putNextEntry(ZipEntry(name).apply { time = 0 })
                     copiedBytes += copyLimited(zip, destination, MAX_UNCOMPRESSED_BYTES - copiedBytes)
                     destination.closeEntry()
@@ -42,6 +54,7 @@ internal object JsDosBundleWriter {
         if (copiedFiles == 0) {
             throw IOException("The archive has no game files.")
         }
+        writeParents(CONFIG_PATH)
         destination.putNextEntry(ZipEntry(CONFIG_PATH).apply { time = 0 })
         val bytes = configuration.toByteArray(Charsets.UTF_8)
         destination.write(bytes)

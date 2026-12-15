@@ -35,6 +35,25 @@ class InstalledGameTest {
     }
 
     @Test
+    fun writesParentDirectoriesBeforeNestedFilesForEmulatorExtraction() {
+        val output = ByteArrayOutputStream()
+        JsDosBundleWriter.write(
+            ByteArrayInputStream(zip("GAME/GAME.EXE" to byteArrayOf(1), "__MACOSX/GAME/._DATA" to byteArrayOf(2))),
+            "[autoexec]\nGAME\\GAME.EXE",
+            output
+        )
+        val names = mutableListOf<String>()
+        ZipInputStream(ByteArrayInputStream(output.toByteArray())).use { zip ->
+            while (true) names.add((zip.nextEntry ?: break).name)
+        }
+        assertEquals(
+            listOf("GAME/", "GAME/GAME.EXE", "__MACOSX/", "__MACOSX/GAME/", "__MACOSX/GAME/._DATA",
+                ".jsdos/", ".jsdos/dosbox.conf"),
+            names
+        )
+    }
+
+    @Test
     fun rejectsUnsafeArchivePathsAndLeavesNoPartialInstall() {
         val directory = temporaryFolder.newFolder("installed")
         val catalog = MemoryInstalledCatalog()
@@ -129,6 +148,51 @@ class InstalledGameTest {
         staging.stage(zip("B.EXE" to "b".toByteArray()), "[autoexec]\nB.EXE\n", "session-2.jsdos")
 
         assertEquals(listOf("session-2.jsdos"), sessions.list()?.toList())
+    }
+
+    @Test
+    fun artworkBackfillsOldInstallsAndSurvivesRestartUntilExpiredOrRemoved() {
+        val directory = temporaryFolder.newFolder("installed")
+        val saves = temporaryFolder.newFolder("saves")
+        val save = File(saves, "save.dat").apply { writeText("keep") }
+        var stored = "[]"
+        fun catalog() = InstalledGameLibrary({ stored }, { stored = it })
+        val first = InstalledGameInstaller(directory, catalog())
+        val game = first.install(
+            "internet-archive:old", "Old install", "Internet Archive",
+            zip("GAME.EXE" to byteArrayOf(1)), "[autoexec]\nGAME.EXE\n"
+        )
+        assertEquals(null, first.readArtwork(game, now = 100))
+        val artwork = byteArrayOf(1, 2, 3)
+        assertTrue(first.saveArtwork(game, artwork, expiresAt = 200, now = 100))
+
+        val restarted = InstalledGameInstaller(directory, catalog())
+        assertEquals(artwork.toList(), restarted.readArtwork(game, now = 199)!!.bytes.toList())
+        assertEquals(null, restarted.readArtwork(game, now = 200))
+        assertTrue(restarted.saveArtwork(game, byteArrayOf(4), expiresAt = 300, now = 200))
+        restarted.remove(game.id)
+
+        assertEquals(null, restarted.readArtwork(game, now = 201))
+        assertFalse(restarted.saveArtwork(game, artwork, expiresAt = 300, now = 201))
+        assertEquals("keep", save.readText())
+    }
+
+    @Test
+    fun artworkRejectsExpiredAndOversizedDataWithoutDamagingGame() {
+        val directory = temporaryFolder.newFolder("installed")
+        val installer = InstalledGameInstaller(directory, MemoryInstalledCatalog())
+        val game = installer.install(
+            "classicdosgames:demo", "Demo", "RGB Classic Games",
+            zip("GAME.COM" to byteArrayOf(1)), "[autoexec]\nGAME.COM\n"
+        )
+        assertThrows(IOException::class.java) {
+            installer.saveArtwork(game, byteArrayOf(1), expiresAt = 100, now = 100)
+        }
+        assertThrows(IOException::class.java) {
+            installer.saveArtwork(game, ByteArray(2 * 1024 * 1024 + 1), expiresAt = 200, now = 100)
+        }
+        assertTrue(installer.isComplete(game))
+        assertEquals(null, installer.readArtwork(game, now = 100))
     }
 
     private class MemoryInstalledCatalog : InstalledGameCatalog {

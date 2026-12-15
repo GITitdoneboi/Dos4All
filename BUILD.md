@@ -88,6 +88,13 @@ Set-Location upstream\whereq-dosbox\android
 .\gradlew.bat :app:assembleDebug
 ```
 
+The js-dos build applies
+`build-tools\patches\jsdos-8.5.4-local-bundle-cache.patch` to the pinned source.
+It bypasses OPFS bundle caching for Android appassets URLs, which can be reused
+for different session contents after restart. The APK includes the patch and
+its corresponding-source notice. Filesystem save callbacks are unchanged.
+Run `node --test tests\jsdos-bundle-cache.test.mjs` after building the runtime.
+
 The Gradle output is
 `upstream\whereq-dosbox\android\app\build\outputs\apk\debug\app-debug.apk`.
 

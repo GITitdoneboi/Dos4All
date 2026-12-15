@@ -94,6 +94,54 @@ class ExoDosProviderTest {
         })
     }
 
+    @Test fun mouseCheckedStartupUsesBuiltinOnlyForTheVerifiedMissingHelperContract() {
+        val batch = "echo OFF\nmousechk\nif errorlevel 1 goto exit\ncd camman\nfxnoshow video\ncd ..\n:exit\necho ON"
+        val game = zip("GAME/RUN.BAT" to batch, "GAME/FXNOSHOW.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val translated = ExoDosProvider.translateConfig("GAME", config, input)
+                assertTrue(translated.contains("cd \\GAME\nRUN"))
+                assertEquals(batch, input.getInputStream(input.getEntry("GAME/RUN.BAT")).reader().readText())
+                assertNull(input.getEntry("GAME/MOUSECHK.COM"))
+            }
+        } finally { game.delete() }
+        for (command in listOf("mousechk", "mousechk /x", "mousechk.exe", "unknownchk")) {
+            val source = if (command == "mousechk") "$command\nRUN" else
+                "$command\nif errorlevel 1 goto exit\nRUN\n:exit"
+            val missing = zip("GAME/START.BAT" to source, "GAME/RUN.EXE" to "synthetic")
+            try {
+                ZipFile(missing).use { input ->
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@START"), input)
+                    }
+                }
+            } finally { missing.delete() }
+        }
+    }
+
+    @Test fun preservesProvidedMouseHelperAndTracksLiteralBatchDirectories() {
+        val source = "MOUSECHK\nif errorlevel 1 goto done\ncd SUB\nRUN DATA\ncd ..\n:done"
+        val game = zip("GAME/START.BAT" to source, "GAME/MOUSECHK.EXE" to "provided",
+            "GAME/SUB/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@START"), input)
+                assertEquals("provided", input.getInputStream(input.getEntry("GAME/MOUSECHK.EXE")).reader().readText())
+            }
+        } finally { game.delete() }
+        val branched = zip("GAME/START.BAT" to
+            "choice /c:12 /n\nif errorlevel 2 goto other\ncd SUB\n:other\nRUN",
+            "GAME/SUB/RUN.EXE" to "synthetic", "GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(branched).use { input ->
+                val error = assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@START"), input)
+                }
+                assertTrue(error.message!!.contains("nonterminal branches"))
+            }
+        } finally { branched.delete() }
+    }
+
     @Test fun indexesOnlyRootGameArchivesAndRetainsIdentityAndRestrictions() {
         val index = ExoDosProvider.parseIndex(metadata(
             """$gameFile,

@@ -5,6 +5,29 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Missing mouse-check helper:** A cached Adult Film Cameraman (1994)
+archive contains a `CAMMAN.BAT` mouse-presence guard but no `MOUSECHK`
+utility. This is a confirmed representative, not proof of the originally
+reported title. The original utility and its complete semantics were not
+available. An original `Z:\MOUSECHK.COM` now implements the documented
+INT 33h driver-status contract, returning DOS errorlevel 0/1 after checking
+for null and IRET-only vectors. It is not a mouse driver or an unconditional
+success stub. No original utility or game data is bundled.
+The provider permits this fallback only for the missing argument-free
+`mousechk`/`mousechk.com` followed immediately by an errorlevel-1 guard.
+Provided helpers retain precedence; other missing helpers and arguments
+remain explicit errors. Literal batch `CD` tracks existing directories and
+preserves DOS's unchanged working directory after a failed change.
+Directory changes with nonterminal branches remain unsupported.
+
+The actual source configuration and unmodified batch now pass translation.
+Synthetic programs in the packaged Android 15 x86_64 WebView verified an
+installed driver, null vector, IRET-only vector, real handler reporting
+absence, local-helper precedence and failed-CD behavior. All five scenarios,
+seven existing audio regressions and 37 focused Android tests passed.
+This is not a physical-device gameplay observation. The separate A-Pac
+missing `mt32\SoundCanvas.sf2` selection error is not fixed or bypassed.
+
 **Persistent eXoDOS file index:** Validated file metadata now survives app
 restarts in a bounded 24-hour disk cache. Fresh memory/disk copies avoid
 another index download; opening the cached index does not extend its age.
@@ -40,7 +63,7 @@ These are short functional PCM observations, not audible-quality
 or performance measurements. The earlier 3,783/7,666 default-configuration
 audit is not a selected-bank compatibility count.
 
-The integrated worker is 1,664,083 bytes, versus 1,459,002 before synthesis.
+The integrated worker is 1,664,190 bytes, versus 1,459,002 before synthesis.
 FluidSynth and GCEM source pins, licences, integration sources and rebuild/
 relink instructions are shipped with the runtime. No SoundFont or ROM is bundled.
 TimGM6mb is only the explicitly identified GPL-2 fixture used for validation.

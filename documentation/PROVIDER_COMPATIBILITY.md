@@ -28,6 +28,17 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   `CALL` may name those executable types. Validated batch executables may
   have literal DOS-name arguments, but not shell operators, environment
   expansion, traversal or missing external helpers.
+- A missing argument-free `mousechk` or `mousechk.com` immediately followed
+  by `if errorlevel 1 goto <label>` may use the original packaged
+  `Z:\MOUSECHK.COM`. It checks the INT 33h vector and documented reset/status
+  response, returning DOS status 0 for an installed mouse driver or 1 for
+  absence. It does not install a driver or skip the guard. Local game helpers
+  keep precedence. The unavailable original utility's other options or
+  semantics are not claimed. Literal batch `CD` follows archive directories;
+  a nonexistent directory leaves the working directory unchanged, as in DOS.
+  Directory-changing flows with nonterminal branches remain explicit errors.
+  The cached Adult Film Cameraman startup was verified without changing its
+  batch, but gameplay was not tested. See the [INT 33h interface reference](https://www.ctyme.com/intr/rb-5956.htm).
 - Additional eXoDOS settings preserve native CGA/EGA/Tandy/PCjr and supported
   SVGA modes, CPU cycle-step values, XMS/EMS/UMB booleans and Sound Blaster
   IRQs. Mixer and OPL sample rates retain the native values 8000, 11025,

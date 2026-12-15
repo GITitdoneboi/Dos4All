@@ -157,7 +157,13 @@ internal object ExoDosConfig {
         }
         if (!mounted || !drive || program == null) unsupported("missing single executable startup")
         val paths = mutableSetOf<String>()
-        zip.entries().asSequence().filterNot { it.isDirectory }.forEach { entry ->
+        val archiveDirectories = mutableSetOf("")
+        zip.entries().asSequence().forEach { entry ->
+            val components = entry.name.lowercase().trimEnd('/').split('/')
+            for (count in 1..(components.size - if (entry.isDirectory) 0 else 1)) {
+                archiveDirectories += components.take(count).joinToString("/")
+            }
+            if (entry.isDirectory) return@forEach
             val lower = entry.name.lowercase()
             if (!paths.add(lower)) unsupported("case-colliding archive entries")
             if (lower == ".jsdos/dosbox.conf") unsupported("bundle already has its own startup configuration")
@@ -191,7 +197,7 @@ internal object ExoDosConfig {
                 output.toByteArray()
             }
             if (data.size.toLong() != entry.size) unsupported("batch size mismatch")
-            validateBatch(data.toString(Charsets.ISO_8859_1), workingDirectory, paths)
+            validateBatch(data.toString(Charsets.ISO_8859_1), workingDirectory, paths, archiveDirectories)
         }
         return buildString {
             settings.forEach { (key, values) ->
@@ -212,40 +218,73 @@ internal object ExoDosConfig {
         } else listOf("$base.exe", "$base.com", "$base.bat")
     }
 
-    private fun validateBatch(text: String, directory: String, paths: Set<String>) {
+    private fun validateBatch(text: String, directory: String, paths: Set<String>, directories: Set<String>) {
         fun unsupported(reason: String): Nothing = throw IOException("Unsupported eXoDOS batch: $reason")
-        val labels = mutableSetOf<String>()
+        val labels = mutableMapOf<String, Int>()
         val targets = mutableSetOf<String>()
         var executableCount = 0
+        var lastExecutable = -1
+        var currentDirectory = directory.lowercase()
+        var changesDirectory = false
         val label = Regex("^:([A-Za-z0-9_]{1,8})$")
         val jump = Regex("^(?:if\\s+errorlevel\\s*=?\\s*[1-9][0-9]*\\s+)?goto\\s+([A-Za-z0-9_]{1,8})$", RegexOption.IGNORE_CASE)
         val choice = Regex("^choice\\s+/c:[A-Za-z0-9]{1,36}\\s+/n(?:\\s+[A-Za-z0-9 .,!?':;-]+)?$", RegexOption.IGNORE_CASE)
-        for (raw in text.trimEnd('\u001a').lineSequence()) {
+        val mouseGuard = Regex("^if\\s+errorlevel\\s*=?\\s*1\\s+goto\\s+[A-Za-z0-9_]{1,8}$", RegexOption.IGNORE_CASE)
+        val lines = text.trimEnd('\u001a').lineSequence().map { raw ->
             if (raw.any { it.code < 32 && it != '\t' }) unsupported("unsafe control character")
             val line = raw.trim().removePrefix("@").trim()
-            if (line.isEmpty()) continue
             if (line.any { it in "&|<>%^" || it.code < 32 }) unsupported("unsafe command")
+            line
+        }.filter(String::isNotEmpty).toList()
+        for ((position, line) in lines.withIndex()) {
             val marker = label.matchEntire(line)
             val branch = jump.matchEntire(line)
             val arguments = line.split(Regex("\\s+"))
             val executable = arguments.first()
             when {
-                marker != null -> if (!labels.add(marker.groupValues[1].lowercase())) unsupported("duplicate label")
+                marker != null -> {
+                    if (labels.put(marker.groupValues[1].lowercase(), position) != null) unsupported("duplicate label")
+                }
                 branch != null -> targets += branch.groupValues[1].lowercase()
                 line.equals("cls", true) || line.equals("echo off", true) ||
                     line.equals("echo.", true) || line.startsWith("echo ", true) -> Unit
                 choice.matches(line) -> Unit
+                executable.equals("cd", true) && arguments.size == 2 -> {
+                    val requested = arguments[1].replace('\\', '/')
+                    val components = if (requested == "/") emptyList() else requested.trimStart('/').split('/')
+                    if (components.any { it != "." && it != ".." && !name.matches(it) }) {
+                        unsupported("working directory $requested")
+                    }
+                    val resolved = if (requested.startsWith('/')) mutableListOf<String>() else
+                        currentDirectory.split('/').filter(String::isNotEmpty).toMutableList()
+                    for (component in components) when (component) {
+                        "." -> Unit
+                        ".." -> if (resolved.isNotEmpty()) resolved.removeAt(resolved.lastIndex)
+                        else -> resolved += component.lowercase()
+                    }
+                    val target = resolved.joinToString("/")
+                    // DOS leaves the current directory unchanged when CD fails.
+                    if (target in directories) currentDirectory = target
+                    changesDirectory = true
+                }
                 arguments.all(name::matches) -> {
-                    val candidates = executableCandidates(directory, executable).filter(paths::contains)
-                    if (candidates.size != 1 || candidates.single().endsWith(".bat")) {
+                    val candidates = executableCandidates(currentDirectory, executable).filter(paths::contains)
+                    val builtinMouseCheck = candidates.isEmpty() && arguments.size == 1 &&
+                        executable.lowercase() in setOf("mousechk", "mousechk.com") &&
+                        lines.getOrNull(position + 1)?.let(mouseGuard::matches) == true
+                    if (!builtinMouseCheck && (candidates.size != 1 || candidates.single().endsWith(".bat"))) {
                         unsupported("executable '$executable' is missing, ambiguous or another batch")
                     }
                     executableCount++
+                    lastExecutable = position
                 }
                 else -> unsupported("command $line")
             }
         }
-        if (!labels.containsAll(targets)) unsupported("missing label: ${(targets - labels).joinToString()}")
+        if (!labels.keys.containsAll(targets)) unsupported("missing label: ${(targets - labels.keys).joinToString()}")
+        if (changesDirectory && targets.any { labels.getValue(it) <= lastExecutable }) {
+            unsupported("directory changes with nonterminal branches")
+        }
         if (executableCount == 0) unsupported("no executable")
     }
 }

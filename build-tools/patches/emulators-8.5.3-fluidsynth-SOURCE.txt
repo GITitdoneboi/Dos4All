@@ -21,3 +21,10 @@ Run Build-JsDosRuntime.ps1 with Emscripten 5.0.2 active to rebuild and relink
 the worker, including modified versions of these libraries. The DOSBox
 submodules remain unmodified. No SoundFont or MT-32 ROM is bundled.
 The synth is only enabled by an explicit game SoundFont selection.
+
+The DOS4All DOSBox wrapper also registers an original MOUSECHK.COM on Z:.
+It checks the INT 33h vector (including null and IRET guards), calls the
+documented mouse reset/status API and exits with DOS ERRORLEVEL 0 when a
+driver is installed or 1 otherwise. It is not a mouse driver, a constant
+success stub, or a copy of an unavailable third-party utility.
+Reference: https://www.ctyme.com/intr/rb-5956.htm

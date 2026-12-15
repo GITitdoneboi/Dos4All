@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Provide an original DOS mouse-status probe for a verified missing eXoDOS
+  `MOUSECHK` guard, without skipping the check or overriding a local helper.
+  Validate literal batch directory changes with actual DOS failure semantics;
+  reject ambiguous directory-changing branches and unsupported helper options.
 - Cache the validated eXoDOS file index across app restarts for 24 hours;
   add an explicit refresh without discarding the last good copy on failure.
 - Add optional offline FluidSynth MIDI with an explicitly chosen per-game

@@ -170,6 +170,18 @@ The framebuffer regression uses synthetic DOS programs, compares every row
 with aspect correction off/on at 320x200 and 640x480, and exercises partial
 updates. Run these WebView tests serially because both reload the same page.
 
+The original packaged mouse-status probe also has a synthetic native
+regression using the same disposable-emulator CDP setup:
+
+```powershell
+node --test --test-concurrency=1 tests\mouse-check-webview.test.mjs
+```
+
+It verifies real DOS exit status for an installed mouse driver, null and
+IRET-only vectors, a non-null handler reporting absence, and local-helper
+precedence. It also checks that a failed `CD` leaves the directory unchanged.
+No game files or third-party mouse utility are needed.
+
 For the optional native MIDI regression, supply a locally obtained SF2 and
 a shareware Doom `.jsdos` fixture configured for General MIDI, no SFX, and
 `-warp 1 1`, with `mididevice=fluidsynth` and

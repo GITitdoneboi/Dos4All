@@ -84,8 +84,13 @@ flowchart LR
   Removing a cached game must not delete its saves unless the user explicitly
   chooses that action.
 - The default control profile preserves bundle-defined js-dos layers and adds
-  optional app-level keyboard and direct-touch mouse modes. Pointer input is
-  normalized against the letterboxed game viewport. Keyboard/pointer mode
+  optional app-level keyboard and direct-touch mouse modes. Mouse movement is
+  also available from either Android analog stick in Pointer mode (20% radial
+  dead zone, time-based relative movement). L1/R1 hold left/right mouse buttons.
+  These inputs bypass keyboard mappings only in Pointer mode; other mappings
+  remain intact. Touch and controller mouse buttons share ownership so one
+  input cannot prematurely release another's drag.
+  Touchscreen pointer input is normalized against the letterboxed game viewport. Keyboard/pointer mode
   choices persist per game. Android controller buttons and axes map to
   configurable per-game keyboard keys; generic defaults are not validated
   game-specific profiles. Paddle profiles remain future work.

@@ -9,6 +9,7 @@ import {
 import { byteProgress, frameHasContent } from "./loading-progress.js";
 import { readSpeedPreference, speedEvents, speedModes, writeSpeedMode } from "./speed-preferences.js";
 import { createOverlayVisibility } from "./overlay-visibility.js";
+import { createGamepadMouse, createMouseButtons } from "./gamepad-mouse.js";
 
 const loadingNode = document.getElementById("loading");
 const loadingTitle = document.getElementById("loading-title");
@@ -271,6 +272,7 @@ function releasePointer(pointerId) {
 }
 
 function releaseAllKeys() {
+  gamepadMouse.release();
   for (const keyCode of pressedKeyCounts.keys()) {
     commandInterface?.sendKeyEvent(keyCode, false);
   }
@@ -278,8 +280,21 @@ function releaseAllKeys() {
   pressedKeyCounts.clear();
 }
 
+const mouseButton = createMouseButtons(() => commandInterface);
+const gamepadMouse = createGamepadMouse(
+  () => commandInterface,
+  () => Boolean(commandInterface) && !directTouch.hidden && !paused &&
+    document.getElementById("gamepad-menu").hidden,
+  mouseButton
+);
+
 function physicalInput(deviceId, id, down) {
   const pointer = `gamepad:${deviceId}:${id}`;
+  if (!directTouch.hidden && (id === "key:102" || id === "key:103")) {
+    releasePointer(pointer);
+    gamepadMouse.button(deviceId, Number(id.slice(4)), down);
+    return;
+  }
   if (!down) {
     releasePointer(pointer);
   } else if (commandInterface && !paused && document.getElementById("gamepad-menu").hidden) {
@@ -289,6 +304,7 @@ function physicalInput(deviceId, id, down) {
 }
 
 function releaseGamepad(deviceId = null) {
+  gamepadMouse.release(deviceId);
   const prefix = deviceId === null ? "gamepad:" : `gamepad:${deviceId}:`;
   for (const pointer of pressedPointers.keys()) {
     if (typeof pointer === "string" && pointer.startsWith(prefix)) releasePointer(pointer);
@@ -434,6 +450,7 @@ function refreshGamepadMapping() {
   document.getElementById("gamepad-button").textContent = recommended ? "Gamepad (profile)" : "Gamepad";
 }
 function hideDirectTouch() {
+  gamepadMouse.release();
   touchMouseController?.releaseAll();
   touchMouseController = null;
   directTouch.hidden = true;
@@ -669,8 +686,12 @@ async function toggleDirectTouch() {
     releaseAllKeys();
     touchFallback.hidden = true;
     controlsButton.textContent = "Controls";
+    releaseGamepad();
     touchMouseController = createTouchMouseController(
-      commandInterface,
+      {
+        sendMouseMotion: (x, y) => commandInterface?.sendMouseMotion(x, y),
+        sendMouseButton: (button, down) => mouseButton("touch", button, down)
+      },
       () => {
         const canvas = document.querySelector("#player canvas");
         return canvas?.getBoundingClientRect() ?? null;
@@ -864,7 +885,9 @@ window.Dos4AllPlayer = {
     physicalInput(deviceId, `key:${keyCode}`, down);
   },
   gamepadAxes(deviceId, lx, ly, hx, hy, rx, ry, lt, rt) {
+    if (!directTouch.hidden) gamepadMouse.axes(deviceId, lx, ly, rx, ry);
     for (const [axis, value] of Object.entries({ lx, ly, hx, hy, rx, ry, lt, rt })) {
+      if (!directTouch.hidden && ["lx", "ly", "rx", "ry"].includes(axis)) continue;
       for (const [id, down] of axisDirections(axis, value)) physicalInput(deviceId, id, down);
     }
   },

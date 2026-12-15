@@ -52,6 +52,10 @@ and gestures have focused automated tests, but their effect in a game and save
 persistence with changed files remain unverified. A keyboard/pointer mode
 choice is saved per local game; automated persistence tests pass, and the
 emulator restored pointer mode after relaunching the same synthetic bundle.
+In **Pointer** mode either analog stick moves the DOS mouse, L1 holds the left
+button and R1 holds the right button for clicking or dragging. Stick dead zone
+is 20%; those controls return to their saved keyboard mappings outside Pointer
+mode. Touchscreen pointer input remains available alongside the controller.
 Through the launcher, Alien Carnage reached its title screen and Captain Comic
 its start menu in the local player on the Android emulator;
 an injected controller Start press and release reached the js-dos keyboard API.

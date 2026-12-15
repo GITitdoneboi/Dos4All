@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import vm from "node:vm";
+
+const source = await readFile(
+  new URL("../android-app/app/src/main/assets/player/gamepad-mouse.js", import.meta.url), "utf8"
+);
+const { createGamepadMouse, createMouseButtons } =
+  await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+
+function harness() {
+  const events = [];
+  let enabled = true, time = 0, next = 0;
+  const frames = new Map();
+  const ci = {
+    sendMouseRelativeMotion: (x, y) => events.push(["move", x, y]),
+    sendMouseButton: (button, down) => events.push(["button", button, down])
+  };
+  const button = createMouseButtons(() => ci);
+  const mouse = createGamepadMouse(() => ci, () => enabled, button, {
+    now: () => time,
+    requestFrame: fn => { frames.set(++next, fn); return next; },
+    cancelFrame: id => frames.delete(id)
+  });
+  return {
+    mouse, events, button, frames,
+    disable() { enabled = false; },
+    step(ms = 20) {
+      time += ms;
+      const callbacks = [...frames.values()];
+      frames.clear();
+      callbacks.forEach(fn => fn(time));
+    }
+  };
+}
+
+test("either stick moves continuously with a radial dead zone and bounded diagonal speed", () => {
+  const h = harness();
+  h.mouse.axes(1, 0.1, -0.1, 0, 0);
+  assert.equal(h.frames.size, 0);
+  h.mouse.axes(1, 1, 0, 0, 0);
+  h.step();
+  h.step();
+  assert.deepEqual(h.events, [["move", 9.6, 0], ["move", 9.6, 0]]);
+  h.mouse.axes(1, 0, 0, 0, -1);
+  h.step();
+  assert.deepEqual(h.events.at(-1), ["move", 0, -9.6]);
+  h.mouse.axes(1, 1, 1, 1, 1);
+  h.step();
+  assert.ok(Math.abs(Math.hypot(...h.events.at(-1).slice(1)) - 9.6) < 1e-10);
+  h.mouse.axes(1, 0, 0, NaN, Infinity);
+  h.step();
+  assert.equal(h.frames.size, 0);
+});
+
+test("shoulders hold left/right buttons for dragging and disconnect releases only that controller", () => {
+  const h = harness();
+  h.mouse.button(1, 102, true);
+  h.mouse.button(1, 102, true);
+  h.mouse.button(2, 102, true);
+  h.mouse.button(1, 103, true);
+  h.mouse.axes(1, 1, 0, 0, 0);
+  h.step();
+  h.mouse.release(1);
+  assert.deepEqual(h.events.filter(e => e[0] === "button"),
+    [["button", 0, true], ["button", 1, true], ["button", 1, false]]);
+  h.mouse.button(2, 102, false);
+  assert.deepEqual(h.events.at(-1), ["button", 0, false]);
+  h.mouse.release();
+  assert.equal(h.frames.size, 0);
+});
+
+test("touch and stick clicks share ownership without prematurely releasing a drag", () => {
+  const h = harness();
+  h.button("touch", 0, true);
+  h.mouse.button(1, 102, true);
+  h.button("touch", 0, false);
+  assert.deepEqual(h.events, [["button", 0, true]]);
+  h.mouse.release();
+  assert.deepEqual(h.events.at(-1), ["button", 0, false]);
+});
+
+test("mode suspension cancels motion and held buttons, without replaying on resume", () => {
+  const h = harness();
+  h.mouse.button(1, 103, true);
+  h.mouse.axes(1, 1, 0, 0, 0);
+  h.disable();
+  h.step();
+  assert.deepEqual(h.events, [["button", 1, true], ["button", 1, false]]);
+  assert.equal(h.frames.size, 0);
+  h.mouse.axes(1, 1, 0, 0, 0);
+  assert.equal(h.frames.size, 0);
+});
+
+const player = await readFile(
+  new URL("../android-app/app/src/main/assets/player/player.js", import.meta.url), "utf8"
+);
+const physicalInput = player.slice(player.indexOf("function physicalInput("), player.indexOf("\nfunction releaseGamepad("));
+const axes = player.slice(player.indexOf("  gamepadAxes("), player.indexOf("\n  releaseGamepad(deviceId", player.indexOf("  gamepadAxes(")));
+const gamepadSource = await readFile(
+  new URL("../android-app/app/src/main/assets/player/gamepad.js", import.meta.url), "utf8"
+);
+const { axisDirections } = await import(`data:text/javascript;base64,${Buffer.from(gamepadSource).toString("base64")}`);
+
+test("Pointer mode reserves both sticks and shoulders, then restores saved keyboard mappings", () => {
+  const events = [];
+  const context = {
+    directTouch: { hidden: false }, commandInterface: {}, paused: false,
+    document: { getElementById: () => ({ hidden: true }) },
+    gamepadMapping: { "key:102": 81, "key:103": 69, "axis:lx+": 262, "axis:rx+": 68, "axis:hx+": 10 },
+    gamepadMouse: {
+      button: (...args) => events.push(["mouseButton", ...args]),
+      axes: (...args) => events.push(["mouseAxes", ...args])
+    },
+    releasePointer: id => events.push(["release", id]),
+    pressKey: (id, key) => events.push(["key", id, key]),
+    axisDirections
+  };
+  vm.createContext(context);
+  vm.runInContext(`${physicalInput}\nglobalThis.bridge = {${axes}};`, context);
+  context.physicalInput(7, "key:102", true);
+  context.physicalInput(7, "key:103", false);
+  context.bridge.gamepadAxes(7, 1, 0, 1, 0, 1, 0, 0, 0);
+  assert.deepEqual(events.filter(e => e[0] === "mouseButton"),
+    [["mouseButton", 7, 102, true], ["mouseButton", 7, 103, false]]);
+  assert.deepEqual(events.filter(e => e[0] === "key").map(e => e[2]), [10]);
+  assert.equal(events.filter(e => e[0] === "mouseAxes").length, 1);
+  events.length = 0;
+  context.directTouch.hidden = true;
+  context.physicalInput(7, "key:102", true);
+  context.bridge.gamepadAxes(7, 1, 0, 0, 0, 1, 0, 0, 0);
+  assert.deepEqual(events.filter(e => e[0] === "key").map(e => e[2]), [81, 262, 68]);
+  assert.equal(events.filter(e => e[0].startsWith("mouse")).length, 0);
+});

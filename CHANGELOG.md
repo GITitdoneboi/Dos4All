@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- In Pointer mode, use either analog stick for mouse movement, L1 for left
+  click/drag and R1 for right click/drag. Reserve those controls from keyboard
+  mappings only in this mode; release held input on mode changes or disconnect.
+  Touch and controller clicks share button ownership.
 - Prevent reused local session URLs from loading another game's stale OPFS
   bundle. Always read current Android-owned bundle bytes; retain existing
   installs and per-game saves.

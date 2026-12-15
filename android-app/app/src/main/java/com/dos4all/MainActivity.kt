@@ -1811,7 +1811,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_MODE
         )
         private const val REQUEST_IMPORT = 41
-        private const val ARCHIVE_PAGE_SIZE = 20
+        private const val ARCHIVE_PAGE_SIZE = 100
         private const val TIMING_TAG = "Dos4AllTiming"
         private const val PREFERENCES = "dos4all-online"
         private const val ONLINE_NOTICE_ACCEPTED = "classic-online-notice-accepted"

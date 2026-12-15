@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show 100 Internet Archive results per page.
 - Browse Internet Archive across all software collections by default, sorted by
   download count. A collection ID or details URL still narrows the search.
   When the only archive problem is several usable public ZIPs, choose one.

@@ -117,7 +117,7 @@ class InternetArchiveProviderTest {
             provider.search("  ", page = 1, pageSize = 10)
         }
         assertThrows(IllegalArgumentException::class.java) {
-            provider.search("game", page = 1, pageSize = 51)
+            provider.search("game", page = 1, pageSize = 101)
         }
         assertThrows(IllegalArgumentException::class.java) {
             provider.search("game", page = 1, pageSize = 10, year = 10_000)

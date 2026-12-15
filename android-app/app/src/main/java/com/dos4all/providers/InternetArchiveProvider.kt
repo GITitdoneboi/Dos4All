@@ -337,7 +337,7 @@ internal class InternetArchiveProvider(
         private const val CONNECT_TIMEOUT_MS = 10_000
         private const val READ_TIMEOUT_MS = 15_000
         private const val MAX_QUERY_LENGTH = 120
-        private const val MAX_PAGE_SIZE = 50
+        private const val MAX_PAGE_SIZE = 100
         private const val MAX_YEAR = 9999
         private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
         private const val MAX_ART_BYTES = 2 * 1024 * 1024

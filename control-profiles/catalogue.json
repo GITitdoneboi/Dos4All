@@ -847,203 +847,787 @@
     },
     "classicdosgames:bm2demo": {
       "title": "Bust-A-Move 2: Arcade Edition",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Bust-A-Move_2%3A_Arcade_Edition.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:capflag5": {
       "title": "Capture the Flag",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Capture_the_Flag.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:cargobay": {
       "title": "Cargo Bay",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cargo_Bay.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:castle": {
       "title": "Castle Adventure",
-      "status": "unknown"
+      "status": "documented",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Castle_Adventure.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/kevinbales/castle.zip",
+          "document": "CASTLE.DOC",
+          "result": "Keyboard controls identified; verify in-game configuration and incomplete actions as noted in evidence."
+        }
+      ],
+      "evidence": "The original CASTLE.DOC calls for cursor-keypad movement; the provider also describes arrow-key navigation. This partial suggestion maps directional controls only. Text commands still require a keyboard.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Castle_Adventure.html",
+        "https://www.classicdosgames.com/files/games/kevinbales/castle.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up arrow"
+        },
+        {
+          "key": 264,
+          "action": "Down arrow"
+        },
+        {
+          "key": 263,
+          "action": "Left arrow"
+        },
+        {
+          "key": 262,
+          "action": "Right arrow"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264
+      }
     },
     "classicdosgames:castl11a": {
       "title": "Castle of the Winds",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Castle_of_the_Winds.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:catacomb": {
       "title": "Catacomb",
-      "status": "unknown"
+      "status": "documented",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Catacomb.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/softdisk/gameedge.zip",
+          "document": "CATACOMB.TXT",
+          "result": "Keyboard controls identified; verify in-game configuration and incomplete actions as noted in evidence."
+        }
+      ],
+      "evidence": "CATACOMB.TXT in the provider's Gamer's Edge sampler documents keyboard movement, fire, facing lock, potion, Bolt and Nuke. This is a partial suggested gamepad mapping.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Catacomb.html",
+        "https://www.classicdosgames.com/files/games/softdisk/gameedge.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up arrow"
+        },
+        {
+          "key": 264,
+          "action": "Down arrow"
+        },
+        {
+          "key": 263,
+          "action": "Left arrow"
+        },
+        {
+          "key": 262,
+          "action": "Right arrow"
+        },
+        {
+          "key": 341,
+          "action": "Fire"
+        },
+        {
+          "key": 342,
+          "action": "Hold facing direction"
+        },
+        {
+          "key": 32,
+          "action": "Take potion"
+        },
+        {
+          "key": 66,
+          "action": "Bolt"
+        },
+        {
+          "key": 257,
+          "action": "Nuke"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 341,
+        "key:97": 342,
+        "key:99": 32,
+        "key:100": 66,
+        "key:101": 257
+      }
     },
     "classicdosgames:catabs13": {
       "title": "The Catacomb Abyss",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/The_Catacomb_Abyss.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:catch": {
       "title": "Catch, If You Can!",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Catch,_If_You_Can!.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:thor": {
       "title": "Caves of Thor",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Caves_of_Thor.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:Cell War": {
       "title": "Cell War",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cell_War.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:cengine": {
       "title": "The Chaos Engine",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/The_Chaos_Engine.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:charlie": {
       "title": "Charlie the Duck",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Charlie_the_Duck.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:cheezi21": {
       "title": "Cheezi",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cheezi.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:ccheck23": {
       "title": "Chinese Checkers",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Chinese_Checkers.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:chompw12": {
       "title": "Chomp",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Chomp.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:chopper256": {
       "title": "Chopper Commando",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Chopper_Commando.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:cipher22": {
       "title": "Cipher",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cipher.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:ciphwn11": {
       "title": "Cipher for Windows",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cipher_for_Windows.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:cisco": {
       "title": "Cisco Heat",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cisco_Heat.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:clyde_full": {
       "title": "Clyde's Adventure",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Clyde's_Adventure.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:revenge_full": {
       "title": "Clyde's Revenge",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Clyde's_Revenge.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:clrwiz12": {
       "title": "The Color Wizard",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/The_Color_Wizard.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:k6_demo": {
       "title": "Commander Keen in Aliens Ate My Babysitter!",
-      "status": "unknown"
+      "status": "documented",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Commander_Keen_in_Aliens_Ate_My_Babysitter!.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/id/k6_demo.zip",
+          "document": "K6DEMO.DOC",
+          "result": "Keyboard controls identified; verify in-game configuration and incomplete actions as noted in evidence."
+        }
+      ],
+      "evidence": "K6DEMO.DOC documents the demo's default keys. A jumps, B toggles pogo and X fires using the default one-key firing mode. Settings can change bindings.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Commander_Keen_in_Aliens_Ate_My_Babysitter!.html",
+        "https://www.classicdosgames.com/files/games/id/k6_demo.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up arrow"
+        },
+        {
+          "key": 264,
+          "action": "Down arrow"
+        },
+        {
+          "key": 263,
+          "action": "Left arrow"
+        },
+        {
+          "key": 262,
+          "action": "Right arrow"
+        },
+        {
+          "key": 341,
+          "action": "Jump"
+        },
+        {
+          "key": 342,
+          "action": "Toggle pogo"
+        },
+        {
+          "key": 32,
+          "action": "Fire using one-key firing"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 341,
+        "key:97": 342,
+        "key:99": 32
+      }
     },
     "classicdosgames:4keen": {
       "title": "Commander Keen in Goodbye, Galaxy!",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Commander_Keen_in_Goodbye,_Galaxy!.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect archive listing",
+          "source": "https://www.classicdosgames.com/files/games/id/4keen.zip",
+          "result": "No files with common documentation extensions were found; in-game help has not been inspected."
+        }
+      ]
     },
     "classicdosgames:1keen": {
       "title": "Commander Keen in Invasion of the Vorticons",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Commander_Keen_in_Invasion_of_the_Vorticons.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect archive listing",
+          "source": "https://www.classicdosgames.com/files/games/id/1keen.zip",
+          "result": "No files with common documentation extensions were found; in-game help has not been inspected."
+        }
+      ]
     },
     "classicdosgames:coolspot": {
       "title": "Cool Spot",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cool_Spot.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:cc3d342": {
       "title": "Corncob 3D",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Corncob_3D.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:1cosmo": {
       "title": "Cosmo's Cosmic Adventure",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cosmo's_Cosmic_Adventure.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:7crates": {
       "title": "Crates",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Crates.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:crazy8s": {
       "title": "Crazy Eights",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Crazy_Eights.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:cshuf15": {
       "title": "Crazy Shuffle",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Crazy_Shuffle.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:crushr32": {
       "title": "Crusher",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Crusher.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:crushc22": {
       "title": "Crusher Castle II",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Crusher_Castle_II.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:1cc10a": {
       "title": "Crystal Caves",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Crystal_Caves.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:cyberkid": {
       "title": "Cyberboard Kid",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cyberboard_Kid.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:dogs_v10": {
       "title": "Cyberdogs",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cyberdogs.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:CybFull": {
       "title": "Cybersphere",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cybersphere.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:PlusFull": {
       "title": "Cybersphere Plus",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Cybersphere_Plus.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:cyclones": {
       "title": "CyClones",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/CyClones.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:dgendemo": {
       "title": "D/Generation",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/D%252FGeneration.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:ddave": {
       "title": "Dangerous Dave",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Dangerous_Dave.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:da_freew": {
       "title": "Dark Ages",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Dark_Ages.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:1ral11": {
       "title": "Death Rally",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Death_Rally.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:desc14sw": {
       "title": "Descent",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Descent.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:d2demo10": {
       "title": "Descent II",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Descent_II.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:detroit": {
       "title": "Detroit",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Detroit.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:dinop40": {
       "title": "Dinosaur Predators",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Dinosaur_Predators.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:aladdemo": {
       "title": "Disney's Aladdin",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Disney's_Aladdin.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:beauty": {
       "title": "Disney's Beauty and the Beast",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/Disney's_Beauty_and_the_Beast.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:dnd_121": {
       "title": "DND",
-      "status": "unknown"
+      "status": "unknown",
+      "research": [
+        {
+          "date": "2026-12-15",
+          "method": "provider-page keyword screening",
+          "source": "https://www.classicdosgames.com/game/DND.html",
+          "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        }
+      ]
     },
     "classicdosgames:doom19s": {
       "title": "Doom",

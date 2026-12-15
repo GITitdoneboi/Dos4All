@@ -596,6 +596,99 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun batchHelpersFollowNativeComExePrecedenceWithoutChangingStartup() {
+        for (files in listOf(
+            arrayOf("GAME/BASICA.COM" to "synthetic COM", "GAME/BASICA.EXE" to "synthetic EXE"),
+            arrayOf("GAME/BASICA.COM" to "synthetic COM", "GAME/BASICA.BAT" to "unsupported nested batch"),
+            arrayOf("GAME/BASICA.EXE" to "synthetic EXE", "GAME/BASICA.BAT" to "unsupported nested batch")
+        )) {
+            val game = zip("GAME/START.BAT" to "basica HELLOA", *files)
+            try {
+                ZipFile(game).use { input ->
+                    val actual = ExoDosProvider.translateConfig(
+                        "GAME", config.replace("@RUN", "@call START"), input
+                    )
+                    assertTrue(actual.contains("cd \\GAME\ncall START\nexit\n"))
+                    assertEquals("basica HELLOA", input.getInputStream(input.getEntry("GAME/START.BAT"))
+                        .reader().readText())
+                }
+            } finally {
+                game.delete()
+            }
+        }
+    }
+
+    @Test fun batchHelpersStillRequireProvidedFilesAndHonorExplicitExtensions() {
+        for ((batch, files) in listOf(
+            "basica HELLOA" to emptyArray(),
+            "basica HELLOA" to arrayOf("GAME/BASICA.BAT" to "another batch"),
+            "basica.exe HELLOA" to arrayOf("GAME/BASICA.COM" to "synthetic COM"),
+            "basica.bat HELLOA" to arrayOf("GAME/BASICA.COM" to "synthetic COM", "GAME/BASICA.BAT" to "another batch")
+        )) {
+            val game = zip("GAME/START.BAT" to batch, *files)
+            try {
+                ZipFile(game).use { input ->
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@call START"), input)
+                    }
+                }
+            } finally {
+                game.delete()
+            }
+        }
+    }
+
+    @Test fun preservesNativeTandySettingInsideItsOriginalBatchBranch() {
+        for ((command, value) in listOf(
+            "CONFIG" to "on", "CONFIG" to "off", "CONFIG" to "auto", "config.com" to "ON"
+        )) {
+            val batch = "choice /C:12 /N\nif errorlevel 2 goto tandy\nRUN IBM\ngoto done\n" +
+                ":tandy\n$command -set \"tandy=$value\"\nRUN TDY\n:done\nexit"
+            val files = if (command.contains('.')) arrayOf("GAME/CONFIG.EXE" to "unselected local EXE")
+                else emptyArray()
+            val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic", *files)
+            try {
+                ZipFile(game).use { input ->
+                    val actual = ExoDosProvider.translateConfig(
+                        "GAME", config.replace("@RUN", "@call START"), input
+                    )
+                    assertTrue(actual.contains("cd \\GAME\ncall START\nexit\n"))
+                    assertFalse(actual.contains("[speaker]"))
+                    assertFalse(actual.contains("tandy="))
+                    assertEquals(batch, input.getInputStream(input.getEntry("GAME/START.BAT")).reader().readText())
+                }
+            } finally {
+                game.delete()
+            }
+        }
+    }
+
+    @Test fun rejectsOtherConfigCommandsLocalShadowingAndSettingOnlyBatches() {
+        for ((batch, files) in listOf(
+            "CONFIG -set \"cycles=max\"\nRUN" to emptyArray(),
+            "CONFIG -set \"tandy=true\"\nRUN" to emptyArray(),
+            "CONFIG -set \"tandy=on\" extra\nRUN" to emptyArray(),
+            "CONFIG.EXE -set \"tandy=on\"\nRUN" to emptyArray(),
+            "CONFIG -writeconf output.conf\nRUN" to emptyArray(),
+            "CONFIG -set \"tandy=on\"" to emptyArray(),
+            "exit\nRUN" to emptyArray(),
+            "exit /b\nRUN" to emptyArray(),
+            "CONFIG -set \"tandy=on\"\nRUN" to arrayOf("GAME/CONFIG.EXE" to "local override"),
+            "CONFIG.COM -set \"tandy=on\"\nRUN" to arrayOf("GAME/CONFIG.COM" to "local override")
+        )) {
+            val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic", *files)
+            try {
+                ZipFile(game).use { input ->
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@call START"), input)
+                    }
+                }
+            } finally {
+                game.delete()
+            }
+        }
+    }
+
     @Test fun validatesCalledBatchWithLiteralArgumentsInResolvedGameDirectory() {
         val game = zip("GAME/START.BAT" to "@echo off\ncls\nRUN DATAFILE",
             "GAME/RUN.EXE" to "synthetic")

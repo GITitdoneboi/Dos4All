@@ -225,7 +225,7 @@ internal object ExoDosConfig {
         val base = listOf(directory, program).filter(String::isNotEmpty).joinToString("/").lowercase()
         return if ('.' in program) {
             listOf(base).filter { it.substringAfterLast('.') in setOf("exe", "com", "bat") }
-        } else listOf("$base.exe", "$base.com", "$base.bat")
+        } else listOf("$base.com", "$base.exe", "$base.bat")
     }
 
     private fun validateBatch(text: String, directory: String, paths: Set<String>, directories: Set<String>) {
@@ -240,6 +240,7 @@ internal object ExoDosConfig {
         val jump = Regex("^(?:if\\s+errorlevel\\s*=?\\s*[1-9][0-9]*\\s+)?goto\\s+([A-Za-z0-9_]{1,8})$", RegexOption.IGNORE_CASE)
         val choice = Regex("^choice\\s+/c:[A-Za-z0-9]{1,36}\\s+/n(?:\\s+[A-Za-z0-9 .,!?':;-]+)?$", RegexOption.IGNORE_CASE)
         val mouseGuard = Regex("^if\\s+errorlevel\\s*=?\\s*1\\s+goto\\s+[A-Za-z0-9_]{1,8}$", RegexOption.IGNORE_CASE)
+        val tandySetting = Regex("^config(?:\\.com)?\\s+-set\\s+\"tandy=(?:on|off|auto)\"$", RegexOption.IGNORE_CASE)
         val lines = text.trimEnd('\u001a').lineSequence().map { raw ->
             if (raw.any { it.code < 32 && it != '\t' }) unsupported("unsafe control character")
             val line = raw.trim().removePrefix("@").trim()
@@ -258,7 +259,15 @@ internal object ExoDosConfig {
                 branch != null -> targets += branch.groupValues[1].lowercase()
                 line.equals("cls", true) || line.equals("echo off", true) ||
                     line.equals("echo.", true) || line.startsWith("echo ", true) -> Unit
+                line.equals("exit", true) -> {
+                    if (position != lines.lastIndex) unsupported("EXIT must be the final batch command")
+                }
                 choice.matches(line) -> Unit
+                tandySetting.matches(line) -> {
+                    if (executableCandidates(currentDirectory, executable).any(paths::contains)) {
+                        unsupported("CONFIG is shadowed by a local executable")
+                    }
+                }
                 executable.equals("cd", true) && arguments.size == 2 -> {
                     val requested = arguments[1].replace('\\', '/')
                     val components = if (requested == "/") emptyList() else requested.trimStart('/').split('/')
@@ -279,11 +288,13 @@ internal object ExoDosConfig {
                 }
                 arguments.all(name::matches) -> {
                     val candidates = executableCandidates(currentDirectory, executable).filter(paths::contains)
+                    // The pinned DOS shell searches COM, EXE, then BAT in this directory.
+                    val selected = candidates.firstOrNull()
                     val builtinMouseCheck = candidates.isEmpty() && arguments.size == 1 &&
                         executable.lowercase() in setOf("mousechk", "mousechk.com") &&
                         lines.getOrNull(position + 1)?.let(mouseGuard::matches) == true
-                    if (!builtinMouseCheck && (candidates.size != 1 || candidates.single().endsWith(".bat"))) {
-                        unsupported("executable '$executable' is missing, ambiguous or another batch")
+                    if (!builtinMouseCheck && (selected == null || selected.endsWith(".bat"))) {
+                        unsupported("executable '$executable' is missing or resolves to another batch")
                     }
                     executableCount++
                     lastExecutable = position

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Follow pinned native COM/EXE/BAT precedence for provided eXoDOS batch
+  helpers without relaxing ambiguous startup selection. Preserve narrowly
+  validated Tandy CONFIG commands in their original branches and allow
+  terminal literal EXIT. Cartels and Cutthroat$ and Castlevania now translate
+  unchanged and reach their startup screens in the Android emulator.
 - Preserve verified native eXoDOS Sound Blaster hardware, mixer and OPL
   settings, including explicit disable; accept registered `386_prefetch`
   CPUs with normal/auto cores. Keep invalid values and unsupported OPL

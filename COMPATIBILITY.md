@@ -46,7 +46,7 @@ No selected title was replaced after a failure.
 
 | Game | Observed result |
 |---|---|
-| Cartels and Cutthroat$ (1985) | Importer blocked: unresolved BASICA helper in `GO.BAT` |
+| Cartels and Cutthroat$ (1985) | Initially importer-blocked; follow-up with native BASICA.COM precedence reached the new-game prompt |
 | Project-X (1994) | Animated intro reached copy-protection code prompt; protection not bypassed |
 | Arya Vaiv (1994) | Start menu and opening playfield after Down/Enter |
 | Computer Quiz, The (1988) | Color choice responded to C; instructions displayed |
@@ -54,12 +54,25 @@ No selected title was replaced after a failure.
 | Strider (1989) | EGA choice responded to 1; ready-to-start game screen displayed |
 | Maniac, The (1991) | Intro responded to Space; title/version displayed |
 | Perfect Worlds (1995) | Intro progressed to Start Game/Quit menu |
-| Castlevania (1990) | Importer blocked: `CONFIG -set "tandy=on"` in `RUN.BAT` |
+| Castlevania (1990) | Initially CONFIG-blocked; follow-up selected original Tandy branch and reached the title screen |
 | Round 42 (1986) | Shareware prompt responded to Space; menu displayed |
 
 The eight launched programs reported no native panics. These are bounded
 startup observations, not full-game, audio-quality, save-file, controller or
 physical-device compatibility claims. Retroid and emulator 5554 were untouched.
+
+The two follow-ups used the current host-compiled importer and unchanged
+archives/configurations with the same packaged native backend from `9684a72`
+in a fresh owned Android 15 x86_64 emulator. Cartels supplies both
+`BASICA.COM` and `BASICA.EXE`; this was an importer ambiguity rejection, not
+a missing interpreter. Native `.COM` precedence ran BASICA and displayed
+the new-game prompt with an initialized-data-diskette notice. No data disk,
+interpreter or protection replacement was supplied. Castlevania's original
+menu received key `2`; its branch-local CONFIG command ran and CEGA displayed
+the title screen. Neither run reported a native panic. A synthetic native
+fixture independently returned COM selection, explicit EXE selection and
+`tandy=on`. These results do not establish complete gameplay, sound quality,
+saves or a current-importer launch through the Android library UI.
 
 ## Optional native reference backend
 

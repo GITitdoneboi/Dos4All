@@ -143,8 +143,17 @@ output, a synthetic PIT tone showed roughly 12% excess mixer samples before
 the patch; the corrected worker passed the 22,050, 44,100, and 48,000 Hz
 sample-clock tests. In 15-second online SkyRoads and Alien Carnage sessions,
 an instrumented live worklet reported no underruns or buffer discards with the
-combined fix. The emulator reported 90.8 ms base latency; this is not physical
-device evidence. The Retroid audio report remains unverified on hardware.
+combined fix. The emulator reported 90.8 ms base latency.
+
+On a Retroid Pocket 6 (arm64-v8a, WebView 109.0.5414.123), the same packaged
+candidate measured approximately 22,015, 44,542, and 48,429 samples per second
+at configured mixer rates of 22,050, 44,100, and 48,000 Hz, respectively. A
+synthetic 440 Hz tone measured approximately 440.1, 436.4, and 436.4 Hz. In
+separate instrumented 15-second SkyRoads and Alien Carnage sessions, the
+worklet recorded no underruns or buffer discards; the device reported a 48 kHz
+output rate and 4 ms base latency. These are short diagnostic measurements,
+not sustained gameplay results. The user reported the audio sounded "a lot
+better"; this is not an independent audible pitch or tempo measurement.
 
 The APK is written to
 `android-app\app\build\outputs\apk\debug\app-debug.apk`. Current tests cover

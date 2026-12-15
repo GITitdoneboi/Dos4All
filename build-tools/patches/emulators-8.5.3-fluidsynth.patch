@@ -1,21 +1,63 @@
 diff --git a/src/protocol/protocol.ts b/src/protocol/protocol.ts
-index 32d6347..5de9269 100644
+index 32d6347..6752014 100644
 --- a/src/protocol/protocol.ts
 +++ b/src/protocol/protocol.ts
-@@ -160 +160 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -147,0 +148,2 @@ export interface FsNode {
++const endedSaveMessage = "The DOS session has ended; final unsaved changes cannot be collected. Previously saved files are unchanged.";
++
+@@ -160 +162 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 -    private ready: (err: Error | null) => void;
 +    private ready?: (err: Error | null) => void;
-@@ -323,0 +324 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -163,0 +166 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++    private persistReject?: (error: Error) => void;
+@@ -203,0 +207 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++    private persistSockdrivesReject: ((error: Error) => void) | null = null;
+@@ -323,0 +328 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +                if (!this.ready) break;
-@@ -332 +333 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -332 +337 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 -                delete (this as any).ready;
 +                delete this.ready;
-@@ -568,0 +570,5 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -500,0 +506 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++                this.persistSockdrivesReject = null;
+@@ -568,0 +575,5 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +            if (this.ready) {
 +                this.ready(new Error(JSON.stringify(this.panicMessages)));
 +                delete this.ready;
 +                this.transport.exit?.();
 +            }
+@@ -659,0 +671,3 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++        if (this.exited) {
++            throw new Error(endedSaveMessage);
++        }
+@@ -665,0 +680,6 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++        if (this.exited) {
++            throw new Error(endedSaveMessage);
++        }
++        if (this.persistPromise !== undefined) {
++            return this.persistPromise;
++        }
+@@ -670 +690 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+-        const persistPromise = new Promise<Uint8Array | null>((resolve) => {
++        const persistPromise = new Promise<Uint8Array | null>((resolve, reject) => {
+@@ -671,0 +692 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++            this.persistReject = reject;
+@@ -685,0 +707 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++            delete this.persistReject;
+@@ -728,0 +751,9 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++            const error = new Error(endedSaveMessage);
++            this.persistReject?.(error);
++            this.persistSockdrivesReject?.(error);
++            delete this.persistPromise;
++            delete this.persistResolve;
++            delete this.persistReject;
++            this.persistSockdrivesPromise = null;
++            this.persistSockdrivesResolve = () => {/**/};
++            this.persistSockdrivesReject = null;
+@@ -871 +902 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+-            this.persistSockdrivesPromise = new Promise<Uint8Array | null>((resolve) => {
++            this.persistSockdrivesPromise = new Promise<Uint8Array | null>((resolve, reject) => {
+@@ -872,0 +904 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++                this.persistSockdrivesReject = reject;
 diff --git a/targets/dosbox.cmake b/targets/dosbox.cmake
 index a8cd836..ad1bc85 100644
 --- a/targets/dosbox.cmake

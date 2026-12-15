@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix next-game launches stuck at "Preparing game files" when overlapping
+  saves overwrite their completion callback or the previous DOS worker has
+  exited. Keep stored saves unchanged and report unavailable final changes.
 - Provide an original DOS mouse-status probe for a verified missing eXoDOS
   `MOUSECHK` guard, without skipping the check or overriding a local helper.
   Validate literal batch directory changes with actual DOS failure semantics;

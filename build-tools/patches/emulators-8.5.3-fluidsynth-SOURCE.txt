@@ -22,6 +22,14 @@ the worker, including modified versions of these libraries. The DOSBox
 submodules remain unmodified. No SoundFont or MT-32 ROM is bundled.
 The synth is only enabled by an explicit game SoundFont selection.
 
+The protocol integration deduplicates overlapping filesystem snapshots after
+the asynchronous sockdrive query, so they cannot overwrite each other's
+completion callback. It also rejects save requests after a DOS session exits
+and rejects outstanding file/sockdrive persistence requests during exit.
+The host can then report the failure and finish shutdown instead of waiting
+forever for a terminated worker. Existing persisted game files are unchanged;
+this cannot recover final unsaved data from a worker that has already exited.
+
 The DOS4All DOSBox wrapper also registers an original MOUSECHK.COM on Z:.
 It checks the INT 33h vector (including null and IRET guards), calls the
 documented mouse reset/status API and exits with DOS ERRORLEVEL 0 when a

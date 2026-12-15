@@ -182,6 +182,17 @@ IRET-only vectors, a non-null handler reporting absence, and local-helper
 precedence. It also checks that a failed `CD` leaves the directory unchanged.
 No game files or third-party mouse utility are needed.
 
+The synthetic full-player lifecycle regression uses the same disposable
+emulator setup; it reloads the player and must not run against a user game:
+
+```powershell
+node --test --test-concurrency=1 tests\player-lifecycle-webview.test.mjs tests\save-coordinator.test.mjs
+```
+
+It checks overlapping filesystem snapshots, save requests after worker exit,
+concurrent save/shutdown, byte-identical retained save data and successful
+startup of the next DOS session. It generates its own DOS-only bundles.
+
 For the optional native MIDI regression, supply a locally obtained SF2 and
 a shareware Doom `.jsdos` fixture configured for General MIDI, no SFX, and
 `-warp 1 1`, with `mididevice=fluidsynth` and

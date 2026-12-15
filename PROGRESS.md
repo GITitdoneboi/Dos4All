@@ -5,6 +5,27 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Previous-session launch stall:** Breakfree (1995)'s actual installed bundle
+starts and relaunches with its existing configuration; the user also confirmed
+that restarting the app allowed it to run. The same "Preparing game files"
+stall was reproduced with synthetic previous sessions in the shipped APK.
+Overlapping save requests could pass the same pre-await check and overwrite
+one another's filesystem completion callback. A save requested after DOS
+exited could also wait forever for a terminated worker.
+The protocol now deduplicates snapshots after the asynchronous sockdrive
+query, rejects persistence against an ended session, and rejects outstanding
+save requests when it exits. Shutdown can finish instead of trapping the next
+launch. Previously persisted bytes remain unchanged; final unsaved data from
+an already-ended worker cannot be recovered and is reported as an error.
+
+The full-player Android 15 x86_64 regression failed before both fixes and
+now passes: overlapping snapshots settle consistently, a seeded 127-byte
+save remains byte-identical, and the next DOS session reads its synthetic
+file. Concurrent save/shutdown settles without hanging. Existing shutdown
+ordering and mouse-check regressions also pass. This reproduces a matching
+lifecycle defect, not the exact unobserved sequence on Retroid. The user's
+running physical-device session was not interrupted or updated.
+
 **Missing mouse-check helper:** A cached Adult Film Cameraman (1994)
 archive contains a `CAMMAN.BAT` mouse-presence guard but no `MOUSECHK`
 utility. This is a confirmed representative, not proof of the originally

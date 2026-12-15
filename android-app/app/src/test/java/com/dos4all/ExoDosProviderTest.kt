@@ -115,6 +115,31 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun preservesMaxCyclesInsteadOfRejectingOrReplacingIt() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                for (value in listOf("max", "MAX", " Max ")) {
+                    val actual = ExoDosProvider.translateConfig(
+                        "GAME", config.replace("cycles=5000", "cycles=$value"), input
+                    )
+                    assertTrue(actual.contains("[cpu]\ncore=normal\ncputype=auto\ncycles=max\n"))
+                    assertTrue(actual.contains("[render]\naspect=true\nscaler=normal2x\n"))
+                }
+                for (value in listOf("maximum", "max garbage", "0", "-1", "100001")) {
+                    val error = assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig(
+                            "GAME", config.replace("cycles=5000", "cycles=$value"), input
+                        )
+                    }
+                    assertTrue(error.message!!.contains("cpu.cycles=$value"))
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun rejectsMissingAmbiguousUnsafeAndUnsupportedConfigurations() {
         val ambiguous = zip(
             "eXo/eXoDOS/!dos/GAME/Example (1993).bat" to "",

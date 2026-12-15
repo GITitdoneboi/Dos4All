@@ -19,6 +19,9 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
 
 ### Product implications
 
+- eXoDOS CPU cycles accept `auto`, bare `max`, or a fixed value from 1 to
+  100000. `max` retains DOSBox's adaptive maximum-cycle mode; it is not
+  silently converted to `auto` or a fixed speed.
 - The eXoDOS configuration archive is limited to 32 MiB, each selected game
   archive to 64 MiB, and each extracted configuration to 64 KiB. Multiple
   DOSBox configurations, other drives, unsupported settings, unsupported

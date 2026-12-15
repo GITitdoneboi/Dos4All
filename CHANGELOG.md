@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept and preserve eXoDOS `cpu.cycles=max`, supported by the packaged
+  DOSBox, instead of rejecting those games before launch.
 - Fix incomplete aspect-corrected DOSBox frames by selecting the existing
   software scanline scaler, preserving source settings and letterboxing.
   Schedule online artwork after card layout and retry a failed thumbnail

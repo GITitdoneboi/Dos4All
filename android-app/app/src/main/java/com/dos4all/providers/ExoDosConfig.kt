@@ -50,7 +50,8 @@ internal object ExoDosConfig {
                 "render.scaler" -> value == "normal2x"
                 "cpu.core" -> value in setOf("auto", "normal", "simple")
                 "cpu.cputype" -> value in setOf("auto", "386", "386_slow", "486_slow", "pentium_slow")
-                "cpu.cycles" -> value == "auto" || value.toIntOrNull()?.let { it in 1..100000 } == true
+                "cpu.cycles" -> value in setOf("auto", "max") ||
+                    value.toIntOrNull()?.let { it in 1..100000 } == true
                 "mixer.prebuffer" -> value.toIntOrNull()?.let { it in 0..100 } == true
                 "joystick.timed" -> value in setOf("true", "false")
                 else -> false

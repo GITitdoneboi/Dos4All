@@ -57,6 +57,22 @@ body {
   position: relative;
 }
 
+body.overlay-idle #player-toolbar,
+body.overlay-idle #player .sidebar,
+body.overlay-idle #player .sidebar-thin,
+body.overlay-idle #player .frame,
+body.overlay-idle #player .soft-keyboard,
+body.overlay-idle #player .window > .relative.flex.flex-row > .flex-shrink-0:first-child {
+  display: none;
+}
+
+body.overlay-idle #touch-fallback,
+body.overlay-idle #player .emulator-button-touch-zone,
+body.overlay-idle #player .emulator-button-control,
+body.overlay-idle #player .emulator-control-select {
+  visibility: hidden;
+}
+
 #speed-notice:not([hidden]) {
   position: absolute;
   z-index: 20;

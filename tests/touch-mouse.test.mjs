@@ -54,6 +54,24 @@ test("direct mouse drag sends normalized motion and balanced button events", () 
   ]);
 });
 
+test("direct mouse uses the current rendered canvas bounds after a resize", () => {
+  const events = [];
+  let bounds = { left: 100, top: 50, width: 200, height: 100 };
+  const controller = createTouchMouseController(
+    {
+      sendMouseMotion: (x, y) => events.push([x, y]),
+      sendMouseButton: () => {}
+    },
+    () => bounds
+  );
+  controller.pointerDown(1, 200, 100, "mouse", 0);
+  controller.pointerUp(1, 200, 100);
+  bounds = { left: 0, top: 0, width: 400, height: 200 };
+  controller.pointerDown(2, 200, 100, "mouse", 0);
+  controller.pointerUp(2, 200, 100);
+  assert.deepEqual(events, [[0.5, 0.5], [0.5, 0.5], [0.5, 0.5], [0.5, 0.5]]);
+});
+
 test("touch long press changes left click to a right click", () => {
   const events = [];
   let scheduled;

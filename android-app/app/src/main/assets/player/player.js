@@ -1,8 +1,9 @@
-import { createTouchMouseController, fitLetterboxedRect } from "./touch-mouse.js";
+import { createTouchMouseController } from "./touch-mouse.js";
 import { readControlMode, writeControlMode } from "./control-preferences.js";
 import { axisDirections, gamepadInputs, keyChoices, readGamepadMapping, writeGamepadMapping } from "./gamepad.js";
 import { byteProgress, frameHasContent } from "./loading-progress.js";
 import { readSpeedPreference, speedEvents, speedModes, writeSpeedMode } from "./speed-preferences.js";
+import { createOverlayVisibility } from "./overlay-visibility.js";
 
 const loadingNode = document.getElementById("loading");
 const loadingTitle = document.getElementById("loading-title");
@@ -69,6 +70,8 @@ function monitorStartup(ci, generation) {
       firstPicture = true;
       markTiming("first-picture");
       hideLoading();
+      firstPictureVisible = true;
+      updateOverlayVisibility();
     }
   });
   const statsTimer = setInterval(async () => {
@@ -118,6 +121,16 @@ let hostedSession = false;
 let gamepadMapping = null;
 let launchGeneration = 0;
 let originalCycles = null;
+let firstPictureVisible = false;
+
+const overlayVisibility = createOverlayVisibility((visible) => {
+  document.body.classList.toggle("overlay-idle", !visible);
+});
+
+function updateOverlayVisibility() {
+  overlayVisibility.setEnabled(firstPictureVisible && !paused &&
+    document.getElementById("gamepad-menu").hidden);
+}
 
 const speedSelect = document.getElementById("speed-select");
 const speedStatus = document.getElementById("speed-status");
@@ -275,6 +288,7 @@ function toggleGamepadSettings() {
   const menu = document.getElementById("gamepad-menu");
   if (!menu.hidden) {
     menu.hidden = true;
+    updateOverlayVisibility();
     return;
   }
   if (!activeGameId || !gamepadMapping) return;
@@ -312,6 +326,7 @@ function toggleGamepadSettings() {
     mappings.appendChild(row);
   }
   menu.hidden = false;
+  updateOverlayVisibility();
 }
 
 function hideDirectTouch() {
@@ -341,6 +356,10 @@ async function restoreControlMode() {
     errorNode.hidden = false;
     console.error("Dos4All control override restore failed", error);
   }
+}
+
+for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) {
+  document.addEventListener(type, (event) => overlayVisibility.pointer(event), { capture: true, passive: true });
 }
 
 document.addEventListener("pointerdown", (event) => {
@@ -378,6 +397,7 @@ directTouch.addEventListener("pointercancel", (event) => {
 window.addEventListener("blur", () => {
   releaseAllKeys();
   touchMouseController?.releaseAll();
+  overlayVisibility.clearTouches();
 });
 
 function openSaveDatabase() {
@@ -421,6 +441,8 @@ async function saveOperation(mode, key, value) {
 
 async function stop(keepLoading = false) {
   const generation = ++launchGeneration;
+  firstPictureVisible = false;
+  updateOverlayVisibility();
   if (!keepLoading) hideLoading();
   releaseAllKeys();
   hideDirectTouch();
@@ -464,6 +486,7 @@ function setPaused(value) {
   dosPlayer.setPaused(paused);
   document.getElementById("pause-menu").hidden = !paused;
   document.getElementById("pause-button").textContent = paused ? "Resume" : "Pause";
+  updateOverlayVisibility();
 }
 
 async function toggleControls() {
@@ -510,8 +533,8 @@ async function toggleDirectTouch() {
     touchMouseController = createTouchMouseController(
       commandInterface,
       () => {
-        const bounds = document.getElementById("player").getBoundingClientRect();
-        return fitLetterboxedRect(bounds, commandInterface.width(), commandInterface.height());
+        const canvas = document.querySelector("#player canvas");
+        return canvas?.getBoundingClientRect() ?? null;
       },
       profile.directTouch
     );
@@ -599,7 +622,7 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
       autoStart: true,
       autoSave: !hostedSession,
       runInBackground: false,
-      renderAspect: "Fit",
+      renderAspect: "AsIs",
       imageRendering: "pixelated",
       workerThread: true,
       offscreenCanvas: false,

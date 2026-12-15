@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Hide gameplay chrome after five seconds without touchscreen input and resize
+  the game into the available space at its native frame aspect ratio. A touch
+  brings controls back after release without consuming it; Dos4All menus stay
+  visible. Direct-touch mapping follows the rendered canvas.
 - RGB Classic Games launcher now shows all games in one continuously
   scrolling grid with debounced search and visible-only thumbnail loading
   (sampled RGB_565 decoding); the page-based pager was removed.

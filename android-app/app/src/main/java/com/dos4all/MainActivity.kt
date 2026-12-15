@@ -73,6 +73,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var alphabeticalSort = false
     private var visibleGames: List<LocalGame> = emptyList()
     private var playerReady = false
+    private var defaultGamepadSettingsOpen = false
     private var activeGame: LocalGame? = null
     private var pendingGame: LocalGame? = null
     @Volatile private var hostedArchive: ByteArray? = null
@@ -161,6 +162,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val importButton = button("Import .jsdos / ZIP bundle")
         importButton.setOnClickListener { openBundlePicker() }
         column.addView(importButton, margin(bottom = 20))
+
+        val gamepadDefaults = button("Default gamepad mapping")
+        gamepadDefaults.setOnClickListener {
+            defaultGamepadSettingsOpen = true
+            home.visibility = View.GONE
+            player.visibility = View.VISIBLE
+            if (playerReady) openDefaultGamepadSettings()
+        }
+        column.addView(gamepadDefaults, margin(bottom = 20))
 
         column.addView(text("PLAY ONLINE · RGB CLASSIC GAMES", 12f, 0xFF75D6C1.toInt(), bold = true))
         column.addView(text(
@@ -402,6 +412,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     super.onPageFinished(view, url)
                     if (url.endsWith("/assets/player/player.html")) {
                         playerReady = true
+                        if (defaultGamepadSettingsOpen) openDefaultGamepadSettings()
                         pendingGame?.let(::launchPendingGame)
                         if (pendingHostedGame) launchPendingHostedGame()
                     }
@@ -409,6 +420,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             loadUrl("https://appassets.androidplatform.net/assets/player/player.html")
         }
+    }
+
+    private fun openDefaultGamepadSettings() {
+        player.evaluateJavascript("window.Dos4AllPlayer?.openDefaultGamepadSettings()", null)
     }
 
     private fun refreshLibrary() {
@@ -1006,6 +1021,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun returnToLibrary() {
+        defaultGamepadSettingsOpen = false
         hostedLoadGeneration++
         if (::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
@@ -1118,7 +1134,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     override fun onBackPressed() {
-        if (isPlaying()) {
+        if (defaultGamepadSettingsOpen) {
+            returnToLibrary()
+        } else if (isPlaying()) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.togglePause()", null)
         } else {
             super.onBackPressed()

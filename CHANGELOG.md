@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add editable global gamepad defaults, per-game reset, and remove the D-pad
+  Center mapping option while preserving existing per-game mappings.
 - Use the supplied artwork for the Dos4All Android launcher icon.
 - Cache RGB Classic Games thumbnails in a bounded, seven-day Android cache,
   separate from game bundles and saves.

@@ -1,6 +1,10 @@
 import { createTouchMouseController } from "./touch-mouse.js";
 import { readControlMode, writeControlMode } from "./control-preferences.js";
-import { axisDirections, gamepadInputs, keyChoices, readGamepadMapping, writeGamepadMapping } from "./gamepad.js";
+import {
+  axisDirections, gamepadInputs, hasGamepadMapping, keyChoices, readDefaultGamepadMapping,
+  readGamepadMapping, resetDefaultGamepadMapping, resetGamepadMapping,
+  writeDefaultGamepadMapping, writeGamepadMapping
+} from "./gamepad.js";
 import { byteProgress, frameHasContent } from "./loading-progress.js";
 import { readSpeedPreference, speedEvents, speedModes, writeSpeedMode } from "./speed-preferences.js";
 import { createOverlayVisibility } from "./overlay-visibility.js";
@@ -119,6 +123,8 @@ let touchMouseController = null;
 let activeGameId = null;
 let hostedSession = false;
 let gamepadMapping = null;
+let gamepadSettingsMode = "game";
+let gamepadSettingsFromLibrary = false;
 let launchGeneration = 0;
 let originalCycles = null;
 let firstPictureVisible = false;
@@ -288,15 +294,57 @@ function toggleGamepadSettings() {
   const menu = document.getElementById("gamepad-menu");
   if (!menu.hidden) {
     menu.hidden = true;
+    if (gamepadSettingsFromLibrary) {
+      gamepadSettingsFromLibrary = false;
+      document.body.classList.remove("settings-only");
+      window.Dos4All.returnToLibrary();
+    }
     updateOverlayVisibility();
     return;
   }
   if (!activeGameId || !gamepadMapping) return;
+  openGamepadSettings("game");
+}
+
+function openGamepadSettings(mode, fromLibrary = false) {
   releaseGamepad();
+  gamepadSettingsMode = mode;
+  gamepadSettingsFromLibrary = fromLibrary;
+  document.body.classList.toggle("settings-only", fromLibrary);
+  document.getElementById("gamepad-menu").hidden = false;
+  renderGamepadSettings();
+  updateOverlayVisibility();
+}
+
+function renderGamepadSettings() {
+  const isDefault = gamepadSettingsMode === "default";
   const mappings = document.getElementById("gamepad-mappings");
   const status = document.getElementById("gamepad-status");
+  const description = document.getElementById("gamepad-description");
+  const gameButton = document.getElementById("gamepad-game");
+  const defaultButton = document.getElementById("gamepad-default");
+  const resetButton = document.getElementById("gamepad-reset");
   status.textContent = "";
   mappings.replaceChildren();
+  gameButton.hidden = gamepadSettingsFromLibrary;
+  gameButton.disabled = !isDefault;
+  defaultButton.disabled = isDefault;
+  resetButton.textContent = isDefault ? "Reset built-in defaults" : "Reset to default";
+  let editing;
+  try {
+    description.textContent = isDefault
+      ? "Default mapping for games without their own mapping."
+      : hasGamepadMapping(localStorage, activeGameId)
+        ? "This game has a custom mapping."
+        : "This game uses the default mapping. Editing creates a game-specific mapping.";
+    editing = isDefault
+      ? readDefaultGamepadMapping(localStorage)
+      : readGamepadMapping(localStorage, activeGameId);
+  } catch (error) {
+    status.textContent = error?.message || "Could not read gamepad mapping.";
+    console.error("Dos4All gamepad mapping read failed", error);
+    return;
+  }
   for (const [id, label] of gamepadInputs) {
     const row = document.createElement("label");
     const title = document.createElement("span");
@@ -306,17 +354,19 @@ function toggleGamepadSettings() {
       const option = document.createElement("option");
       option.value = key === null ? "" : String(key);
       option.textContent = name;
-      option.selected = gamepadMapping[id] === key;
+      option.selected = editing[id] === key;
       select.appendChild(option);
     }
     select.addEventListener("change", () => {
-      const previous = gamepadMapping[id];
-      gamepadMapping[id] = select.value === "" ? null : Number(select.value);
+      const previous = editing[id];
+      editing[id] = select.value === "" ? null : Number(select.value);
       try {
-        writeGamepadMapping(localStorage, activeGameId, gamepadMapping);
-        status.textContent = "";
+        if (isDefault) writeDefaultGamepadMapping(localStorage, editing);
+        else writeGamepadMapping(localStorage, activeGameId, editing);
+        if (activeGameId) gamepadMapping = readGamepadMapping(localStorage, activeGameId);
+        renderGamepadSettings();
       } catch (error) {
-        gamepadMapping[id] = previous;
+        editing[id] = previous;
         select.value = previous === null ? "" : String(previous);
         status.textContent = error?.message || "Could not save gamepad mapping.";
         console.error("Dos4All gamepad mapping save failed", error);
@@ -325,10 +375,28 @@ function toggleGamepadSettings() {
     row.append(title, select);
     mappings.appendChild(row);
   }
-  menu.hidden = false;
-  updateOverlayVisibility();
 }
 
+document.getElementById("gamepad-game").addEventListener("click", () => {
+  gamepadSettingsMode = "game";
+  renderGamepadSettings();
+});
+document.getElementById("gamepad-default").addEventListener("click", () => {
+  gamepadSettingsMode = "default";
+  renderGamepadSettings();
+});
+document.getElementById("gamepad-reset").addEventListener("click", () => {
+  try {
+    if (gamepadSettingsMode === "default") resetDefaultGamepadMapping(localStorage);
+    else resetGamepadMapping(localStorage, activeGameId);
+    if (activeGameId) gamepadMapping = readGamepadMapping(localStorage, activeGameId);
+    renderGamepadSettings();
+  } catch (error) {
+    document.getElementById("gamepad-status").textContent =
+      error?.message || "Could not reset gamepad mapping.";
+    console.error("Dos4All gamepad mapping reset failed", error);
+  }
+});
 function hideDirectTouch() {
   touchMouseController?.releaseAll();
   touchMouseController = null;
@@ -463,6 +531,8 @@ async function stop(keepLoading = false) {
   document.getElementById("save-explanation").textContent =
     "Game files are saved separately from the imported bundle.";
   gamepadMapping = null;
+  gamepadSettingsFromLibrary = false;
+  document.body.classList.remove("settings-only");
   document.getElementById("gamepad-menu").hidden = true;
   touchFallback.hidden = true;
   controlsButton.textContent = "Controls";
@@ -698,6 +768,9 @@ window.Dos4AllPlayer = {
   },
   toggleGamepadSettings() {
     toggleGamepadSettings();
+  },
+  openDefaultGamepadSettings() {
+    if (!activeGameId) openGamepadSettings("default", true);
   },
   gamepadButton(deviceId, keyCode, down) {
     physicalInput(deviceId, `key:${keyCode}`, down);

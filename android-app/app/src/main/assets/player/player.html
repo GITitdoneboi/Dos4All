@@ -37,10 +37,15 @@
     <section id="gamepad-menu" role="dialog" aria-modal="true" aria-labelledby="gamepad-title" hidden>
       <div id="gamepad-panel">
         <h1 id="gamepad-title">Gamepad mappings</h1>
-        <p>Map controller inputs to DOS keys for this game. Defaults may not match the game.</p>
+        <p id="gamepad-description"></p>
+        <div id="gamepad-actions">
+          <button id="gamepad-game" type="button">This game</button>
+          <button id="gamepad-default" type="button">Default for all games</button>
+          <button id="gamepad-reset" type="button">Reset</button>
+          <button type="button" onclick="window.Dos4AllPlayer.toggleGamepadSettings()">Done</button>
+        </div>
         <p id="gamepad-status" role="alert"></p>
         <div id="gamepad-mappings"></div>
-        <button type="button" onclick="window.Dos4AllPlayer.toggleGamepadSettings()">Done</button>
       </div>
     </section>
     <section id="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>

@@ -133,7 +133,7 @@ test("researched release profiles preserve documented control distinctions", asy
     new URL("../control-profiles/catalogue.json", import.meta.url), "utf8"
   )));
   const games = catalogue.games;
-  assert.equal(Object.values(games).filter((game) => game.status === "documented").length, 16);
+  assert.equal(Object.values(games).filter((game) => game.status === "documented").length, 21);
   assert.equal(games["classicdosgames:xmaslm93"].recommendation["axis:ly-"], 81);
   assert.equal(games["classicdosgames:xmaslm93"].recommendation["key:19"], 265);
   assert.equal(games["classicdosgames:ccomic5"].recommendation["key:97"], 342);
@@ -161,6 +161,14 @@ test("researched release profiles preserve documented control distinctions", asy
   assert.match(games["classicdosgames:robbo"].evidence, /costs a life/);
   assert.equal(games["classicdosgames:alpman11"].recommendation["key:97"], 84);
   assert.equal(games["classicdosgames:aspetra"].recommendation["key:97"], 256);
+  assert.equal(games["classicdosgames:ballon20"].recommendation["key:96"], 32);
+  assert.equal(games["classicdosgames:bodyblow"].recommendation["axis:ly-"], 69);
+  assert.match(games["classicdosgames:bodyblow"].evidence, /diagonal moves/i);
+  assert.equal(games["classicdosgames:brix1"].recommendation["key:96"], 32);
+  assert.equal(games["classicdosgames:bm2demo"].recommendation["key:108"], 80);
+  assert.equal(games["classicdosgames:capflag5"].recommendation["key:97"], 78);
+  assert.equal(games["classicdosgames:blnwar11"].status, "unknown");
+  assert.match(games["classicdosgames:blnwar11"].evidence, /mouse-only/);
   assert.equal(games["classicdosgames:acfreew"].status, "unknown");
   assert.equal(games["classicdosgames:acfreew"].research[1].document, "readme.txt");
   assert.equal(games["classicdosgames:bman210"].status, "unknown");

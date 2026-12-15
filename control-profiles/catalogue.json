@@ -885,20 +885,81 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/BACKLASH.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/sanctuary/bl130fr.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
     "classicdosgames:ballon20": {
       "title": "Balloon Challenge",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Balloon_Challenge.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/ballon20.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/soleau/ballon20.zip",
+          "document": "BALLOONC.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release documentation says to use arrow keys to select a balloon and Space to release it.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Balloon_Challenge.html",
+        "https://www.classicdosgames.com/files/games/soleau/ballon20.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 32,
+          "action": "Release balloon"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 32
+      }
     },
     "classicdosgames:bangbang": {
       "title": "Bang! Bang!",
@@ -909,6 +970,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Bang!_Bang!.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/davidbluttonii/bangbang.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -921,6 +988,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Banyon_Wars.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/banyon2.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -933,6 +1006,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/BassTour.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/olsen/btour49.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -945,6 +1024,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Battle_for_Atlantis.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/atlant22.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -957,6 +1042,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Beyond_the_Titanic.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/apogee/tit_free.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -969,6 +1060,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Billy_the_Kid_Returns.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Billy_the_Kid_Returns.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -1018,7 +1115,25 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Blind_Wars.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/blnwar11.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/soleau/blnwar11.zip",
+          "document": "BLINDWAR.DOC",
+          "result": "Manual describes mouse-only play; no gamepad recommendation."
         }
+      ],
+      "evidence": "The release manual describes mouse-only control; use the touch pointer. No gamepad recommendation is available.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Blind_Wars.html",
+        "https://www.classicdosgames.com/files/games/soleau/blnwar11.zip"
       ]
     },
     "classicdosgames:bman210": {
@@ -1054,6 +1169,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Block-man.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/murk/bman10.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1066,20 +1187,81 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Blood.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Blood.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
     "classicdosgames:bodyblow": {
       "title": "Body Blows",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Body_Blows.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/team17/bodyblow.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/team17/bodyblow.zip",
+          "document": "README.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The demo readme shows player 1's direction grid W/E/R, S/D, Z/X/C and J as the action key. This partial suggestion maps cardinal E/X/S/D and J; diagonal moves need separate keys and are not represented by this controller mapping.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Body_Blows.html",
+        "https://www.classicdosgames.com/files/games/team17/bodyblow.zip"
+      ],
+      "controls": [
+        {
+          "key": 69,
+          "action": "Player 1 up"
+        },
+        {
+          "key": 88,
+          "action": "Player 1 down"
+        },
+        {
+          "key": 83,
+          "action": "Player 1 left"
+        },
+        {
+          "key": 68,
+          "action": "Player 1 right"
+        },
+        {
+          "key": 74,
+          "action": "Player 1 action"
+        }
+      ],
+      "recommendation": {
+        "key:19": 69,
+        "key:20": 88,
+        "key:21": 83,
+        "key:22": 68,
+        "key:96": 74,
+        "axis:lx-": 83,
+        "axis:lx+": 68,
+        "axis:ly-": 69,
+        "axis:ly+": 88,
+        "axis:hx-": 83,
+        "axis:hx+": 68,
+        "axis:hy-": 69,
+        "axis:hy+": 88
+      }
     },
     "classicdosgames:bolbal22": {
       "title": "Bolo Ball",
@@ -1090,6 +1272,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Bolo_Ball.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/bolbal22.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1120,20 +1308,53 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Bow_and_Arrow_-_In_Search_of_the_Greatest_Archer.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/johnditroia/ba110.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
     "classicdosgames:brix1": {
       "title": "Brix",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Brix.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/radiesel/brix1.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/radiesel/brix1.zip",
+          "document": "HELPME.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release help describes Space to pick up an object. This partial suggestion maps that action only; the help section read does not specify movement keys.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Brix.html",
+        "https://www.classicdosgames.com/files/games/radiesel/brix1.zip"
+      ],
+      "controls": [
+        {
+          "key": 32,
+          "action": "Pick up object"
+        }
+      ],
+      "recommendation": {
+        "key:96": 32
+      }
     },
     "classicdosgames:bup12": {
       "title": "Bubble Pop",
@@ -1144,32 +1365,158 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Bubble_Pop.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/patches/sos/bup12.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
     "classicdosgames:bm2demo": {
       "title": "Bust-A-Move 2: Arcade Edition",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Bust-A-Move_2%3A_Arcade_Edition.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/taito/bm2demo.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/taito/bm2demo.zip",
+          "document": "README.TXT",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The demo readme documents arrows to aim and trim, Space to shoot or activate, and P to pause. Escape exits the program.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Bust-A-Move_2%3A_Arcade_Edition.html",
+        "https://www.classicdosgames.com/files/games/taito/bm2demo.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 32,
+          "action": "Shoot / activate"
+        },
+        {
+          "key": 80,
+          "action": "Pause"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 32,
+        "key:108": 80
+      }
     },
     "classicdosgames:capflag5": {
       "title": "Capture the Flag",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Capture_the_Flag.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/carr/capflag5.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/carr/capflag5.zip",
+          "document": "HELP.TXT",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release help documents arrows to move the selected person, Return to toggle the global map, and N to select the next person. Other commands, including diagonals, are not covered by this partial mapping.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Capture_the_Flag.html",
+        "https://www.classicdosgames.com/files/games/carr/capflag5.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 257,
+          "action": "Toggle global map"
+        },
+        {
+          "key": 78,
+          "action": "Select next person"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 257,
+        "key:97": 78
+      }
     },
     "classicdosgames:cargobay": {
       "title": "Cargo Bay",
@@ -1180,6 +1527,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cargo_Bay.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/cytherean/cargobay.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1248,6 +1601,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Castle_of_the_Winds.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/saadasoft/castl11a.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1341,6 +1700,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/The_Catacomb_Abyss.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/softdisk/catabs13.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1353,6 +1718,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Catch,_If_You_Can!.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/exaggerated/catch.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1365,6 +1736,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Caves_of_Thor.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/apogee/thor.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1377,6 +1754,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cell_War.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Cell_War.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -1389,6 +1772,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/The_Chaos_Engine.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/bitmap/cengine.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },

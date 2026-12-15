@@ -30,6 +30,11 @@ The Micro Machines demo profile uses the provider's keyboard description;
 the release's in-game help has not been independently checked.
 Robbo, Alpha Man and Aspetra recommendations draw on their original release
 instructions; note Robbo's Escape key restarts the level at a cost of a life.
+Balloon Challenge, Body Blows, Brix, Bust-A-Move 2 and Capture the Flag
+also have partial release-manual recommendations. Body Blows diagonals need
+separate keys that its suggested controller directions do not send. Blind Wars
+remains without a gamepad recommendation because its manual describes mouse
+control.
 Recommendations can be incomplete and game settings can change bindings:
 read each profile's evidence. SkyRoads has only an unsourced secondary account,
 so it remains unknown. Other entries have no source-backed recommendation.

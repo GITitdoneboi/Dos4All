@@ -13,6 +13,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -23,6 +24,48 @@ class HostedArchiveLoaderTest {
     @Rule
     @JvmField
     val temporaryFolder = TemporaryFolder()
+
+    @Test
+    fun unknownLengthRequiresApprovalOnlyAfterActual64MiBBoundary() {
+        val directory = temporaryFolder.newFolder()
+        val threshold = HostedArchiveLoader.WARNING_BYTES
+        val stream = object : InputStream() {
+            private var remaining = threshold + 1
+            override fun read(): Int {
+                if (remaining == 0L) return -1
+                remaining--
+                return 0
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (remaining == 0L) return -1
+                val count = minOf(length.toLong(), remaining).toInt()
+                remaining -= count
+                return count
+            }
+        }
+        var warning: HostedArchiveLoader.LargeDownloadWarning? = null
+        assertThrows(InterruptedIOException::class.java) {
+            HostedArchiveLoader(directory) { FakeConnection(ByteArray(0), length = -1, stream = stream) }
+                .loadToFile("https://example.test/game.zip", approveLargeDownload = {
+                    warning = it
+                    false
+                })
+        }
+        val observed = requireNotNull(warning)
+        assertEquals(threshold, observed.downloadedBytes)
+        assertEquals(null, observed.expectedBytes)
+        assertEquals(0, directory.listFiles()!!.size)
+
+        var warned = false
+        assertThrows(IOException::class.java) {
+            HostedArchiveLoader(directory) { FakeConnection(ByteArray(0), length = threshold) }
+                .loadToFile("https://example.test/game.zip", approveLargeDownload = {
+                    warned = true
+                    true
+                })
+        }
+        assertFalse(warned)
+    }
 
     @Test
     fun acceptsValidPlainArchiveAndCleansUp() {

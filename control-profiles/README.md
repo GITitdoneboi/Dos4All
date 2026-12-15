@@ -35,6 +35,10 @@ also have partial release-manual recommendations. Body Blows diagonals need
 separate keys that its suggested controller directions do not send. Blind Wars
 remains without a gamepad recommendation because its manual describes mouse
 control.
+Charlie the Duck, Crazy Shuffle, Crusher, Crusher Castle II, CyClones and both
+Cybersphere releases have partial mappings from release manuals. CyClones
+movement and Cybersphere paddle play still need separate mouse/keypad input;
+Cybersphere's Escape key resets the game.
 Recommendations can be incomplete and game settings can change bindings:
 read each profile's evidence. SkyRoads has only an unsourced secondary account,
 so it remains unknown. Other entries have no source-backed recommendation.

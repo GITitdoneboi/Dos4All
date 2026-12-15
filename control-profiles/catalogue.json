@@ -1783,15 +1783,75 @@
     },
     "classicdosgames:charlie": {
       "title": "Charlie the Duck",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Charlie_the_Duck.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/wiering/charlie.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/wiering/charlie.zip",
+          "document": "README.TXT",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release readme documents Left/Right to walk, Down to dive, Alt to jump and Ctrl with Left/Right to run. Up/Down navigate menus.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Charlie_the_Duck.html",
+        "https://www.classicdosgames.com/files/games/wiering/charlie.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 342,
+          "action": "Jump"
+        },
+        {
+          "key": 341,
+          "action": "Run with direction"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 342,
+        "key:97": 341
+      }
     },
     "classicdosgames:cheezi21": {
       "title": "Cheezi",
@@ -1802,6 +1862,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cheezi.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/paultdawson/cheezi21.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1814,6 +1880,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Chinese_Checkers.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/imagisoft/ccheck23.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1826,6 +1898,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Chomp.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/neolithic/chompw12.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1838,6 +1916,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Chopper_Commando.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/markcurrie/chopper256.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1850,6 +1934,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cipher.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/arcanum/cipher22.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1862,6 +1952,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cipher_for_Windows.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/arcanum/ciphwn11.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1874,6 +1970,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cisco_Heat.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/jaleco/cisco.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1886,6 +1988,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Clyde's_Adventure.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/moonlite/clyde_full.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1898,6 +2006,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Clyde's_Revenge.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/moonlite/revenge_full.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -1910,6 +2024,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/The_Color_Wizard.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/imagisoft/clrwiz12.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2029,6 +2149,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cool_Spot.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/virgin/coolspot.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2041,6 +2167,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Corncob_3D.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/pieinthesky/cc3d342.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2053,6 +2185,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cosmo's_Cosmic_Adventure.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/apogee/1cosmo.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2065,6 +2203,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Crates.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Crates.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -2077,44 +2221,220 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Crazy_Eights.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/moonlite/crazy8s.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
     "classicdosgames:cshuf15": {
       "title": "Crazy Shuffle",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Crazy_Shuffle.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/alive/cshuf15.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/alive/cshuf15.zip",
+          "document": "CS.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release manual documents arrow keys for navigation, Space or Enter to select cards and menu items, and Escape to leave menus.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Crazy_Shuffle.html",
+        "https://www.classicdosgames.com/files/games/alive/cshuf15.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 32,
+          "action": "Select"
+        },
+        {
+          "key": 256,
+          "action": "Leave menu"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 32,
+        "key:97": 256
+      }
     },
     "classicdosgames:crushr32": {
       "title": "Crusher",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Crusher.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/crushr32.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/soleau/crushr32.zip",
+          "document": "CRUSHER.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release manual lists arrow keys to move and push blocks and M to show the map. This suggestion covers those actions only.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Crusher.html",
+        "https://www.classicdosgames.com/files/games/soleau/crushr32.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 77,
+          "action": "Show map"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 77
+      }
     },
     "classicdosgames:crushc22": {
       "title": "Crusher Castle II",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Crusher_Castle_II.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/crushc22.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/soleau/crushc22.zip",
+          "document": "CRUSHER2.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release manual lists arrow keys to move and Space to activate a bomb, followed by a direction to detonate it.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Crusher_Castle_II.html",
+        "https://www.classicdosgames.com/files/games/soleau/crushc22.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 32,
+          "action": "Activate bomb"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 32
+      }
     },
     "classicdosgames:1cc10a": {
       "title": "Crystal Caves",
@@ -2125,6 +2445,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Crystal_Caves.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/apogee/1cc10a.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2137,6 +2463,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cyberboard_Kid.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Cyberboard_Kid.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -2149,44 +2481,194 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cyberdogs.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/ronnywester/dogs_v10.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
     "classicdosgames:CybFull": {
       "title": "Cybersphere",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cybersphere.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/psycon/CybFull.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/psycon/CybFull.zip",
+          "document": "CYBER.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release manual says paddle movement and firing require a mouse. This partial suggestion maps menu navigation and P to pause; use the touch pointer for gameplay. Escape resets the game.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Cybersphere.html",
+        "https://www.classicdosgames.com/files/games/psycon/CybFull.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Menu up"
+        },
+        {
+          "key": 264,
+          "action": "Menu down"
+        },
+        {
+          "key": 257,
+          "action": "Select menu option"
+        },
+        {
+          "key": 80,
+          "action": "Pause"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:96": 257,
+        "key:108": 80
+      }
     },
     "classicdosgames:PlusFull": {
       "title": "Cybersphere Plus",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Cybersphere_Plus.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/psycon/PlusFull.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/psycon/PlusFull.zip",
+          "document": "CYBPLUS.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release manual says paddle movement and firing require a mouse. This partial suggestion maps menu navigation and P to pause; use the touch pointer for gameplay. Escape resets the game.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Cybersphere_Plus.html",
+        "https://www.classicdosgames.com/files/games/psycon/PlusFull.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Menu up"
+        },
+        {
+          "key": 264,
+          "action": "Menu down"
+        },
+        {
+          "key": 257,
+          "action": "Select menu option"
+        },
+        {
+          "key": 80,
+          "action": "Pause"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:96": 257,
+        "key:108": 80
+      }
     },
     "classicdosgames:cyclones": {
       "title": "CyClones",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/CyClones.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/raven/cyclones.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/raven/cyclones.zip",
+          "document": "HOW2PLAY.TXT",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The demo manual describes cursor arrows for aiming the reticle, Space to attack and Enter to interact. Movement uses the numeric keypad or right mouse button plus mouse motion; this partial mapping does not cover movement.",
+      "sources": [
+        "https://www.classicdosgames.com/game/CyClones.html",
+        "https://www.classicdosgames.com/files/games/raven/cyclones.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 32,
+          "action": "Attack"
+        },
+        {
+          "key": 257,
+          "action": "Interact"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 32,
+        "key:97": 257
+      }
     },
     "classicdosgames:dgendemo": {
       "title": "D/Generation",

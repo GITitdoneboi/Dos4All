@@ -133,7 +133,7 @@ test("researched release profiles preserve documented control distinctions", asy
     new URL("../control-profiles/catalogue.json", import.meta.url), "utf8"
   )));
   const games = catalogue.games;
-  assert.equal(Object.values(games).filter((game) => game.status === "documented").length, 21);
+  assert.equal(Object.values(games).filter((game) => game.status === "documented").length, 28);
   assert.equal(games["classicdosgames:xmaslm93"].recommendation["axis:ly-"], 81);
   assert.equal(games["classicdosgames:xmaslm93"].recommendation["key:19"], 265);
   assert.equal(games["classicdosgames:ccomic5"].recommendation["key:97"], 342);
@@ -169,6 +169,13 @@ test("researched release profiles preserve documented control distinctions", asy
   assert.equal(games["classicdosgames:capflag5"].recommendation["key:97"], 78);
   assert.equal(games["classicdosgames:blnwar11"].status, "unknown");
   assert.match(games["classicdosgames:blnwar11"].evidence, /mouse-only/);
+  assert.equal(games["classicdosgames:charlie"].recommendation["key:96"], 342);
+  assert.equal(games["classicdosgames:crushr32"].recommendation["key:96"], 77);
+  assert.equal(games["classicdosgames:crushc22"].recommendation["key:96"], 32);
+  assert.equal(games["classicdosgames:cshuf15"].recommendation["key:97"], 256);
+  assert.match(games["classicdosgames:cyclones"].evidence, /does not cover movement/);
+  assert.match(games["classicdosgames:CybFull"].evidence, /touch pointer/);
+  assert.equal(games["classicdosgames:PlusFull"].recommendation["key:108"], 80);
   assert.equal(games["classicdosgames:acfreew"].status, "unknown");
   assert.equal(games["classicdosgames:acfreew"].research[1].document, "readme.txt");
   assert.equal(games["classicdosgames:bman210"].status, "unknown");

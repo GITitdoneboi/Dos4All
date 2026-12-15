@@ -51,6 +51,9 @@ import com.dos4all.providers.ClassicDosGame
 import com.dos4all.providers.ClassicDosGamesCatalog
 import com.dos4all.providers.ClassicDosGamesProvider
 import com.dos4all.providers.InternetArchiveProvider
+import com.dos4all.providers.ExoDosEntry
+import com.dos4all.providers.ExoDosIndex
+import com.dos4all.providers.ExoDosProvider
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.GradientDrawable
@@ -88,6 +91,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var libraryFilters: LinearLayout
     private lateinit var localGames: GridLayout
     private val archiveProvider = InternetArchiveProvider()
+    private lateinit var exoProvider: ExoDosProvider
+    private var exoIndex: ExoDosIndex? = null
+    private var exoGeneration = 0
+    private lateinit var exoQuery: EditText
+    private lateinit var exoResults: LinearLayout
     private lateinit var activityState: LibraryActivityStateStore
     private var libraryFilter = LibraryFilter.ALL
     private var alphabeticalSort = false
@@ -137,6 +145,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         super.onCreate(savedInstanceState)
         library = LocalGameLibrary(this)
         installedGames = InstalledGameLibrary(this)
+        exoProvider = ExoDosProvider(cacheDir)
         installedDirectory = File(filesDir, "installed-games").apply {
             if (!exists() && !mkdirs()) error("Could not create installed game storage")
         }
@@ -173,6 +182,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     override fun onDestroy() {
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(this)
         archiveSearchGeneration++
+        exoGeneration++
         classicLoadGeneration++
         thumbnailExecutor.shutdownNow()
         hostedLoadGeneration++
@@ -245,31 +255,53 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
+        val exoSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
         val providerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val classicTab = button("RGB Classic Games")
-        val archiveTab = button("Internet Archive")
+        val classicTab = button("RGB").apply { contentDescription = "RGB Classic Games" }
+        val archiveTab = button("Archive").apply { contentDescription = "Internet Archive" }
+        val exoTab = button("eXoDOS").apply { contentDescription = "eXoDOS on Internet Archive" }
         classicTab.isSelected = true
         classicTab.setOnClickListener {
             classicSection.visibility = View.VISIBLE
             archiveSection.visibility = View.GONE
+            exoSection.visibility = View.GONE
             classicTab.isSelected = true
             archiveTab.isSelected = false
+            exoTab.isSelected = false
             loadVisibleThumbnails()
         }
         archiveTab.setOnClickListener {
             classicSection.visibility = View.GONE
             archiveSection.visibility = View.VISIBLE
+            exoSection.visibility = View.GONE
             classicTab.isSelected = false
             archiveTab.isSelected = true
+            exoTab.isSelected = false
             loadVisibleThumbnails()
+        }
+        exoTab.setOnClickListener {
+            classicSection.visibility = View.GONE
+            archiveSection.visibility = View.GONE
+            exoSection.visibility = View.VISIBLE
+            classicTab.isSelected = false
+            archiveTab.isSelected = false
+            exoTab.isSelected = true
+            if (exoIndex == null) searchExoDos() else showExoDosResults(1)
         }
         providerRow.addView(classicTab, LinearLayout.LayoutParams(0, dp(52), 1f))
         providerRow.addView(archiveTab, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
             setMargins(dp(6), 0, 0, 0)
         })
+        providerRow.addView(exoTab, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+            setMargins(dp(6), 0, 0, 0)
+        })
         onlineSection.addView(providerRow, margin(bottom = 12))
         onlineSection.addView(classicSection)
         onlineSection.addView(archiveSection)
+        onlineSection.addView(exoSection)
 
         classicSection.addView(text("PLAY ONLINE · RGB CLASSIC GAMES", 12f, 0xFF75D6C1.toInt(), bold = true))
         classicSection.addView(text(
@@ -409,6 +441,30 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             orientation = LinearLayout.VERTICAL
         }
         archiveSection.addView(archiveResults, margin(bottom = 20))
+
+        exoSection.addView(text("eXoDOS · INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
+        exoSection.addView(text(
+            "Search individual games in eXoDOS Full. Compatibility is checked when selected.",
+            14f, 0xFFAAB3C1.toInt()
+        ), margin(top = 8, bottom = 8))
+        val exoSearchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        exoQuery = EditText(this).apply {
+            hint = "Search eXoDOS titles"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            setTextColor(0xFFF4F6FA.toInt())
+            setHintTextColor(0xFF8F9AAA.toInt())
+            setPadding(dp(12), 0, dp(12), 0)
+            setBackgroundColor(0xFF1C232D.toInt())
+            submitSearch { searchExoDos() }
+        }
+        exoSearchRow.addView(exoQuery, LinearLayout.LayoutParams(0, dp(48), 1f))
+        exoSearchRow.addView(button("Search").apply {
+            setOnClickListener { dismissSearchKeyboard(exoQuery); searchExoDos() }
+        }, LinearLayout.LayoutParams(dp(88), dp(48)).apply { setMargins(dp(6), 0, 0, 0) })
+        exoSection.addView(exoSearchRow, margin(bottom = 8))
+        exoResults = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        exoSection.addView(exoResults, margin(bottom = 20))
 
         val importButton = button("Import .jsdos / ZIP bundle", primary = true)
         importButton.setOnClickListener { openBundlePicker() }
@@ -757,6 +813,157 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun libraryColumnCount(): Int =
         ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 220)
             .coerceIn(1, 4)
+
+    private fun searchExoDos() {
+        val index = exoIndex
+        if (index != null) {
+            showExoDosResults(1)
+            return
+        }
+        val generation = ++exoGeneration
+        exoResults.removeAllViews()
+        exoResults.addView(text("Loading the eXoDOS file index…", 14f, 0xFFAAB3C1.toInt()))
+        Thread({
+            try {
+                val loaded = exoProvider.index()
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || generation != exoGeneration) return@runOnUiThread
+                    exoIndex = loaded
+                    showExoDosResults(1)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || generation != exoGeneration) return@runOnUiThread
+                    exoResults.removeAllViews()
+                    exoResults.addView(text(
+                        "Could not load eXoDOS: ${error.message ?: error.javaClass.simpleName}",
+                        14f, 0xFFFFB4A9.toInt()
+                    ))
+                }
+            }
+        }, "dos4all-exodos-index").start()
+    }
+
+    private fun showExoDosResults(page: Int) {
+        val index = exoIndex ?: return
+        val query = exoQuery.text.toString().trim()
+        val matches = index.entries.filter { it.title.contains(query, ignoreCase = true) }
+        val count = 100
+        val pages = maxOf(1, (matches.size + count - 1) / count)
+        val current = page.coerceIn(1, pages)
+        exoResults.removeAllViews()
+        exoResults.addView(text(
+            "${matches.size} games · eXoDOS Full · page $current of $pages",
+            12f, 0xFF8F9AAA.toInt()
+        ), margin(bottom = 8))
+        if (matches.isEmpty()) {
+            exoResults.addView(text("No matching eXoDOS games.", 14f, 0xFFD4DAE3.toInt()))
+            return
+        }
+        matches.drop((current - 1) * count).take(count).forEach { entry ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setBackgroundColor(0xFF1C232D.toInt())
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Check ${entry.title} in eXoDOS"
+                setOnClickListener { confirmExoDos(entry, index) }
+            }
+            row.addView(text(entry.title, 15f, 0xFFF4F6FA.toInt(), bold = true))
+            val detail = entry.unavailable ?: "${formatBytes(entry.size)} · artwork unavailable"
+            row.addView(text(detail, 12f,
+                if (entry.unavailable == null) 0xFF9CA8B7.toInt() else 0xFFFFB4A9.toInt()))
+            exoResults.addView(row, margin(bottom = 6))
+        }
+        if (pages > 1) {
+            val pager = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            if (current > 1) pager.addView(button("Previous").apply {
+                setOnClickListener { showExoDosResults(current - 1); homeScroll.smoothScrollTo(0, 0) }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            if (current < pages) pager.addView(button("Next").apply {
+                setOnClickListener { showExoDosResults(current + 1); homeScroll.smoothScrollTo(0, 0) }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                if (current > 1) setMargins(dp(8), 0, 0, 0)
+            })
+            exoResults.addView(pager, margin(top = 8))
+        }
+    }
+
+    private fun confirmExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
+        val reason = entry.unavailable
+        if (reason != null) {
+            AlertDialog.Builder(this).setTitle(entry.title).setMessage(reason)
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Source") { _, _ -> openProviderPage(ExoDosProvider.SOURCE_URL, "Internet Archive") }
+                .show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(entry.title)
+            .setMessage(
+                "Source: eXoDOS Full on Internet Archive\nArchive: ${entry.fileName.substringAfterLast('/')}\n\n" +
+                    "Only this game archive and the shared configuration archive are downloaded. " +
+                    "Some games use unsupported settings or emulators and cannot be started. " +
+                    "Artwork is unavailable. DOS saves remain separate."
+            )
+            .setNegativeButton("Cancel", null)
+            .setNeutralButton("Save to device") { _, _ ->
+                installProviderGame(entry.id, entry.title, "eXoDOS · Internet Archive") { progress ->
+                    val prepared = exoProvider.prepare(index, entry, progress)
+                    ProviderPackage(prepared.bytes, prepared.configuration)
+                }
+            }
+            .setPositiveButton("Play") { _, _ -> playExoDos(entry, index) }
+            .show()
+    }
+
+    private fun playExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
+        val generation = ++hostedLoadGeneration
+        val title = "${entry.title} - eXoDOS"
+        activeHostedGame = true
+        home.visibility = View.GONE
+        player.visibility = View.VISIBLE
+        applyImmersiveMode(true)
+        showPlayerLoading(title, "Checking eXoDOS configuration…")
+        Thread({
+            try {
+                var lastUpdate = 0L
+                val prepared = exoProvider.prepare(index, entry) { loaded, total ->
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastUpdate >= 150 || loaded == total) {
+                        lastUpdate = now
+                        runOnUiThread {
+                            if (generation == hostedLoadGeneration) {
+                                showPlayerLoading(title, "Downloading selected game…", loaded, total)
+                            }
+                        }
+                    }
+                }
+                val staged = SessionBundleStaging(sessionDirectory).stage(
+                    prepared.bytes, prepared.configuration, "session-$generation.jsdos"
+                )
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || generation != hostedLoadGeneration) return@runOnUiThread
+                    try {
+                        activityState.recordLaunch(entry.id)
+                        launchStagedSession(ProviderSession(
+                            entry.id, entry.title, "eXoDOS · Internet Archive", staged, prepared.configuration
+                        ))
+                    } catch (error: Exception) {
+                        returnToLibrary()
+                        showError("Could not start ${entry.title}", error)
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || generation != hostedLoadGeneration) return@runOnUiThread
+                    returnToLibrary()
+                    showError("${entry.title} can't start in Dos4All", error)
+                }
+            }
+        }, "dos4all-exodos-game").start()
+    }
 
     private fun searchArchive(page: Int = 1, browse: Boolean = false, reuseSearch: Boolean = false) {
         if (browse && !reuseSearch) {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add a dedicated eXoDOS source with 100-item pages, per-game selection,
+  checksum-verified downloads, conservative DOSBox configuration translation,
+  offline installation and explicit unsupported-configuration errors.
+
 - Compact the library header, highlight active tabs and filters, and keep Play
   prominent on local cards. Move favorites/removal into Manage; keep saves on
   removal. Group the pause menu into progress and performance sections, with

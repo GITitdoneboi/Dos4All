@@ -25,6 +25,12 @@ settings separately, with bounded scrolling for small landscape screens.
 In menus, D-pad/stick up/down moves focus, left/right changes a selected value,
 A confirms and B returns; touch and keyboard navigation remain available.
 Selected tabs/filters and keyboard/controller focus have distinct highlights.
+The **eXoDOS** source browses the public `exodos-full` item as individual
+game ZIPs, with title search and 100 results per page. It downloads the shared
+configuration index and only the selected game, not the full collection.
+Artwork is unavailable. Some games require unsupported configurations,
+multiple drives, scripts or larger downloads and are reported as unsupported
+rather than converted silently. Public availability is not a license.
 Internet Archive browse defaults to the Software Library: MS-DOS Games collection,
 sorted by downloads. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.
@@ -73,6 +79,10 @@ its start menu in the local player on the Android emulator;
 an injected controller Start press and release reached the js-dos keyboard API.
 Gamepad bindings can be changed per game, but the defaults are generic and
 physical gameplay and game-specific bindings remain unverified.
+The eXoDOS Alien Carnage release was installed and relaunched offline in the
+Android emulator; its intro and title screen appeared with visible rendering
+artifacts. Changed game-file persistence for this release and physical-device
+gameplay remain unverified.
 See [PROGRESS.md](PROGRESS.md) for verified milestones and
 [ARCHITECTURE.md](ARCHITECTURE.md) for component boundaries.
 

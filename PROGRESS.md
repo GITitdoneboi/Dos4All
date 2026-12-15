@@ -68,6 +68,11 @@ results, not physical Retroid UI verification.
    Internet Archive acquisition is no longer limited to a rights allowlist.
    Restricted items and unsupported archive or startup shapes remain blocked.
    Public availability is not a license.
+   The dedicated eXoDOS source indexes individual ZIPs from `exodos-full`
+   and translates a restricted subset of per-game DOSBox configurations.
+   The selected Alien Carnage release installed and relaunched offline in an
+   x86_64 Android emulator, reaching the intro/title with rendering artifacts.
+   Changed DOS save persistence and Retroid gameplay remain unverified.
 6. **Initial catalogue UI — implemented, broader discovery incomplete.** The
    home screen supports title search, paginated result cards, metadata and
    item-specific rights notices, and opening source pages. The local library

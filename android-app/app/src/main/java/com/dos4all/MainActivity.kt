@@ -475,6 +475,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setOnClickListener { dismissSearchKeyboard(exoQuery); searchExoDos() }
         }, LinearLayout.LayoutParams(dp(88), dp(48)).apply { setMargins(dp(6), 0, 0, 0) })
         exoSection.addView(exoSearchRow, margin(bottom = 8))
+        exoSection.addView(button("Refresh index").apply {
+            setOnClickListener { dismissSearchKeyboard(exoQuery); searchExoDos(forceRefresh = true) }
+        }, margin(bottom = 8))
         exoResults = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         exoSection.addView(exoResults, margin(bottom = 20))
 
@@ -827,9 +830,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 220)
             .coerceIn(1, 4)
 
-    private fun searchExoDos() {
+    private fun searchExoDos(forceRefresh: Boolean = false) {
         val index = exoIndex
-        if (index != null) {
+        if (index != null && !forceRefresh) {
             showExoDosResults(1)
             return
         }
@@ -838,7 +841,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         exoResults.addView(text("Loading the eXoDOS file index…", 14f, 0xFFAAB3C1.toInt()))
         Thread({
             try {
-                val loaded = exoProvider.index()
+                val loaded = exoProvider.index(forceRefresh = forceRefresh)
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != exoGeneration) return@runOnUiThread
                     exoIndex = loaded

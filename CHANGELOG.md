@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Cache the validated eXoDOS file index across app restarts for 24 hours;
+  add an explicit refresh without discarding the last good copy on failure.
 - Add optional offline FluidSynth MIDI with an explicitly chosen per-game
   local SF2. Keep banks separate from saves/cache and permanent game bundles;
   preserve default audio and report missing banks or unsupported settings.

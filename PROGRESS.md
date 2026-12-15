@@ -5,6 +5,17 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Persistent eXoDOS file index:** Validated file metadata now survives app
+restarts in a bounded 24-hour disk cache. Fresh memory/disk copies avoid
+another index download; opening the cached index does not extend its age.
+**Refresh index** explicitly bypasses both copies. Downloads are validated
+before atomic replacement, so failed/invalid refreshes preserve the last
+good cache. Invalid cached data reports the refresh action rather than
+silently hiding the failure. Artwork-title memory entries remain keyed to
+their source archive when a refreshed index changes that archive.
+Cache lifecycle, persistence and recovery are covered by focused synthetic
+tests; no physical-device cache behavior or timing is claimed.
+
 **Optional local SoundFont integration:** The packaged classic worker now
 routes DOS MPU-401 MIDI through official FluidSynth into its existing mixer.
 Per-game **SoundFont settings** accepts an explicitly selected local SF2;

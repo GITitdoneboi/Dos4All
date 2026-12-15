@@ -77,6 +77,12 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
 - eXoDOS CPU cycles accept `auto`, bare `max`, or a fixed value from 1 to
   100000. `max` retains DOSBox's adaptive maximum-cycle mode; it is not
   silently converted to `auto` or a fixed speed.
+- The eXoDOS file index is cached on disk for 24 hours and reused across
+  app restarts, including offline browsing while fresh. **Refresh index**
+  bypasses both memory and disk copies. Only validated metadata (at most
+  16 MiB) replaces the cache; a failed refresh leaves the previous copy
+  intact and reports the error. Invalid cache data requests an explicit
+  refresh. This cache is separate from downloaded bundles and game saves.
 - The eXoDOS configuration archive is limited to 32 MiB, each selected game
   archive to 64 MiB, and each extracted configuration to 64 KiB. Multiple
   DOSBox configurations, other drives, unsupported settings, unsupported

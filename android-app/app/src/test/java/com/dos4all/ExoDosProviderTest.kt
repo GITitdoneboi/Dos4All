@@ -9,15 +9,90 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class ExoDosProviderTest {
+    @Rule @JvmField val folder = TemporaryFolder()
     private val hash = "0123456789abcdef0123456789abcdef01234567"
     private val configFile = """{"name":"eXoDOS/Content/!DOSmetadata.zip","size":"50","sha1":"$hash"}"""
     private val gameFile = """{"name":"eXoDOS/eXo/eXoDOS/Example (1993).zip","size":"100","sha1":"$hash"}"""
 
     private fun metadata(files: String, extra: String = ""): String =
         """{"metadata":{"identifier":"exodos-full"$extra},"files":[$configFile,$files]}"""
+
+    @Test fun cachesFileIndexAcrossProviderRestartsWithoutAnotherDownload() {
+        val directory = folder.newFolder("index")
+        val now = 1_700_000_000_000L
+        val payload = metadata(gameFile).toByteArray()
+        val provider = ExoDosProvider(directory)
+        val index = provider.index(now = now) { payload }
+        assertEquals(index, provider.index(now = now + 1) { throw AssertionError("Unexpected network request") })
+        assertEquals(index, ExoDosProvider(directory).index(now = now + 1000) {
+            throw AssertionError("Restart downloaded a fresh index")
+        })
+        assertArrayEquals(payload, File(directory, ExoDosProvider.INDEX_CACHE_FILE).readBytes())
+        assertEquals(listOf(ExoDosProvider.INDEX_CACHE_FILE), directory.list()!!.toList())
+    }
+
+    @Test fun cacheAgeDoesNotSlideAndExplicitRefreshBypassesBothCaches() {
+        val directory = folder.newFolder("expiry")
+        val now = 1_700_000_000_000L
+        ExoDosProvider(directory).index(now = now) { metadata(gameFile).toByteArray() }
+        val provider = ExoDosProvider(directory)
+        val expiry = now + ExoDosProvider.INDEX_CACHE_MAX_AGE_MS
+        provider.index(now = expiry - 1) { throw AssertionError("Cache expired early") }
+        val updated = metadata(gameFile.replace("Example (1993)", "Updated"))
+        assertEquals("Updated", provider.index(now = expiry) { updated.toByteArray() }.entries.single().title)
+        val refreshed = metadata(gameFile.replace("Example (1993)", "Refreshed"))
+        assertEquals("Refreshed", provider.index(forceRefresh = true, now = expiry + 1) {
+            refreshed.toByteArray()
+        }.entries.single().title)
+        assertEquals("Refreshed", ExoDosProvider(directory).index(now = expiry + 2) {
+            throw AssertionError("Refreshed cache was not persisted")
+        }.entries.single().title)
+    }
+
+    @Test fun failedOrInvalidRefreshPreservesTheLastValidatedIndex() {
+        val directory = folder.newFolder("failed-refresh")
+        val now = 1_700_000_000_000L
+        val payload = metadata(gameFile).toByteArray()
+        val provider = ExoDosProvider(directory)
+        val original = provider.index(now = now) { payload }
+        val invalid = listOf<() -> ByteArray>(
+            { throw IOException("Offline") },
+            { "{".toByteArray() },
+            { metadata(gameFile, ""","access-restricted-item":"true"""").toByteArray() },
+            { ByteArray(16 * 1024 * 1024 + 1) }
+        )
+        for (fetch in invalid) {
+            assertThrows(IOException::class.java) { provider.index(forceRefresh = true, now = now + 1, fetch = fetch) }
+            val file = File(directory, ExoDosProvider.INDEX_CACHE_FILE)
+            assertArrayEquals(payload, file.readBytes())
+            assertEquals(now, file.lastModified())
+            assertEquals(original, provider.index(now = now + 2) { throw AssertionError("Lost in-memory cache") })
+            assertEquals(listOf(ExoDosProvider.INDEX_CACHE_FILE), directory.list()!!.toList())
+        }
+    }
+
+    @Test fun corruptCachedIndexReportsRecoveryAndExplicitRefreshReplacesIt() {
+        val directory = folder.newFolder("corrupt")
+        val now = 1_700_000_000_000L
+        File(directory, ExoDosProvider.INDEX_CACHE_FILE).apply {
+            writeText("{")
+            assertTrue(setLastModified(now))
+        }
+        val provider = ExoDosProvider(directory)
+        val error = assertThrows(IOException::class.java) {
+            provider.index(now = now) { throw AssertionError("Corrupt cache was silently ignored") }
+        }
+        assertTrue(error.message!!.contains("Refresh index"))
+        val recovered = provider.index(forceRefresh = true, now = now) { metadata(gameFile).toByteArray() }
+        assertEquals(recovered, ExoDosProvider(directory).index(now = now + 1) {
+            throw AssertionError("Recovered cache was not saved")
+        })
+    }
 
     @Test fun indexesOnlyRootGameArchivesAndRetainsIdentityAndRestrictions() {
         val index = ExoDosProvider.parseIndex(metadata(

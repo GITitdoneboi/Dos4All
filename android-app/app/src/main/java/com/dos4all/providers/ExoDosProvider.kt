@@ -2,12 +2,14 @@ package com.dos4all.providers
 
 import com.dos4all.ArchiveReleaseLoader
 import com.dos4all.BuildConfig
+import com.dos4all.moveIntoPlace
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 import org.json.JSONObject
@@ -36,15 +38,61 @@ internal class ExoDosProvider(private val cacheDir: File) {
         bundleCache = true, verifiedReleaseRights = false
     )
     @Volatile private var cachedIndex: ExoDosIndex? = null
+    private var cachedIndexTime = 0L
     @Volatile private var cachedArtworkTitles: Map<String, String>? = null
     @Volatile private var cachedArtworkExpiry = 0L
+    private var cachedArtworkArchiveSha1: String? = null
     private val artworkLock = Any()
 
     @Synchronized
-    fun index(): ExoDosIndex {
-        cachedIndex?.let { return it }
-        val payload = download("https://archive.org/metadata/exodos-full", 16 * 1024 * 1024)
-        return parseIndex(payload.toString(Charsets.UTF_8)).also { cachedIndex = it }
+    fun index(
+        forceRefresh: Boolean = false,
+        now: Long = System.currentTimeMillis(),
+        fetch: () -> ByteArray = { download("https://archive.org/metadata/exodos-full", MAX_INDEX_BYTES) }
+    ): ExoDosIndex {
+        fun fresh(timestamp: Long) = now - timestamp in 0 until INDEX_CACHE_MAX_AGE_MS
+        if (!forceRefresh && fresh(cachedIndexTime)) cachedIndex?.let { return it }
+        val file = File(cacheDir, INDEX_CACHE_FILE)
+        if (!forceRefresh && file.isFile && fresh(file.lastModified())) {
+            val timestamp = file.lastModified()
+            val parsed = try {
+                if (file.length() !in 1L..MAX_INDEX_BYTES.toLong()) {
+                    throw IOException("The cached file index exceeds the size limit or is empty.")
+                }
+                decodeIndex(file.readBytes())
+            } catch (error: IOException) {
+                throw IOException("Could not read the cached eXoDOS file index. Tap Refresh index to download it again.", error)
+            }
+            cachedIndexTime = timestamp
+            cachedIndex = parsed
+            return parsed
+        }
+        val payload = fetch()
+        val parsed = decodeIndex(payload)
+        if (!cacheDir.isDirectory && !cacheDir.mkdirs()) throw IOException("Could not create the eXoDOS cache directory.")
+        val temporary = File.createTempFile("exodos-index-", ".part", cacheDir)
+        try {
+            temporary.outputStream().use { output ->
+                output.write(payload)
+                output.fd.sync()
+            }
+            if (!temporary.setLastModified(now)) throw IOException("Could not timestamp the eXoDOS file index cache.")
+            moveIntoPlace(temporary, file)
+        } finally {
+            Files.deleteIfExists(temporary.toPath())
+        }
+        cachedIndexTime = now
+        cachedIndex = parsed
+        return parsed
+    }
+
+    private fun decodeIndex(payload: ByteArray): ExoDosIndex {
+        if (payload.size !in 1..MAX_INDEX_BYTES) throw IOException("eXoDOS file index exceeds the size limit or is empty.")
+        return try {
+            parseIndex(payload.toString(Charsets.UTF_8))
+        } catch (error: org.json.JSONException) {
+            throw IOException("The eXoDOS file index is not valid metadata.", error)
+        }
     }
 
     fun prepare(index: ExoDosIndex, selected: ExoDosEntry, selectedSoundFont: Boolean = false, progress: (Long, Long) -> Unit): ExoDosPrepared {
@@ -80,7 +128,9 @@ internal class ExoDosProvider(private val cacheDir: File) {
 
     private fun artworkTitles(archive: ArchiveRelease): Map<String, String> = synchronized(artworkLock) {
         val now = System.currentTimeMillis()
-        if (cachedArtworkExpiry > now) cachedArtworkTitles?.let { return@synchronized it }
+        if (cachedArtworkExpiry > now && cachedArtworkArchiveSha1 == archive.sha1) {
+            cachedArtworkTitles?.let { return@synchronized it }
+        }
         val file = File(cacheDir, "exodos-art-titles-${archive.sha1}.json")
         val cache = if (file.isFile) try {
             JSONObject(file.readText())
@@ -91,6 +141,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
         if (cache != null && cachedTitles != null && cache.optLong("expiresAt") > now) {
             val titles = cachedTitles.keys().asSequence().associateWith { cachedTitles.getString(it) }
             cachedArtworkExpiry = cache.getLong("expiresAt")
+            cachedArtworkArchiveSha1 = archive.sha1
             cachedArtworkTitles = titles
             return@synchronized titles
         }
@@ -112,6 +163,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
                 if (temporary.exists() && !temporary.delete()) throw IOException("Could not remove temporary artwork metadata.")
             }
             cachedArtworkExpiry = expiresAt
+            cachedArtworkArchiveSha1 = archive.sha1
             cachedArtworkTitles = titles
         }
         titles
@@ -227,6 +279,9 @@ internal class ExoDosProvider(private val cacheDir: File) {
 
     companion object {
         const val SOURCE_URL = "https://archive.org/details/exodos-full"
+        internal const val INDEX_CACHE_FILE = "exodos-file-index-v1.json"
+        internal const val INDEX_CACHE_MAX_AGE_MS = 24L * 60 * 60 * 1000
+        private const val MAX_INDEX_BYTES = 16 * 1024 * 1024
         private const val PREFIX = "eXoDOS/eXo/eXoDOS/"
         private const val CONFIG = "eXoDOS/Content/!DOSmetadata.zip"
         private const val ARTWORK = "eXoDOS/Content/XODOSMetadata.zip"

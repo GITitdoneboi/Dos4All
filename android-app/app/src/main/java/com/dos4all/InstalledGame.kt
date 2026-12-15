@@ -282,7 +282,7 @@ internal class SessionBundleStaging(private val directory: File) {
     }
 }
 
-private fun moveIntoPlace(partial: File, target: File) {
+internal fun moveIntoPlace(partial: File, target: File) {
     try {
         Files.move(
             partial.toPath(),

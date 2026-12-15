@@ -2672,15 +2672,52 @@
     },
     "classicdosgames:dgendemo": {
       "title": "D/Generation",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/D%252FGeneration.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/robertcook/dgendemo.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/robertcook/dgendemo.zip",
+          "document": "README.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The demo readme documents Space to fire, T for a grenade and Enter to speak. Movement uses the numeric keypad and is not included in this partial mapping.",
+      "sources": [
+        "https://www.classicdosgames.com/game/D%252FGeneration.html",
+        "https://www.classicdosgames.com/files/games/robertcook/dgendemo.zip"
+      ],
+      "controls": [
+        {
+          "key": 32,
+          "action": "Fire laser"
+        },
+        {
+          "key": 84,
+          "action": "Throw grenade"
+        },
+        {
+          "key": 257,
+          "action": "Speak"
+        }
+      ],
+      "recommendation": {
+        "key:96": 32,
+        "key:97": 84,
+        "key:99": 257
+      }
     },
     "classicdosgames:ddave": {
       "title": "Dangerous Dave",
@@ -2691,6 +2728,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Dangerous_Dave.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Dangerous_Dave.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -2703,6 +2746,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Dark_Ages.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/scenario/da_freew.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2715,6 +2764,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Death_Rally.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/remedy/1ral11.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2727,6 +2782,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Descent.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/parallax/desc14sw.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2739,6 +2800,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Descent_II.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/parallax/d2demo10.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2751,6 +2818,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Detroit.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/impressions/detroit.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2763,6 +2836,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Dinosaur_Predators.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Dinosaur_Predators.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -2775,6 +2854,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Disney's_Aladdin.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/virgin/aladdemo.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2787,6 +2872,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Disney's_Beauty_and_the_Beast.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/waltdisney/beauty.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2799,6 +2890,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/DND.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/ro/dnd_121.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2875,15 +2972,75 @@
     },
     "classicdosgames:dotso11": {
       "title": "Dotso",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Dotso.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/dotso11.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/soleau/dotso11.zip",
+          "document": "DOTSO.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release manual documents arrows to move the line, Space to change orientation and Enter to draw.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Dotso.html",
+        "https://www.classicdosgames.com/files/games/soleau/dotso11.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 32,
+          "action": "Change line orientation"
+        },
+        {
+          "key": 257,
+          "action": "Draw line"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 257,
+        "key:97": 32
+      }
     },
     "classicdosgames:doubol": {
       "title": "Doubolo",
@@ -2894,6 +3051,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Doubolo.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/doubol.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2906,6 +3069,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Dragons_Bane%3A_Mah_Jongg_II.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/arcanum/drgnbn12.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2918,6 +3087,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Drum_Blaster.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/larrytipton/dblast30.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2930,6 +3105,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Duel_2000.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/damonhastings/duel.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -2996,6 +3177,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Dungeons_of_the_Necromancer's_Domain.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/ro/dnd_201.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -3008,6 +3195,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Earthworm_Jim.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Earthworm_Jim.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -3020,6 +3213,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/EGA_Coloring_Book.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/kinderware/ecb.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -3032,6 +3231,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/EGA_Trek.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/arcanum/egatrk31.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -3044,20 +3249,82 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Electranoid.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/pixelpainters/elecnoid.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
     "classicdosgames:em": {
       "title": "Electro Man",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Electro_Man.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/chaosworks/em.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/chaosworks/em.zip",
+          "document": "README.TXT",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release readme documents left/right arrows to move, Up to jump, Down to use teleports and Space to fire.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Electro_Man.html",
+        "https://www.classicdosgames.com/files/games/chaosworks/em.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 32,
+          "action": "Fire"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 265,
+        "key:97": 32
+      }
     },
     "classicdosgames:epicbb": {
       "title": "Epic Baseball",
@@ -3068,6 +3335,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Epic_Baseball.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/microleague/epicbb.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -3080,20 +3353,86 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Epic_Pinball.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/epic/epicpn21.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
     "classicdosgames:evasiv12": {
       "title": "Evasive Maneuvers",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Evasive_Maneuvers.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/exaggerated/evasiv12.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/exaggerated/evasiv12.zip",
+          "document": "EVASIVE.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release manual lists cursor keys for movement, Ctrl as button A and Alt as button B; the game also supports redefining keys.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Evasive_Maneuvers.html",
+        "https://www.classicdosgames.com/files/games/exaggerated/evasiv12.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 341,
+          "action": "Button A"
+        },
+        {
+          "key": 342,
+          "action": "Button B"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 341,
+        "key:97": 342
+      }
     },
     "classicdosgames:temim": {
       "title": "The Even More Incredible Machine",

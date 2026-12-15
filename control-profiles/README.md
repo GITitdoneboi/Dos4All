@@ -39,6 +39,9 @@ Charlie the Duck, Crazy Shuffle, Crusher, Crusher Castle II, CyClones and both
 Cybersphere releases have partial mappings from release manuals. CyClones
 movement and Cybersphere paddle play still need separate mouse/keypad input;
 Cybersphere's Escape key resets the game.
+D/Generation, Dotso, Electro Man and Evasive Maneuvers have partial
+release-manual profiles; D/Generation movement still needs numeric-keypad
+input.
 Recommendations can be incomplete and game settings can change bindings:
 read each profile's evidence. SkyRoads has only an unsourced secondary account,
 so it remains unknown. Other entries have no source-backed recommendation.

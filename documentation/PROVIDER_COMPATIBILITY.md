@@ -24,10 +24,20 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   mount stays inside the isolated bundle. Resolve only the configured program
   in the configured directory or the matching mounted-game layout; do not
   search the archive for an arbitrary executable. An explicit `.exe`, `.com`
-  or `.bat` extension is authoritative; a bare name must be unique.
-  `CALL` may name those executable types. Validated batch executables may
+  or `.bat` extension is authoritative; a bare startup name must be unique.
+  `CALL` may name those executable types. Inside a validated batch, bare
+  executable helpers follow the pinned DOS shell's current-directory
+  `.COM`, `.EXE`, `.BAT` search order; provided `.COM` and `.EXE` files
+  are not ambiguous. Nested batches remain unsupported. Batch executables may
   have literal DOS-name arguments, but not shell operators, environment
   expansion, traversal or missing external helpers.
+- Validated batches may retain `CONFIG -set "tandy=on"`, `off` or `auto`,
+  including the explicit `CONFIG.COM` form and mixed-case native values.
+  The native builtin executes inside the original branch; the importer does
+  not hoist it into static configuration. A locally shadowed CONFIG command,
+  other CONFIG properties/options, and settings-only batches are rejected.
+  Literal `EXIT` is accepted only as the final nonempty batch command;
+  `EXIT /b` is not supported.
 - A missing argument-free `mousechk` or `mousechk.com` immediately followed
   by `if errorlevel 1 goto <label>` may use the original packaged
   `Z:\MOUSECHK.COM`. It checks the INT 33h vector and documented reset/status

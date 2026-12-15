@@ -5,6 +5,70 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Two sampled importer blockers resolved:** Cartels and Cutthroat$ supplies
+both `BASICA.COM` and `BASICA.EXE`; the prior importer treated them as
+ambiguous. Validated batch helpers now follow the pinned native shell's
+COM/EXE/BAT order, while bare main startup selection remains conservative
+and nested batches/missing helpers remain explicit errors. Castlevania's
+original `CONFIG -set "tandy=on"` stays in its Tandy menu branch. Only
+registered Tandy on/off/auto values, optional explicit CONFIG.COM, and
+terminal literal EXIT are supported; local CONFIG shadowing and other
+CONFIG commands are rejected.
+
+All 31 focused provider tests and the Android debug build pass. The current
+host-compiled importer translated both unchanged provider archives.
+Native validation reused the unchanged packaged backend from `9684a72`
+in a fresh owned Android 15 x86_64 emulator with the tool versions below.
+Cartels ran BASICA and displayed the new-game prompt/initialized-data-diskette
+notice; Castlevania received menu key `2`, ran CEGA and displayed its title.
+Both reported no native panic. A synthetic COM/EXE fixture independently
+read back `COM`, explicit `EXE`, and native CONFIG `tandy=on`.
+Original batches and supplied executables were not modified or replaced;
+no protection was bypassed. Screenshots and readbacks are retained under
+session evidence `importer-two-20261216`. These are worker-API startup
+observations, not full gameplay, audio-quality, save-file, library-UI or
+physical-device claims. Retroid installation remains deferred.
+The owned AVD, debug-port forward and five temporary archive/bundle files
+were removed after verification; existing emulator 5554 was left running.
+
+**Ten random eXoDOS startup checks:** Tested a clean APK from `9684a72`
+on a disposable Android 15 x86_64 emulator, WebView 124.0.6367.219,
+Android Emulator 37.3.10.0 and ADB 37.0.3-16887417 on Windows.
+APK SHA-256:
+`26dd03acba526e3f9af226096e02e38c854aad52ad418a3691b139d4b3044b79`.
+All 47 packaged runtime files match the local runtime build; unrelated
+dirty controller files were excluded. Retroid and existing emulator 5554
+were not modified.
+
+The ten titles were selected once with seed `20261216092104` from a
+bounded set of 2,950 parser-eligible, uniquely matched metadata candidates.
+The selection record notes that auxiliary ZIPs were initially mistaken
+for game ZIPs; paths were corrected without changing the selected titles.
+All final game ZIPs came from the supported `eXoDOS/eXo/eXoDOS/` provider
+path, with exact index sizes/SHA-1 and valid ZIP checks. Each selected title
+was retained, including failures; this is not a random sample of the
+entire catalogue or of oversized archives.
+
+Seven displayed normal startup/menu/game screens: Arya Vaiv, Computer Quiz,
+Dismal Passages, Strider, The Maniac, Perfect Worlds and Round 42.
+Project-X ran its animated intro and then requested a copy-protection code;
+no code was guessed or protection bypassed. Cartels and Cutthroat$ was
+blocked by the importer's ambiguous BASICA helpers, and Castlevania by the unsupported
+batch command `CONFIG -set "tandy=on"`. These are importer/startup results,
+not proof the underlying games cannot run.
+
+The eight launched native programs remained identifiable and reported no
+panics. Captured screenshots show their actual startup states; recorded
+key inputs advanced several prompts. Longer follow-ups resolved apparent
+black/intro transitions. Airplane mode was enabled and captured WebView
+requests contained no external URLs. Launches used the packaged worker API,
+not the launcher UI. Full gameplay, audio quality, physical controllers,
+changed-file persistence and physical-device compatibility were not tested.
+The per-title matrix is in `COMPATIBILITY.md`; source checksums, sampling
+record, raw results and screenshots are retained in session evidence.
+The owned AVD, clean-source export and all 18 temporary game ZIP/bundle
+files were removed after verification; the tested debug APK is retained.
+
 **Further configuration audit:** The packaged DOSBox already implements
 Sound Blaster `sbtype`, `sbbase`, `dma`, `hdma`, `sbmixer`, `oplmode` and
 `oplemu`, but the eXoDOS importer rejected them. It now preserves registered

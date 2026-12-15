@@ -8,11 +8,14 @@
   capabilities explicitly.
 - Use documented public APIs, supported integrations, user-selected local
   files, or explicit permission. Do not scrape around blocked paths or missing
-  APIs. Preserve provider/source attribution and per-release rights evidence.
+  APIs. Preserve provider/source attribution. Record rights fields the provider
+  actually supplies, but do not treat unknown rights as an acquisition block
+  and do not assert that an item is licensed. The user audits game-content
+  rights and identifies unlicensed items.
 - Do not bundle/commit commercial game binaries, BIOS files, game saves, or
   unlicensed sample assets. Tests use synthetic or explicitly redistributable
-  fixtures. Unknown content rights disable that item's acquisition, not
-  unrelated app work.
+  fixtures. Unknown content rights do not disable acquisition of a publicly
+  accessible provider item. Do not bypass provider access restrictions.
 - Do not modify files below `upstream/whereq-dosbox/` for project features.
   Keep the verified source/provenance unchanged; consider WhereQ only as an
   optional native backend after an evidence-based comparison with js-dos.

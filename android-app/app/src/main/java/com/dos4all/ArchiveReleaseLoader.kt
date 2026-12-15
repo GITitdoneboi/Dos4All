@@ -17,15 +17,15 @@ internal class ArchiveReleaseLoader(
         if (!directory.exists() && !directory.mkdirs()) {
             throw IOException("Could not create the Internet Archive cache")
         }
-        val cache = File(directory, "${release.sha256}.zip")
+        val cache = File(directory, "${release.sha1}.zip")
         if (cache.isFile && cache.length() <= MAX_BYTES) {
             val cached = cache.readBytes()
-            if (digest(cached) == release.sha256) return cached
+            if (digest(cached) == release.sha1) return cached
         }
         if (cache.exists() && !cache.delete()) throw IOException("Could not remove the invalid cached archive")
         val bytes = download(release, onProgress)
-        if (digest(bytes) != release.sha256) {
-            throw IOException("Downloaded archive does not match the verified release")
+        if (digest(bytes) != release.sha1) {
+            throw IOException("Downloaded archive does not match the Archive checksum")
         }
         val temporary = File.createTempFile("archive-", ".part", directory)
         try {
@@ -40,7 +40,7 @@ internal class ArchiveReleaseLoader(
     }
 
     private fun digest(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
 
     companion object {
         private const val MAX_BYTES = 64L * 1024 * 1024

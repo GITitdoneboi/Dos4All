@@ -105,7 +105,7 @@ class InternetArchiveProviderTest {
         assertTrue(provider.capabilities.bundleAcquisition)
         assertFalse(provider.capabilities.offlineLaunch)
         assertTrue(provider.capabilities.bundleCache)
-        assertTrue(provider.capabilities.verifiedReleaseRights)
+        assertFalse(provider.capabilities.verifiedReleaseRights)
     }
 
     @Test

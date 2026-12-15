@@ -29,7 +29,7 @@ internal class InternetArchiveProvider(
         bundleAcquisition = true,
         offlineLaunch = false,
         bundleCache = true,
-        verifiedReleaseRights = true
+        verifiedReleaseRights = false
     )
 
     override fun search(query: String, page: Int, pageSize: Int, year: Int?): CatalogPage {

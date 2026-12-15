@@ -39,7 +39,7 @@ build provenance.
    result is claimed. Temporary fixture files were removed.
 5. **Online providers — initial integrations.** Internet Archive's documented
    search API supports title/year search and browsing records marked for
-   DOSBox; exact verified releases can launch locally. RGB Classic Games (owner-authorized test)
+   DOSBox; supported public ZIP releases can launch locally. RGB Classic Games (owner-authorized test)
    now feeds a home-screen launcher: `online.html` is parsed into cards with
    the site's screenshot and name, and each game's js-dos 6 player page is
    parsed for its archive, `dosbox.conf` and startup command, then launched in
@@ -52,8 +52,9 @@ build provenance.
    showed the Boxedwine message. Other games are parsed but not individually
    verified. Online sessions require internet and do not yet save progress;
    audio, gameplay and physical-device behavior remain unverified.
-   Internet Archive acquisition is limited to the two independently verified
-   releases documented in the provider matrix.
+   Internet Archive acquisition is no longer limited to a rights allowlist.
+   Restricted items and unsupported archive or startup shapes remain blocked.
+   Public availability is not a license.
 6. **Initial catalogue UI — implemented, broader discovery incomplete.** The
    home screen supports title search, paginated result cards, metadata and
    item-specific rights notices, and opening source pages. The local library

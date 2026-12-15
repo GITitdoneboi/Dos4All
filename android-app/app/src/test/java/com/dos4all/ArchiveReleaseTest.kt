@@ -20,41 +20,71 @@ class ArchiveReleaseTest {
         identifier: String = "textinv",
         emulator: String = "dosbox",
         start: String = "textinv",
+        extension: String = "zip",
         file: String = """{"name":"textinv.zip","sha1":"db23e788dc0a1f25936c37482f5d4d9fdd18375c"}""",
         extra: String = ""
     ) = """{"metadata":{"identifier":"$identifier","mediatype":"software","emulator":"$emulator",
-          "emulator_ext":"zip","emulator_start":"$start"$extra},"files":[$file]}"""
+          "emulator_ext":"$extension","emulator_start":"$start"$extra},"files":[$file]}"""
 
     @Test
-    fun acceptsExactVerifiedReleaseWithSourceAndSafeStartup() {
+    fun acceptsPublicDosboxZipUsingItsOwnChecksumAndStartup() {
         val result = ArchiveReleaseResolver.resolve("textinv", metadata())
             as ArchiveCompatibility.Playable
         assertEquals("https://archive.org/download/textinv/textinv.zip", result.release.downloadUrl)
-        assertTrue(result.release.rightsEvidence.contains("takumar-x/textinvaders"))
+        assertEquals("db23e788dc0a1f25936c37482f5d4d9fdd18375c", result.release.sha1)
+        assertEquals("https://archive.org/details/textinv", result.release.sourceUrl)
         assertTrue(result.release.dosboxConf.endsWith("textinv\n"))
+        val nested = ArchiveReleaseResolver.resolve(
+            "sample",
+            metadata(
+                identifier = "sample",
+                start = "C:\\\\GAME\\\\RUN.EXE -demo",
+                file = """{"name":"Sample.zip","sha1":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":"100"}"""
+            )
+        ) as ArchiveCompatibility.Playable
+        assertTrue(nested.release.dosboxConf.endsWith("GAME\\RUN.EXE -demo\n"))
+        val otherTitle = ArchiveReleaseResolver.resolve(
+            "unverified",
+            metadata(identifier = "unverified", start = "GAME.EXE", file = """{"name":"game.zip","sha1":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}""")
+        )
+        assertTrue(otherTitle is ArchiveCompatibility.Playable)
     }
 
     @Test
-    fun rejectsMissingRestrictedChangedAndUnverifiedReleases() {
+    fun rejectsRestrictedUnsupportedAndAmbiguousArchivesWithoutARightsGate() {
         val cases = listOf(
             metadata(file = ""),
-            metadata(file = """{"name":"textinv.zip","private":"true"}"""),
-            metadata(file = """{"name":"textinv.zip","sha1":"wrong"}"""),
+            metadata(file = """{"name":"textinv.zip","private":"true","sha1":"db23e788dc0a1f25936c37482f5d4d9fdd18375c"}"""),
+            metadata(file = """{"name":"textinv.zip"}"""),
             metadata(identifier = "other"),
             metadata(emulator = "scummvm"),
-            metadata(start = "other"),
+            metadata(start = "_emulator.zip"),
+            metadata(start = "D:\\\\runapp SETUP.exe"),
             metadata(extra = ""","dosbox_drive_d":"external.zip""""),
+            metadata(extension = "iso"),
             """{"is_dark":true}""",
             """{"nodownload":1}""",
             metadata(extra = ""","access-restricted-item":"true""""),
             metadata(file = """{"name":"textinv.zip","sha1":"db23e788dc0a1f25936c37482f5d4d9fdd18375c","restricted":"1"}"""),
+            metadata(file = """{"name":"one.zip","sha1":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},{"name":"two.zip","sha1":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}"""),
+            metadata(file = """{"name":"textinv.zip","sha1":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":"${64L * 1024 * 1024 + 1}"}"""),
             "{}"
         )
         cases.forEach { payload ->
-            assertTrue(payload, ArchiveReleaseResolver.resolve("textinv", payload) is ArchiveCompatibility.Unavailable)
+            val result = ArchiveReleaseResolver.resolve("textinv", payload)
+            assertTrue(payload, result is ArchiveCompatibility.Unavailable)
+            assertFalse(
+                payload,
+                (result as ArchiveCompatibility.Unavailable).reason.contains("independently verified")
+            )
         }
-        val unknown = ArchiveReleaseResolver.resolve("unverified", metadata(identifier = "unverified"))
-        assertTrue((unknown as ArchiveCompatibility.Unavailable).reason.contains("not been independently verified"))
+        val drive = ArchiveReleaseResolver.resolve("textinv", metadata(start = "D:\\\\GAME.EXE"))
+        assertTrue((drive as ArchiveCompatibility.Unavailable).reason.contains("additional DOS drive"))
+        val indexed = ArchiveReleaseResolver.resolve(
+            "textinv",
+            metadata(extra = ""","noindex":"true"""")
+        )
+        assertTrue(indexed is ArchiveCompatibility.Playable)
         assertThrows(IOException::class.java) { ArchiveReleaseResolver.resolve("textinv", "{") }
     }
 
@@ -71,8 +101,8 @@ class ArchiveReleaseTest {
     @Test
     fun cacheReuseAndCorruptionAreBoundToVerifiedDigest() {
         val bytes = "verified".toByteArray()
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        val release = ArchiveRelease("item", "game.zip", digest, "game", "verified")
+        val digest = MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
+        val release = ArchiveRelease("item", "game.zip", digest, "game", "https://archive.org/details/item")
         val root = folder.newFolder()
         var requests = 0
         val loader = ArchiveReleaseLoader(root) { _, _ -> requests++; bytes }

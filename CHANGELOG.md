@@ -2,14 +2,17 @@
 
 ## Unreleased
 
+- Remove the Internet Archive curated rights allowlist and rights warning.
+  Public DOSBox ZIP items with a supported startup command can be acquired.
+  Restricted, oversized, ambiguous, and unsupported items are still rejected.
+  Public availability is not recorded as a license.
+
 - Add Internet Archive collection selection, paginated screenshot grids and
-  bounded artwork caching. Exact-release rights verification remains required
-  for acquisition.
+  bounded artwork caching.
 
 - Add Internet Archive source selection, API metadata checks and local-player
-  launch of independently rights-verified, hash-pinned releases. Other items
-  show an explicit incompatibility or rights message; session saves remain
-  unsupported.
+  launch of supported public DOSBox archives. Restricted or incompatible items
+  show an explicit message; session saves remain unsupported.
 - Correct the js-dos DOSBox push mixer sample clock and size the audio worklet
   buffer for reported output latency. The combined change has emulator audio
   measurements; physical-device verification is pending.

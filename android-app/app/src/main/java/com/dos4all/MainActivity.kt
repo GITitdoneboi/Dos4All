@@ -263,7 +263,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
         archiveSection.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
         archiveSection.addView(text(
-            "Search Internet Archive DOS software. Verified releases can play locally; other items show why they cannot.",
+            "Search Internet Archive DOS software. Supported public DOSBox archives can play locally; unsupported or restricted items show why they cannot.",
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
@@ -757,8 +757,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         is ArchiveCompatibility.Playable -> AlertDialog.Builder(this)
                             .setTitle("Play ${entry.title}")
                             .setMessage(
-                                "Source: Internet Archive\n${result.release.rightsEvidence}\n\n" +
-                                    "This verified archive is cached separately from your saves. " +
+                                "Source: Internet Archive\n\n" +
+                                    "This archive is cached separately from your saves. " +
                                     "Internet is required to verify the release. Saving progress in this " +
                                     "online archive mode is not yet supported."
                             )
@@ -785,7 +785,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         home.visibility = View.GONE
         player.visibility = View.VISIBLE
         applyImmersiveMode(true)
-        showPlayerLoading(title, "Loading verified game archive…")
+        showPlayerLoading(title, "Loading game archive…")
         Thread({
             try {
                 var lastUpdate = 0L
@@ -795,7 +795,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         lastUpdate = now
                         runOnUiThread {
                             if (generation == hostedLoadGeneration) {
-                                showPlayerLoading(title, "Downloading the verified archive…", loaded, total)
+                                showPlayerLoading(title, "Downloading the archive…", loaded, total)
                             }
                         }
                     }

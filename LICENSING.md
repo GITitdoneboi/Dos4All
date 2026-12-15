@@ -13,9 +13,10 @@ an archive collection.
 - A source must explicitly permit the action Dos4All offers. If an item is
   merely playable on a provider's website, offer a provider link-out rather
   than copying its bundle into the app or cache.
-- Store rights evidence and provenance with the provider record. If permission
-  is unknown, disable app-side acquisition/offline caching but keep working on
-  unrelated app functionality.
+- Store provider attribution and any rights fields the provider actually
+  supplies. Unknown permission does not disable in-app acquisition of a
+  publicly accessible item; the user audits rights and identifies unlicensed
+  items. Do not mark an item licensed because it is public or downloadable.
 - Screenshots, covers, manuals, and logos have their own rights; visible on a
   public page does not mean reusable in the app.
 - A js-dos bundle or Game Studio output is a container/configuration format;
@@ -33,9 +34,10 @@ without separate rightsholder permission.
 The Classic DOS Games homepage describes its archive as shareware, freeware, or
 public-domain software; rights must still be checked for each title and version.
 Internet Archive search results, item metadata, and public download availability
-are not themselves permission. Provider-hosted access should remain a link-out
-unless the provider documents another supported integration and the game's own
-rights allow it.
+are not themselves permission. The app does not gate Archive acquisition on a
+curated rights allowlist; the user audits items and will identify unlicensed
+ones. Restricted Archive items stay unavailable. Do not treat a successful
+download as a license.
 
 ## Emulator/runtime code
 

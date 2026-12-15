@@ -48,10 +48,11 @@ flowchart LR
   local runtime. The Internet Archive provider uses documented search and
   metadata APIs for collection-scoped browsing and screenshot-file discovery,
   with bounded thumbnail caching, neutral missing-art placeholders,
-  exact-release rights evidence, metadata checks, bounded
-  Archive-only HTTPS redirects and SHA-256 verification before caching a ZIP.
-  Verified plain ZIPs launch in the local player; online-session saves and
-  offline metadata verification are not supported. The RGB Classic Games provider
+  metadata checks, bounded Archive-only HTTPS redirects and SHA-1 verification
+  against the item checksum before caching a ZIP. Supported public DOSBox ZIPs
+  launch in the local player. Restricted downloads and unsupported startup or
+  archive shapes are rejected. Public availability is not treated as a license.
+  Online-session saves and offline metadata verification are not supported. The RGB Classic Games provider
   (`ClassicDosGamesCatalog`) parses the site's online catalog and each js-dos 6
   player page, converts its single-archive startup into a js-dos 8
   `dosbox.conf` autoexec, loads the ZIP into memory, and passes it to the
@@ -69,9 +70,9 @@ flowchart LR
   choices persist per game. Android controller buttons and axes map to
   configurable per-game keyboard keys; generic defaults are not validated
   game-specific profiles. Paddle profiles remain future work.
-- Online catalogue availability is not a grant to download, cache, or
-  redistribute the game. Provider rights and game-content rights are separate
-  capability checks.
+- Online catalogue availability is not a grant to redistribute the game.
+  The user audits game-content rights. The app still enforces provider access
+  restrictions and does not label an item licensed.
 
 ## Library identity and provenance
 

@@ -5,6 +5,40 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Further configuration audit:** The packaged DOSBox already implements
+Sound Blaster `sbtype`, `sbbase`, `dma`, `hdma`, `sbmixer`, `oplmode` and
+`oplemu`, but the eXoDOS importer rejected them. It now preserves registered
+values, including `sbtype=none`, instead of replacing hardware/audio choices.
+The native registered `386_prefetch` CPU is also accepted with normal/auto
+cores, including the default core. The simple core remains explicitly
+incompatible; `486_prefetch` is not registered in this backend and stays
+rejected. Unsupported `oplemu=nuked` is not replaced with another OPL engine.
+Evidence is the pinned DOSBox `528578d5a6f76afd4d5ef4e722b5670826f1183a`:
+`src/dosbox.cpp` property registration, `src/hardware/sblaster.cpp` hardware
+selection, `src/hardware/adlib.cpp` OPL handlers and `src/cpu/cpu.cpp`
+prefetch/core selection. The runtime CMake source list includes these modules.
+
+Both default and hypothetical selected-SF2 audits completed all 7,666
+source configs. Named-executable lookup increased from 3,783 to 3,816;
+all previously eligible configs remained eligible. Across each mode, 94
+profiles passed their previous first rejection, but only 33 reached lookup:
+other profiles exposed subsequent unsupported settings/startup requirements.
+This uses an empty game ZIP, not gameplay or proof of available game assets.
+The metadata snapshot SHA-256 is
+`f5d6f3faeee457d35d56a8702e5eb5c932162bca8f2d7f2f0b28d2e9a0bf2da1`.
+All 27 focused provider tests pass on Windows with Microsoft JDK 21.0.13.
+No physical-device launch or installation was performed for this audit.
+
+Leading default-mode first blockers remain SoundCanvas bank requests (758),
+Staging MCB policies (700), MT-32 settings/devices (657) and enabled GUS (369).
+These are first-error counts, not complete diagnoses of each profile.
+Selecting a bank did not increase eligibility in this snapshot: mixed ECE
+profiles still encounter MT-32 ROM-directory settings or other unsupported
+ECE options. This remains an importer limitation, not evidence that a ROM
+directory alone activates MT-32 hardware. Startup helpers, multiple mounts,
+native networking, explicit MIDI disable and other controls need separate
+semantic checks; no settings were silently ignored to inflate these counts.
+
 **Previous-session launch stall:** Breakfree (1995)'s actual installed bundle
 starts and relaunches with its existing configuration; the user also confirmed
 that restarting the app allowed it to run. The same "Preparing game files"

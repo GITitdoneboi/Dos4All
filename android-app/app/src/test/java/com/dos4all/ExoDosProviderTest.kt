@@ -357,6 +357,80 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun preservesNativeSoundBlasterHardwareAndExplicitDisable() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                for (type in listOf("sb1", "sb2", "sbpro1", "sbpro2", "sb16", "gb", "none")) {
+                    val hardware = "[sblaster]\nsbtype=$type\nsbbase=2a0\nirq=5\ndma=3\nhdma=7\n" +
+                        "sbmixer=false\noplmode=dualopl2\noplemu=compat\n"
+                    val source = config.replace("[autoexec]", hardware.uppercase() + "[autoexec]")
+                    val actual = ExoDosProvider.translateConfig("GAME", source, input)
+                    assertTrue(actual.contains(hardware))
+                    assertTrue(actual.contains("mount c .\nc:\ncd \\GAME\nRUN\nexit\n"))
+                }
+                for ((mode, emulator) in listOf("none" to "default", "cms" to "fast", "opl3" to "mame")) {
+                    val hardware = "[sblaster]\noplmode=$mode\noplemu=$emulator\n"
+                    val actual = ExoDosProvider.translateConfig(
+                        "GAME", config.replace("[autoexec]", hardware + "[autoexec]"), input
+                    )
+                    assertTrue(actual.contains(hardware))
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun rejectsUnsupportedSoundBlasterValuesInsteadOfUsingNativeFallbacks() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                for (setting in listOf("sbtype=sbpro", "sbbase=210", "dma=2", "hdma=4",
+                    "sbmixer=yes", "oplmode=esfm", "oplemu=nuked")) {
+                    val error = assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig(
+                            "GAME", config.replace("[autoexec]", "[sblaster]\n$setting\n[autoexec]"), input
+                        )
+                    }
+                    assertTrue(error.message!!.contains("sblaster.$setting"))
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun preservesRegisteredPrefetchCpuOnlyWithCompatibleCores() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val prefetch = config.replace("cputype=auto", "cputype=386_prefetch")
+                for (source in listOf(prefetch, prefetch.replace("core=normal", "core=auto"),
+                    prefetch.replace("core=normal\n", ""))) {
+                    val actual = ExoDosProvider.translateConfig("GAME", source, input)
+                    assertTrue(actual.contains("cputype=386_prefetch\ncycles=5000"))
+                    assertFalse(actual.contains("cputype=auto"))
+                }
+                val simple = prefetch.replace("core=normal", "core=simple")
+                for (source in listOf(simple, simple.replace(
+                    "core=simple\ncputype=386_prefetch", "cputype=386_prefetch\ncore=simple"))) {
+                    val error = assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", source, input)
+                    }
+                    assertTrue(error.message!!.contains("requires cpu.core=auto or normal"))
+                }
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig(
+                        "GAME", prefetch.replace("386_prefetch", "486_prefetch"), input
+                    )
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun resolvesGameMountWithoutCdAndCollectionRootMountWithCd() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         try {

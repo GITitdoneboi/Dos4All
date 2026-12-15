@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preserve verified native eXoDOS Sound Blaster hardware, mixer and OPL
+  settings, including explicit disable; accept registered `386_prefetch`
+  CPUs with normal/auto cores. Keep invalid values and unsupported OPL
+  engines explicit. Re-audit all 7,666 configs without eligibility regressions.
 - Fix next-game launches stuck at "Preparing game files" when overlapping
   saves overwrite their completion callback or the previous DOS worker has
   exited. Keep stored saves unchanged and report unavailable final changes.

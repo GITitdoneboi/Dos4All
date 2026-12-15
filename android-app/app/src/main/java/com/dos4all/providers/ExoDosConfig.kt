@@ -82,7 +82,7 @@ internal object ExoDosConfig {
                 "render.aspect" -> value in setOf("true", "false")
                 "render.scaler" -> value == "normal2x"
                 "cpu.core" -> value in setOf("auto", "normal", "simple")
-                "cpu.cputype" -> value in setOf("auto", "386", "386_slow", "486_slow", "pentium_slow")
+                "cpu.cputype" -> value in setOf("auto", "386", "386_slow", "486_slow", "pentium_slow", "386_prefetch")
                 "cpu.cycles" -> value in setOf("auto", "max") ||
                     value.toIntOrNull()?.let { it in 1..100000 } == true
                 "cpu.cycleup", "cpu.cycledown" -> value.toIntOrNull()?.let { it in 1..100000 } == true
@@ -108,6 +108,12 @@ internal object ExoDosConfig {
                     value.endsWith(".sf2")
                 }
                 "sblaster.irq" -> value in setOf("3", "5", "7", "9", "10", "11", "12")
+                "sblaster.sbtype" -> value in setOf("sb1", "sb2", "sbpro1", "sbpro2", "sb16", "gb", "none")
+                "sblaster.sbbase" -> value in setOf("220", "240", "260", "280", "2a0", "2c0", "2e0", "300")
+                "sblaster.dma", "sblaster.hdma" -> value in setOf("0", "1", "3", "5", "6", "7")
+                "sblaster.sbmixer" -> value in setOf("true", "false")
+                "sblaster.oplmode" -> value in setOf("auto", "cms", "opl2", "dualopl2", "opl3", "opl3gold", "none")
+                "sblaster.oplemu" -> value in setOf("default", "compat", "fast", "mame")
                 "joystick.timed" -> value in setOf("true", "false")
                 "dos.xms", "dos.ems", "dos.umb" -> value in setOf("true", "false")
                 else -> false
@@ -115,6 +121,10 @@ internal object ExoDosConfig {
             if (!output) unsupported("$section.$key=$value")
             if (section != "sdl") settings.getOrPut(section) { mutableListOf() } +=
                 "$key=${if ("$section.$key" in setOf("fluid.soundfont", "midi.fluid.soundfont", "midi.midiconfig")) originalValue else value}"
+        }
+        val cpuSettings = settings["cpu"].orEmpty()
+        if ("cputype=386_prefetch" in cpuSettings && "core=simple" in cpuSettings) {
+            unsupported("cpu.cputype=386_prefetch requires cpu.core=auto or normal")
         }
         if ("[autoexec]" !in seen) unsupported("missing startup commands")
         var mounted = false

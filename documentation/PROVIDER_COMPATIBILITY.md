@@ -41,7 +41,11 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   batch, but gameplay was not tested. See the [INT 33h interface reference](https://www.ctyme.com/intr/rb-5956.htm).
 - Additional eXoDOS settings preserve native CGA/EGA/Tandy/PCjr and supported
   SVGA modes, CPU cycle-step values, XMS/EMS/UMB booleans and Sound Blaster
-  IRQs. Mixer and OPL sample rates retain the native values 8000, 11025,
+  IRQs. Native Sound Blaster types, I/O bases, DMA channels, mixer enable
+  and OPL modes/engines are preserved, including explicit sound disable.
+  `386_prefetch` works with the normal/auto core, not simple; unregistered
+  `486_prefetch` and unsupported `oplemu=nuked` remain rejected rather than
+  falling back. Mixer and OPL sample rates retain the native values 8000, 11025,
   16000, 22050, 32000, 44100, 48000 and 49716; 49716 is not replaced with
   44100 or 48000. The packaged js-dos mixer uses fixed 2048-frame blocks:
   only a matching `mixer.blocksize=2048` is accepted, not unused desktop
@@ -51,9 +55,11 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   require no translation; actual Voodoo settings are still rejected.
   Startup `echo off`, `echo.` and `cls` are accepted before the program.
 - A structural audit inspected all 7,666 primary configs in the acquired
-  metadata snapshot. After the mount fixes, the expanded setting allow-list
-  and native audio-rate support increased configs reaching named executable
-  lookup from 3,479 to 3,783 (3,781 before the audio-rate change).
+  metadata snapshot. The latest native Sound Blaster/prefetch checks increased
+  configs reaching named executable lookup from 3,783 to 3,816, without
+  regressing previously eligible profiles. Hypothetical selected-bank mode
+  reached the same count: mixed ECE SoundFont/MT-32 settings still face
+  additional importer limitations; choosing a bank alone does not unblock them.
   This used an empty game archive: it measures config eligibility, not
   successful imports or game compatibility. Remaining blockers include
   foreign `mcb_fault_strategy`, external MIDI/SoundFont/GUS requirements,

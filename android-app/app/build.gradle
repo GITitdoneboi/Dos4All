@@ -2,6 +2,36 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+def runtimeDir = rootProject.file('../build/dos4all-runtime')
+def requiredRuntimeAssets = [
+    'js-dos.js', 'js-dos.css',
+    'emulators/emulators.js', 'emulators/wdosbox.js', 'emulators/wdosbox.wasm',
+    'emulators/wlibzip.js', 'emulators/wlibzip.wasm',
+    'licenses/emulators-GPL-2.0.txt', 'licenses/emulators-audio-SOURCE.txt',
+    'licenses/emulators-aspect.patch', 'licenses/jsdos-local-bundle-cache-SOURCE.txt',
+    'licenses/jsdos-local-bundle-cache.patch', 'licenses/libzip-LICENSE.txt',
+    'licenses/FluidSynth-LGPL-2.1.txt', 'licenses/GCEM-Apache-2.0.txt',
+    'licenses/emulators-fluidsynth-SOURCE.txt', 'licenses/emulators-fluidsynth.patch',
+    'licenses/dos4all-midi.cpp', 'licenses/dos4all-dosbox.cpp'
+]
+def verifyRuntimeAssets = tasks.register('verifyRuntimeAssets') {
+    doLast {
+        def missing = requiredRuntimeAssets.findAll {
+            def asset = new File(runtimeDir, it)
+            !asset.isFile() || asset.length() == 0
+        }
+        if (!missing.empty) {
+            throw new GradleException(
+                "Local js-dos runtime is incomplete: ${missing.join(', ')}. " +
+                'Run build-tools/Build-JsDosRuntime.ps1 before packaging the app.'
+            )
+        }
+    }
+}
+tasks.configureEach {
+    if (name.startsWith('merge') && name.endsWith('Assets')) dependsOn verifyRuntimeAssets
+}
+
 android {
     namespace = 'com.dos4all'
     compileSdk = 37
@@ -22,7 +52,7 @@ android {
 
     sourceSets {
         main {
-            assets.srcDir(rootProject.file('../build/dos4all-runtime'))
+            assets.srcDir(runtimeDir)
             assets.srcDir(rootProject.file('../control-profiles'))
         }
     }

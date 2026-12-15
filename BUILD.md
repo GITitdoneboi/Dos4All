@@ -135,6 +135,8 @@ and `build-tools\patches\emulators-8.5.3-aspect.patch`, followed by
 the upstream worker bootstrap, and rebuilds the JavaScript worklet from that
 same patched source. It refuses unexpected source changes. The upstream
 GPL-2.0 notice and source reference are packaged with the runtime.
+Android asset packaging fails if required runtime files or notices are missing;
+generate the runtime before assembling an APK.
 
 The same build invokes `Build-FluidSynth.ps1` to build official FluidSynth
 2.6.4 (`38a823746e55b19aa703efaecd5933e214bc2d6f`, LGPL-2.1-or-later)

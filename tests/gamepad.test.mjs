@@ -7,9 +7,10 @@ const source = await readFile(
   "utf8"
 );
 const {
-  axisDirections, gamepadInputs, hasGamepadMapping, readDefaultGamepadMapping,
+  axisDirections, gamepadInputs, hasGamepadMapping, isGameProfileEnabled,
+  loadControlCatalogue, readDefaultGamepadMapping, setGameProfileEnabled,
   readGamepadMapping, resetDefaultGamepadMapping, resetGamepadMapping,
-  writeDefaultGamepadMapping, writeGamepadMapping
+  validateControlCatalogue, writeDefaultGamepadMapping, writeGamepadMapping
 } =
   await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
 
@@ -85,4 +86,59 @@ test("stick and trigger deadzones release both directions at rest", () => {
   assert.deepEqual(axisDirections("lx", 0.8), [["axis:lx-", false], ["axis:lx+", true]]);
   assert.deepEqual(axisDirections("lt", 0.9), [["axis:lt-", false], ["axis:lt+", true]]);
   assert.throws(() => axisDirections("invalid", 0), /Invalid/);
+});
+
+test("packaged catalogue uses explicit provider identities and source-backed recommendations", async () => {
+  const catalogue = JSON.parse(await readFile(new URL("../control-profiles/catalogue.json", import.meta.url), "utf8"));
+  const loaded = await loadControlCatalogue(async (url) => {
+    assert.equal(url, "bundled");
+    return {ok: true, json: async () => catalogue};
+  }, "bundled");
+  assert.equal(loaded, catalogue);
+  assert.equal(Object.keys(catalogue.games).length, 376);
+  assert.equal(catalogue.games["classicdosgames:skyroads"].status, "unknown");
+  assert.equal(catalogue.games["classicdosgames:doom19s"].status, "documented");
+  assert.equal(catalogue.games["classicdosgames:missing"], undefined);
+  assert.equal(catalogue.games["local:skyroads"], undefined);
+  const doom = catalogue.games["classicdosgames:doom19s"];
+  assert.equal(doom.recommendation["key:96"], 341);
+  assert.match(doom.evidence, /not been independently verified/);
+});
+
+test("profiles respect global defaults, saved overrides, legacy partial maps, and opt-out", async () => {
+  const catalogue = JSON.parse(await readFile(new URL("../control-profiles/catalogue.json", import.meta.url), "utf8"));
+  const profile = validateControlCatalogue(catalogue).games["classicdosgames:doom19s"];
+  const storage = createStorage();
+  const game = "classicdosgames:doom19s";
+  const defaults = readDefaultGamepadMapping(storage);
+  defaults["key:97"] = 65;
+  defaults["key:98"] = 66;
+  writeDefaultGamepadMapping(storage, defaults);
+  assert.equal(readGamepadMapping(storage, game, profile)["key:97"], 32);
+  assert.equal(readGamepadMapping(storage, "classicdosgames:skyroads", catalogue.games["classicdosgames:skyroads"])["key:97"], 65);
+  assert.equal(readGamepadMapping(storage, game, profile)["key:98"], 66);
+  storage.setItem("dos4all-gamepad-map:" + encodeURIComponent(game), '{"key:23":257,"key:96":67}');
+  assert.equal(readGamepadMapping(storage, game, profile)["key:96"], 67);
+  assert.equal(readGamepadMapping(storage, game, profile)["key:97"], 65);
+  resetGamepadMapping(storage, game);
+  setGameProfileEnabled(storage, game, false);
+  assert.equal(isGameProfileEnabled(storage, game), false);
+  assert.equal(readGamepadMapping(storage, game, profile)["key:97"], 65);
+  setGameProfileEnabled(storage, game, true);
+  assert.equal(readGamepadMapping(storage, game, profile)["key:97"], 32);
+});
+
+test("invalid catalogue, HTTP errors and offline fetches are reported", async () => {
+  const bad = {version: 1, games: {"classicdosgames:one": {
+    title: "One", status: "documented", evidence: "Source", sources: ["https://example.com"],
+    controls: [{key: 32, action: "Jump"}], recommendation: {"key:96": 65}
+  }}};
+  assert.throws(() => validateControlCatalogue(bad), /Invalid documented/);
+  assert.throws(() => validateControlCatalogue({version: 2, games: {}}), /invalid/);
+  assert.throws(() => validateControlCatalogue({version: 1, games: {"classicdosgames:one": {
+    title: "One", status: "unknown", recommendation: {"key:96": 32}
+  }}}), /Unknown profile/);
+  await assert.rejects(loadControlCatalogue(async () => ({ok: false, status: 404}), "local"), /404/);
+  await assert.rejects(loadControlCatalogue(async () => { throw new Error("offline"); }, "local"), /offline/);
+  assert.equal(readGamepadMapping(createStorage(), "local:one")["key:97"], 341);
 });

@@ -29,6 +29,7 @@ const inputIds = new Set(gamepadInputs.map(([id]) => id));
 const validKeys = new Set(keyChoices.map(([key]) => key));
 const storagePrefix = "dos4all-gamepad-map:";
 const defaultStorageKey = "dos4all-gamepad-default";
+const profileDisabledPrefix = "dos4all-gamepad-profile-disabled:";
 
 function storageKey(gameId) {
   if (typeof gameId !== "string" || !gameId) throw new Error("A game identifier is required.");
@@ -52,11 +53,77 @@ export function readDefaultGamepadMapping(storage) {
     [id, Object.prototype.hasOwnProperty.call(saved, id) ? saved[id] : key]));
 }
 
-export function readGamepadMapping(storage, gameId) {
+export function isGameProfileEnabled(storage, gameId) {
+  storageKey(gameId);
+  const value = storage.getItem(profileDisabledPrefix + encodeURIComponent(gameId));
+  if (value !== null && value !== "1") throw new Error("The gamepad profile preference is invalid.");
+  return value === null;
+}
+
+export function setGameProfileEnabled(storage, gameId, enabled) {
+  storageKey(gameId);
+  const key = profileDisabledPrefix + encodeURIComponent(gameId);
+  if (enabled) storage.removeItem(key);
+  else storage.setItem(key, "1");
+}
+
+export function readGamepadMapping(storage, gameId, profile = null) {
   const defaults = readDefaultGamepadMapping(storage);
   const saved = readSavedMapping(storage, storageKey(gameId));
+  const recommendation = !hasGamepadMapping(storage, gameId) &&
+    isGameProfileEnabled(storage, gameId) && profile?.status === "documented"
+    ? profile.recommendation : {};
   return Object.fromEntries(gamepadInputs.map(([id]) =>
-    [id, Object.prototype.hasOwnProperty.call(saved, id) ? saved[id] : defaults[id]]));
+    [id, Object.prototype.hasOwnProperty.call(saved, id) ? saved[id]
+      : Object.prototype.hasOwnProperty.call(recommendation, id) ? recommendation[id] : defaults[id]]));
+}
+
+function validHttpsSource(source) {
+  try { return typeof source === "string" && new URL(source).protocol === "https:"; }
+  catch { return false; }
+}
+
+export function validateControlCatalogue(catalogue) {
+  if (!catalogue || catalogue.version !== 1 || !catalogue.games ||
+      typeof catalogue.games !== "object" || Array.isArray(catalogue.games)) {
+    throw new Error("The packaged game control catalogue is invalid.");
+  }
+  for (const [id, profile] of Object.entries(catalogue.games)) {
+    if (!/^classicdosgames:[^/\\\x00-\x1f]+$/.test(id) || !profile ||
+        typeof profile.title !== "string" || !profile.title.trim() ||
+        !["unknown", "documented"].includes(profile.status)) {
+      throw new Error(`Invalid game control profile: ${id}.`);
+    }
+    if (profile.status === "unknown") {
+      if (profile.recommendation !== undefined) throw new Error(`Unknown profile has a recommendation: ${id}.`);
+      if ((profile.evidence !== undefined || profile.sources !== undefined) &&
+          (typeof profile.evidence !== "string" || !profile.evidence.trim() ||
+           !Array.isArray(profile.sources) || !profile.sources.length ||
+           !profile.sources.every(validHttpsSource))) {
+        throw new Error(`Invalid unknown game control profile: ${id}.`);
+      }
+      continue;
+    }
+    if (typeof profile.evidence !== "string" || !profile.evidence.trim() ||
+        !Array.isArray(profile.sources) || !profile.sources.length ||
+        !profile.sources.every(validHttpsSource) ||
+        !Array.isArray(profile.controls) || !profile.controls.length ||
+        profile.controls.some((control) => !control || !validKeys.has(control.key) ||
+          control.key === null || typeof control.action !== "string" || !control.action.trim()) ||
+        !profile.recommendation || typeof profile.recommendation !== "object" ||
+        Array.isArray(profile.recommendation) || !Object.keys(profile.recommendation).length ||
+        Object.entries(profile.recommendation).some(([input, key]) =>
+          !inputIds.has(input) || !profile.controls.some((control) => control.key === key))) {
+      throw new Error(`Invalid documented game control profile: ${id}.`);
+    }
+  }
+  return catalogue;
+}
+
+export async function loadControlCatalogue(fetcher, url) {
+  const response = await fetcher(url);
+  if (!response.ok) throw new Error(`Could not load game control catalogue: HTTP ${response.status}.`);
+  return validateControlCatalogue(await response.json());
 }
 
 function validateMapping(mapping) {

@@ -1,7 +1,8 @@
 import { createTouchMouseController } from "./touch-mouse.js";
 import { readControlMode, writeControlMode } from "./control-preferences.js";
 import {
-  axisDirections, gamepadInputs, hasGamepadMapping, keyChoices, readDefaultGamepadMapping,
+  axisDirections, gamepadInputs, hasGamepadMapping, isGameProfileEnabled, keyChoices,
+  loadControlCatalogue, readDefaultGamepadMapping, setGameProfileEnabled,
   readGamepadMapping, resetDefaultGamepadMapping, resetGamepadMapping,
   writeDefaultGamepadMapping, writeGamepadMapping
 } from "./gamepad.js";
@@ -123,6 +124,9 @@ let touchMouseController = null;
 let activeGameId = null;
 let hostedSession = false;
 let gamepadMapping = null;
+let gameControlProfile = null;
+let gameControlError = "";
+let cataloguePromise = null;
 let gamepadSettingsMode = "game";
 let gamepadSettingsFromLibrary = false;
 let launchGeneration = 0;
@@ -324,22 +328,31 @@ function renderGamepadSettings() {
   const gameButton = document.getElementById("gamepad-game");
   const defaultButton = document.getElementById("gamepad-default");
   const resetButton = document.getElementById("gamepad-reset");
+  const recommendationButton = document.getElementById("gamepad-recommendation");
+  const evidence = document.getElementById("gamepad-evidence");
   status.textContent = "";
   mappings.replaceChildren();
   gameButton.hidden = gamepadSettingsFromLibrary;
   gameButton.disabled = !isDefault;
   defaultButton.disabled = isDefault;
   resetButton.textContent = isDefault ? "Reset built-in defaults" : "Reset to default";
+  recommendationButton.hidden = isDefault || gameControlProfile?.status !== "documented";
+  evidence.textContent = isDefault ? "" : gameControlError ||
+    (gameControlProfile?.status === "documented"
+      ? `${gameControlProfile.evidence} Sources: ${gameControlProfile.sources.join(", ")}`
+      : `Game-specific controls are unknown; the global default applies unless you saved a custom mapping.${gameControlProfile?.evidence ? ` ${gameControlProfile.evidence} Sources: ${gameControlProfile.sources.join(", ")}` : ""}`);
   let editing;
   try {
     description.textContent = isDefault
-      ? "Default mapping for games without their own mapping."
+      ? "Global default; game-specific mappings or recommendations can override it."
       : hasGamepadMapping(localStorage, activeGameId)
         ? "This game has a custom mapping."
-        : "This game uses the default mapping. Editing creates a game-specific mapping.";
+        : gameControlProfile?.status === "documented" && isGameProfileEnabled(localStorage, activeGameId)
+          ? "This game uses a suggested game profile over the global default. Editing creates a game-specific mapping."
+          : "This game uses the global default. Editing creates a game-specific mapping.";
     editing = isDefault
       ? readDefaultGamepadMapping(localStorage)
-      : readGamepadMapping(localStorage, activeGameId);
+      : readGamepadMapping(localStorage, activeGameId, gameControlProfile);
   } catch (error) {
     status.textContent = error?.message || "Could not read gamepad mapping.";
     console.error("Dos4All gamepad mapping read failed", error);
@@ -363,7 +376,7 @@ function renderGamepadSettings() {
       try {
         if (isDefault) writeDefaultGamepadMapping(localStorage, editing);
         else writeGamepadMapping(localStorage, activeGameId, editing);
-        if (activeGameId) gamepadMapping = readGamepadMapping(localStorage, activeGameId);
+        if (activeGameId) refreshGamepadMapping();
         renderGamepadSettings();
       } catch (error) {
         editing[id] = previous;
@@ -388,8 +401,11 @@ document.getElementById("gamepad-default").addEventListener("click", () => {
 document.getElementById("gamepad-reset").addEventListener("click", () => {
   try {
     if (gamepadSettingsMode === "default") resetDefaultGamepadMapping(localStorage);
-    else resetGamepadMapping(localStorage, activeGameId);
-    if (activeGameId) gamepadMapping = readGamepadMapping(localStorage, activeGameId);
+    else {
+      setGameProfileEnabled(localStorage, activeGameId, false);
+      resetGamepadMapping(localStorage, activeGameId);
+    }
+    if (activeGameId) refreshGamepadMapping();
     renderGamepadSettings();
   } catch (error) {
     document.getElementById("gamepad-status").textContent =
@@ -397,6 +413,25 @@ document.getElementById("gamepad-reset").addEventListener("click", () => {
     console.error("Dos4All gamepad mapping reset failed", error);
   }
 });
+document.getElementById("gamepad-recommendation").addEventListener("click", () => {
+  try {
+    setGameProfileEnabled(localStorage, activeGameId, true);
+    resetGamepadMapping(localStorage, activeGameId);
+    refreshGamepadMapping();
+    renderGamepadSettings();
+  } catch (error) {
+    document.getElementById("gamepad-status").textContent =
+      error?.message || "Could not select game recommendation.";
+    console.error("Dos4All gamepad recommendation failed", error);
+  }
+});
+
+function refreshGamepadMapping() {
+  gamepadMapping = readGamepadMapping(localStorage, activeGameId, gameControlProfile);
+  const recommended = gameControlProfile?.status === "documented" &&
+    !hasGamepadMapping(localStorage, activeGameId) && isGameProfileEnabled(localStorage, activeGameId);
+  document.getElementById("gamepad-button").textContent = recommended ? "Gamepad (profile)" : "Gamepad";
+}
 function hideDirectTouch() {
   touchMouseController?.releaseAll();
   touchMouseController = null;
@@ -531,6 +566,9 @@ async function stop(keepLoading = false) {
   document.getElementById("save-explanation").textContent =
     "Game files are saved separately from the imported bundle.";
   gamepadMapping = null;
+  gameControlProfile = null;
+  gameControlError = "";
+  document.getElementById("gamepad-button").textContent = "Gamepad";
   gamepadSettingsFromLibrary = false;
   document.body.classList.remove("settings-only");
   document.getElementById("gamepad-menu").hidden = true;
@@ -676,7 +714,18 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
   titleNode.textContent = title || "DOS game";
   errorNode.hidden = true;
   try {
-    gamepadMapping = readGamepadMapping(localStorage, gameId);
+    try {
+      cataloguePromise ??= loadControlCatalogue(fetch, new URL("../catalogue.json", location.href));
+      const catalogue = await cataloguePromise;
+      if (generation !== launchGeneration) return;
+      gameControlProfile = catalogue.games[gameId] ?? null;
+    } catch (error) {
+      cataloguePromise = null;
+      if (generation !== launchGeneration) return;
+      gameControlError = `Game control profiles unavailable; using a saved mapping or global default. ${error?.message || ""}`;
+      console.error("Dos4All game control catalogue failed", error);
+    }
+    refreshGamepadMapping();
     showLoading(null, "Loading the emulator runtime…");
     dosPlayer = window.Dos(document.getElementById("player"), {
       ...(hostedSession ? { dosboxConf, initFs } : { url: parsed.href }),

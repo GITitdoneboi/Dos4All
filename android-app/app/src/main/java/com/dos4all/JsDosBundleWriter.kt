@@ -2,6 +2,7 @@ package com.dos4all
 
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -11,7 +12,7 @@ internal object JsDosBundleWriter {
     const val CONFIG_PATH = ".jsdos/dosbox.conf"
     private const val MAX_UNCOMPRESSED_BYTES = 256L * 1024 * 1024
 
-    fun write(source: InputStream, dosboxConf: String, output: OutputStream, bank: SoundFontStore.Bank? = null, stripSelectedBank: Boolean = false, maxUncompressedBytes: Long = MAX_UNCOMPRESSED_BYTES, preserveConfiguration: Boolean = false) {
+    fun write(source: InputStream, dosboxConf: String, output: OutputStream, bank: SoundFontStore.Bank? = null, stripSelectedBank: Boolean = false, maxUncompressedBytes: Long = MAX_UNCOMPRESSED_BYTES, preserveConfiguration: Boolean = false, isCancelled: () -> Boolean = { false }) {
         val configuration = if (preserveConfiguration) dosboxConf else dosboxConf.trim()
         if (configuration.isBlank() || configuration.indexOf('\u0000') >= 0) {
             throw IOException("The startup configuration is missing or invalid.")
@@ -33,23 +34,22 @@ internal object JsDosBundleWriter {
         }
         ZipInputStream(source).use { zip ->
             while (true) {
+                checkCancelled(isCancelled)
                 val entry = zip.nextEntry ?: break
-                try {
-                    if (entry.isDirectory) continue
-                    val name = normalizedPath(entry.name)
-                    if (name == CONFIG_PATH) continue
-                    if ((bank != null || stripSelectedBank) && name.equals(SoundFontStore.SESSION_PATH, true)) continue
-                    if (!seen.add(name)) {
-                        throw IOException("The archive contains a duplicate file.")
-                    }
-                    writeParents(name)
-                    destination.putNextEntry(ZipEntry(name).apply { time = 0 })
-                    copiedBytes += copyLimited(zip, destination, maxUncompressedBytes - copiedBytes)
-                    destination.closeEntry()
-                    copiedFiles++
-                } finally {
-                    zip.closeEntry()
+                if (entry.isDirectory) continue
+                val name = normalizedPath(entry.name)
+                if (name == CONFIG_PATH) continue
+                if ((bank != null || stripSelectedBank) && name.equals(SoundFontStore.SESSION_PATH, true)) continue
+                if (!seen.add(name)) {
+                    throw IOException("The archive contains a duplicate file.")
                 }
+                writeParents(name)
+                destination.putNextEntry(ZipEntry(name).apply { time = 0 })
+                copiedBytes += copyLimited(zip, destination, maxUncompressedBytes - copiedBytes, isCancelled,
+                    "The uncompressed game data exceeds the ${maxUncompressedBytes / (1024 * 1024)} MiB safety limit.")
+                destination.closeEntry()
+                copiedFiles++
+                zip.closeEntry()
             }
         }
         if (copiedFiles == 0) {
@@ -63,9 +63,10 @@ internal object JsDosBundleWriter {
         if (bank != null) {
             writeParents(SoundFontStore.SESSION_PATH)
             destination.putNextEntry(ZipEntry(SoundFontStore.SESSION_PATH).apply { time = 0 })
-            bank.open().use { copyLimited(it, destination, SoundFontStore.MAX_BYTES) }
+            bank.open().use { copyLimited(it, destination, SoundFontStore.MAX_BYTES, isCancelled) }
             destination.closeEntry()
         }
+        checkCancelled(isCancelled)
         destination.finish()
     }
 
@@ -81,18 +82,26 @@ internal object JsDosBundleWriter {
         return parts.joinToString("/")
     }
 
-    private fun copyLimited(source: InputStream, destination: OutputStream, remaining: Long): Long {
-        if (remaining <= 0) throw IOException("The installed bundle exceeds the size limit.")
+    private fun copyLimited(source: InputStream, destination: OutputStream, remaining: Long,
+                            isCancelled: () -> Boolean, message: String = "The installed bundle exceeds the size limit."): Long {
+        if (remaining <= 0) throw IOException(message)
         val buffer = ByteArray(16 * 1024)
         var copied = 0L
         while (true) {
+            checkCancelled(isCancelled)
             val read = source.read(buffer)
             if (read < 0) return copied
             if (copied + read > remaining) {
-                throw IOException("The installed bundle exceeds the size limit.")
+                throw IOException(message)
             }
             destination.write(buffer, 0, read)
             copied += read
+        }
+    }
+
+    private fun checkCancelled(isCancelled: () -> Boolean) {
+        if (Thread.currentThread().isInterrupted || isCancelled()) {
+            throw InterruptedIOException("The operation was cancelled.")
         }
     }
 }

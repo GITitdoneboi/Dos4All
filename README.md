@@ -33,9 +33,11 @@ game ZIPs, with title search. It downloads the shared
 configuration index and only the selected game, not the full collection.
 Title screenshots are looked up in the public eXoDOS metadata archive when
 an unambiguous match exists; otherwise a placeholder is shown. Some games
-require unsupported configurations, multiple drives, scripts or larger
-downloads and are reported as unsupported rather than converted silently.
+require unsupported configurations, multiple drives or scripts and are
+reported as unsupported rather than converted silently.
 Public availability is not a license.
+Downloads over 64 MiB require explicit approval; the 512 MiB download and
+256 MiB expanded game-data safety limits still apply.
 Internet Archive browse defaults to the Software Library: MS-DOS Games collection,
 sorted by downloads. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.

@@ -105,6 +105,28 @@ class InstalledGameTest {
     }
 
     @Test
+    fun cancelledFileInstallAndStagingLeaveNoPublishedBundle() {
+        val source = temporaryFolder.newFile("game.zip").apply {
+            writeBytes(zip("GAME.EXE" to ByteArray(32 * 1024)))
+        }
+        val installed = temporaryFolder.newFolder("cancelled-install")
+        val sessions = temporaryFolder.newFolder("cancelled-session")
+        val catalog = MemoryInstalledCatalog()
+        val installer = InstalledGameInstaller(installed, catalog)
+        assertThrows(IOException::class.java) {
+            installer.install("test:game", "Game", "Test", source, "[autoexec]\nGAME.EXE",
+                isCancelled = { true })
+        }
+        assertTrue(catalog.all().isEmpty())
+        assertEquals(0, installed.listFiles()!!.size)
+        assertThrows(IOException::class.java) {
+            SessionBundleStaging(sessions).stage(source, "[autoexec]\nGAME.EXE", "session-1.jsdos",
+                isCancelled = { true })
+        }
+        assertEquals(0, sessions.listFiles()!!.size)
+    }
+
+    @Test
     fun installsAndStagesFileBackedArchivesWithoutChangingSource() {
         val directory = temporaryFolder.newFolder("file-installed")
         val sessions = temporaryFolder.newFolder("file-sessions")

@@ -1,6 +1,7 @@
 package com.dos4all.providers
 
 import java.io.IOException
+import com.dos4all.JsdosBundleValidator
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import org.json.JSONArray
@@ -27,7 +28,6 @@ internal sealed interface ArchiveCompatibility {
 }
 
 internal object ArchiveReleaseResolver {
-    private const val MAX_BYTES = 64L * 1024 * 1024
     private val sha1Pattern = Regex("^[0-9a-fA-F]{40}$")
     private val pathSegment = Regex("^[A-Za-z0-9][A-Za-z0-9_.~-]{0,80}$")
     private val argument = Regex("^-?[A-Za-z0-9][A-Za-z0-9_.~+/-]{0,80}$")
@@ -122,7 +122,7 @@ internal object ArchiveReleaseResolver {
         var missingChecksum = false
         public.forEach { file ->
             val size = file.optString("size").toLongOrNull()
-            if (size != null && size > MAX_BYTES) {
+            if (size != null && size > JsdosBundleValidator.MAX_ARCHIVE_BYTES) {
                 oversized = true
                 return@forEach
             }
@@ -145,7 +145,7 @@ internal object ArchiveReleaseResolver {
         return when {
             choices.size == 1 -> ArchiveCompatibility.Playable(choices.single())
             choices.size > 1 -> ArchiveCompatibility.ChooseZip(choices, zips.size - choices.size)
-            oversized -> ArchiveCompatibility.Unavailable("The online archive exceeds the 64 MiB limit.")
+            oversized -> ArchiveCompatibility.Unavailable("The online archive exceeds the 512 MiB safety limit.")
             missingChecksum -> ArchiveCompatibility.Unavailable("The game archive checksum is missing.")
             else -> ArchiveCompatibility.Unavailable("The game archive is missing.")
         }

@@ -64,6 +64,8 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 
 class MainActivity : Activity(), InputManager.InputDeviceListener {
@@ -120,12 +122,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var activeInstalled: InstalledGame? = null
     private var activeProviderSession: ProviderSession? = null
     private var savingGameId: String? = null
-    private var installGeneration = 0
+    @Volatile private var installGeneration = 0
     private var pendingSaveFailure: String? = null
-    private var activityResumed = false
+    private var pendingDownloadError: Pair<String, Exception>? = null
+    @Volatile private var activityResumed = false
+    @Volatile private var activityDestroyed = false
     private var activeHostedGame = false
     private var pendingHostedGame = false
-    private var hostedLoadGeneration = 0
+    @Volatile private var hostedLoadGeneration = 0
     private lateinit var classicQuery: EditText
     private lateinit var classicStatus: TextView
     private lateinit var classicGrid: GridLayout
@@ -208,6 +212,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     override fun onDestroy() {
+        activityDestroyed = true
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(this)
         archiveSearchGeneration++
         exoGeneration++
@@ -1001,9 +1006,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .setView(soundFontButton(entry.id, entry.title))
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Save to device") { _, _ ->
-                installProviderGame(entry.id, entry.title, "eXoDOS · Internet Archive") { progress ->
-                    val prepared = exoProvider.prepare(index, entry, soundFonts.get(entry.id) != null, progress)
-                    ProviderPackage(prepared.bytes, prepared.configuration)
+                installProviderGame(entry.id, entry.title, "eXoDOS · Internet Archive") { progress, cancelled, approve ->
+                    val prepared = exoProvider.prepareToFile(
+                        index, entry, soundFonts.get(entry.id) != null, approve, progress, cancelled
+                    )
+                    ProviderPackage(prepared.file, prepared.configuration)
                 }
             }
             .setPositiveButton("Play") { _, _ -> playExoDos(entry, index) }
@@ -1023,19 +1030,24 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             try {
                 var lastUpdate = 0L
                 val bank = soundFonts.get(entry.id)
-                val prepared = exoProvider.prepare(index, entry, bank != null) { loaded, total ->
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - lastUpdate >= 150 || loaded == total) {
-                        lastUpdate = now
-                        runOnUiThread {
-                            if (generation == hostedLoadGeneration) {
-                                showPlayerLoading(title, "Downloading selected game…", loaded, total)
+                val cancelled = { generation != hostedLoadGeneration || activityDestroyed }
+                val prepared = exoProvider.prepareToFile(
+                    index, entry, bank != null,
+                    { warning -> approveLargeDownload(entry.title, warning, cancelled) },
+                    { loaded, total ->
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastUpdate >= 150 || loaded == total) {
+                            lastUpdate = now
+                            runOnUiThread {
+                                if (generation == hostedLoadGeneration) {
+                                    showPlayerLoading(title, "Downloading selected game…", loaded, total)
+                                }
                             }
                         }
-                    }
-                }
+                    }, cancelled
+                )
                 val staged = SessionBundleStaging(sessionDirectory).stage(
-                    prepared.bytes, prepared.configuration, "session-$generation.jsdos", bank
+                    prepared.file, prepared.configuration, "session-$generation.jsdos", bank, cancelled
                 )
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != hostedLoadGeneration) return@runOnUiThread
@@ -1053,7 +1065,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != hostedLoadGeneration) return@runOnUiThread
                     returnToLibrary()
-                    showError("${entry.title} can't start in Dos4All", error)
+                    showOrDeferDownloadError("${entry.title} can't start in Dos4All", error)
                 }
             }
         }, "dos4all-exodos-game").start()
@@ -1215,6 +1227,43 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         openProviderPage(entry.sourceUrl, "Internet Archive")
     }
 
+    private fun approveLargeDownload(
+        title: String,
+        warning: HostedArchiveLoader.LargeDownloadWarning,
+        isCancelled: () -> Boolean
+    ): Boolean {
+        val abandoned = AtomicBoolean(false)
+        val dialog = AtomicReference<AlertDialog?>()
+        val cancelled = { isCancelled() || !activityResumed || activityDestroyed }
+        return awaitLargeDownloadApproval(cancelled, { resolve ->
+            runOnUiThread {
+                if (abandoned.get() || cancelled()) {
+                    resolve(false)
+                    return@runOnUiThread
+                }
+                val size = warning.expectedBytes?.let(::formatBytes) ?: "unknown"
+                val message = "This download exceeds 64 MiB (reported size: $size; " +
+                    "downloaded so far: ${formatBytes(warning.downloadedBytes)}). " +
+                    "It may use significant storage and data. Downloads above 512 MiB and archives " +
+                    "expanding beyond 256 MiB cannot be used. Continue?"
+                dialog.set(AlertDialog.Builder(this)
+                    .setTitle("Large download: $title")
+                    .setMessage(message)
+                    .setPositiveButton("Download") { _, _ -> resolve(true) }
+                    .setNegativeButton("Cancel") { _, _ -> resolve(false) }
+                    .setOnDismissListener { resolve(false) }
+                    .show())
+            }
+        }, {
+            abandoned.set(true)
+            runOnUiThread { dialog.get()?.dismiss() }
+        })
+    }
+
+    private fun showOrDeferDownloadError(title: String, error: Exception) {
+        if (activityResumed) showError(title, error) else pendingDownloadError = title to error
+    }
+
     private fun inspectArchiveEntry(entry: CatalogEntry, check: View) {
         check.isEnabled = false
         check.alpha = 0.5f
@@ -1251,7 +1300,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val omitted = if (choice.omitted == 0) "" else {
             val noun = if (choice.omitted == 1) "file was" else "files were"
             val pronoun = if (choice.omitted == 1) "it is" else "they are"
-            " ${choice.omitted} other ZIP $noun omitted because $pronoun restricted, missing a checksum, or larger than 64 MiB."
+            " ${choice.omitted} other ZIP $noun omitted because $pronoun restricted, missing a checksum, or above the 512 MiB safety limit."
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1297,9 +1346,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     "internet-archive:${release.identifier}",
                     entry.title,
                     "Internet Archive"
-                ) { onProgress ->
+                ) { onProgress, cancelled, approve ->
                     ProviderPackage(
-                        ArchiveReleaseLoader(cacheDir).load(release, onProgress),
+                        ArchiveReleaseLoader(cacheDir).loadToFile(release, approve, onProgress, cancelled),
                         release.dosboxConf
                     )
                 }
@@ -1320,23 +1369,28 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         Thread({
             try {
                 var lastUpdate = 0L
-                val bytes = ArchiveReleaseLoader(cacheDir).load(release) { loaded, total ->
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - lastUpdate >= 150 || loaded == total) {
-                        lastUpdate = now
-                        runOnUiThread {
-                            if (generation == hostedLoadGeneration) {
-                                showPlayerLoading(title, "Downloading the archive…", loaded, total)
+                val cancelled = { generation != hostedLoadGeneration || activityDestroyed }
+                val file = ArchiveReleaseLoader(cacheDir).loadToFile(
+                    release, { warning -> approveLargeDownload(entry.title, warning, cancelled) },
+                    { loaded, total ->
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastUpdate >= 150 || loaded == total) {
+                            lastUpdate = now
+                            runOnUiThread {
+                                if (generation == hostedLoadGeneration) {
+                                    showPlayerLoading(title, "Downloading the archive…", loaded, total)
+                                }
                             }
                         }
-                    }
-                }
+                    }, cancelled
+                )
                 val bank = soundFonts.get("internet-archive:${release.identifier}")
                 val staged = SessionBundleStaging(sessionDirectory).stage(
-                    bytes,
+                    file,
                     release.dosboxConf,
                     "session-$generation.jsdos",
-                    bank
+                    bank,
+                    cancelled
                 )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
@@ -1350,7 +1404,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
                         returnToLibrary()
-                        showError("${entry.title} can't start in Dos4All", error)
+                        showOrDeferDownloadError("${entry.title} can't start in Dos4All", error)
                     }
                 }
             }
@@ -1844,38 +1898,49 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val launch = classicCatalog.fetchLaunch(game)
                 timing("player-page")
                 var lastUpdate = 0L
-                val bytes = HostedArchiveLoader(cacheDir).load(launch.archiveUrl) { loaded, total ->
-                    val now = SystemClock.elapsedRealtime()
-                    if (now - lastUpdate >= 150 || loaded == total) {
-                        lastUpdate = now
-                        runOnUiThread {
-                            if (generation == hostedLoadGeneration) {
-                                showPlayerLoading(title, "Downloading the game archive…", loaded, total)
+                val cancelled = { generation != hostedLoadGeneration || activityDestroyed }
+                val file = HostedArchiveLoader(cacheDir).loadToFile(
+                    launch.archiveUrl,
+                    allowedRedirect = { ClassicDosGamesProvider.isAllowedPageUrl(it.toString()) },
+                    approveLargeDownload = { warning -> approveLargeDownload(game.title, warning, cancelled) },
+                    onProgress = { loaded, total ->
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastUpdate >= 150 || loaded == total) {
+                            lastUpdate = now
+                            runOnUiThread {
+                                if (generation == hostedLoadGeneration) {
+                                    showPlayerLoading(title, "Downloading the game archive…", loaded, total)
+                                }
                             }
                         }
-                    }
-                }
-                timing("archive-downloaded ${bytes.size} bytes")
-                val bank = soundFonts.get("classicdosgames:${game.id}")
-                val staged = SessionBundleStaging(sessionDirectory).stage(
-                    bytes,
-                    launch.dosboxConf,
-                    "session-$generation.jsdos",
-                    bank
+                    }, isCancelled = cancelled
                 )
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
-                        launchStagedSession(ProviderSession(
-                            "classicdosgames:${game.id}", game.title, "RGB Classic Games",
-                            staged, launch.dosboxConf, bank != null
-                        ))
+                timing("archive-downloaded ${file.length()} bytes")
+                try {
+                    val bank = soundFonts.get("classicdosgames:${game.id}")
+                    val staged = SessionBundleStaging(sessionDirectory).stage(
+                        file, launch.dosboxConf, "session-$generation.jsdos", bank, cancelled
+                    )
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
+                            launchStagedSession(ProviderSession(
+                                "classicdosgames:${game.id}", game.title, "RGB Classic Games",
+                                staged, launch.dosboxConf, bank != null
+                            ))
+                        }
                     }
+                } finally {
+                    java.nio.file.Files.deleteIfExists(file.toPath())
                 }
             } catch (e: Exception) {
                 timing("failed ${e.javaClass.simpleName}")
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
                         returnToLibrary()
+                        if (!activityResumed) {
+                            pendingDownloadError = "${game.title} can't start in Dos4All" to e
+                            return@runOnUiThread
+                        }
                         AlertDialog.Builder(this)
                             .setTitle("${game.title} can't start in Dos4All")
                             .setMessage(e.message ?: e.javaClass.simpleName)
@@ -1911,7 +1976,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
     }
 
-    private data class ProviderPackage(val bytes: ByteArray, val dosboxConf: String, val stripSelectedBank: Boolean = false)
+    private data class ProviderPackage(
+        val file: File,
+        val dosboxConf: String,
+        val stripSelectedBank: Boolean = false,
+        val deleteAfterUse: Boolean = false
+    )
 
     private data class ProviderSession(
         val id: String,
@@ -1927,11 +1997,18 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             "classicdosgames:${game.id}",
             game.title,
             "RGB Classic Games"
-        ) { onProgress ->
+        ) { onProgress, cancelled, approve ->
             val launch = classicCatalog.fetchLaunch(game)
             ProviderPackage(
-                HostedArchiveLoader(cacheDir).load(launch.archiveUrl, onProgress = onProgress),
-                launch.dosboxConf
+                HostedArchiveLoader(cacheDir).loadToFile(
+                    launch.archiveUrl,
+                    allowedRedirect = { ClassicDosGamesProvider.isAllowedPageUrl(it.toString()) },
+                    approveLargeDownload = approve,
+                    onProgress = onProgress,
+                    isCancelled = cancelled
+                ),
+                launch.dosboxConf,
+                deleteAfterUse = true
             )
         }
     }
@@ -1940,7 +2017,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         id: String,
         title: String,
         sourceLabel: String,
-        load: ((Long, Long) -> Unit) -> ProviderPackage
+        load: ((Long, Long) -> Unit, () -> Boolean, (HostedArchiveLoader.LargeDownloadWarning) -> Boolean) -> ProviderPackage
     ) {
         if (soundFontImportBusy()) return
         if (savingGameId != null) {
@@ -1987,9 +2064,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         Thread({
             try {
                 var lastUpdate = 0L
-                val pack = load { loaded, total ->
+                val cancelled = { generation != installGeneration || activityDestroyed }
+                val pack = load(progress@{ loaded, total ->
                     val now = SystemClock.elapsedRealtime()
-                    if (generation != installGeneration || (now - lastUpdate < 150 && loaded != total)) return@load
+                    if (generation != installGeneration || (now - lastUpdate < 150 && loaded != total)) return@progress
                     lastUpdate = now
                     runOnUiThread {
                         if (generation != installGeneration) return@runOnUiThread
@@ -2000,34 +2078,33 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                             progress.progress = (loaded * 1000 / total).toInt()
                         }
                     }
-                }
-                if (generation != installGeneration) {
-                    runOnUiThread { if (dialog.isShowing) dialog.dismiss() }
-                    return@Thread
-                }
-                runOnUiThread {
-                    if (generation == installGeneration) status.text = "Writing the installed copy…"
-                }
-                if (generation != installGeneration) {
-                    runOnUiThread { if (dialog.isShowing) dialog.dismiss() }
-                    return@Thread
-                }
-                val installed = installedInstaller.install(id, title, sourceLabel, pack.bytes, pack.dosboxConf, pack.stripSelectedBank)
-                runOnUiThread {
-                    if (isFinishing || isDestroyed || generation != installGeneration) return@runOnUiThread
-                    savingGameId = null
-                    if (dialog.isShowing) dialog.dismiss()
-                    libraryFilter = LibraryFilter.ALL
-                    libraryQuery.text.clear()
-                    refreshLibrary()
-                    selectHomeTab(local = true)
-                    if (!installedInstaller.isComplete(installed)) {
-                        showError(
-                            "Incomplete install",
-                            IllegalStateException("$title was indexed but its files are missing.")
-                        )
+                }, cancelled, { warning -> approveLargeDownload(title, warning, cancelled) })
+                try {
+                    if (cancelled()) return@Thread
+                    runOnUiThread {
+                        if (generation == installGeneration) status.text = "Writing the installed copy…"
                     }
-                    updatePlayerLibraryState()
+                    val installed = installedInstaller.install(
+                        id, title, sourceLabel, pack.file, pack.dosboxConf, pack.stripSelectedBank, cancelled
+                    )
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed || generation != installGeneration) return@runOnUiThread
+                        savingGameId = null
+                        if (dialog.isShowing) dialog.dismiss()
+                        libraryFilter = LibraryFilter.ALL
+                        libraryQuery.text.clear()
+                        refreshLibrary()
+                        selectHomeTab(local = true)
+                        if (!installedInstaller.isComplete(installed)) {
+                            showError(
+                                "Incomplete install",
+                                IllegalStateException("$title was indexed but its files are missing.")
+                            )
+                        }
+                        updatePlayerLibraryState()
+                    }
+                } finally {
+                    if (pack.deleteAfterUse) java.nio.file.Files.deleteIfExists(pack.file.toPath())
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -2036,7 +2113,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     if (generation == installGeneration) {
                         savingGameId = null
                         updatePlayerLibraryState()
-                        showError("Could not save $title to device", error)
+                        showOrDeferDownloadError("Could not save $title to device", error)
                     }
                 }
             }
@@ -2428,6 +2505,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     override fun onResume() {
         super.onResume()
         activityResumed = true
+        pendingDownloadError?.let { (title, error) ->
+            pendingDownloadError = null
+            showError(title, error)
+        }
         pendingSaveFailure?.let { message ->
             pendingSaveFailure = null
             showError("Could not save game files", IllegalStateException(message))
@@ -2488,8 +2569,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             runOnUiThread {
                 if (gameId != activeLibraryGameId()) return@runOnUiThread
                 val session = activeProviderSession ?: return@runOnUiThread
-                installProviderGame(session.id, session.title, session.sourceLabel) { _ ->
-                    ProviderPackage(session.bundle.readBytes(), session.dosboxConf, session.hasSelectedBank)
+                installProviderGame(session.id, session.title, session.sourceLabel) { _, _, _ ->
+                    ProviderPackage(session.bundle, session.dosboxConf, session.hasSelectedBank)
                 }
             }
         }

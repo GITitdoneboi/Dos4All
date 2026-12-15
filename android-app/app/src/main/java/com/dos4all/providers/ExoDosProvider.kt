@@ -3,6 +3,7 @@ package com.dos4all.providers
 import com.dos4all.ArchiveReleaseLoader
 import com.dos4all.BuildConfig
 import com.dos4all.HostedArchiveLoader
+import com.dos4all.JsdosBundleValidator
 import com.dos4all.moveIntoPlace
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -113,23 +114,23 @@ internal class ExoDosProvider(private val cacheDir: File) {
         } finally {
             if (!temp.delete()) throw IOException("Could not remove temporary eXoDOS archive.")
         }
+    }
 
-        fun prepareToFile(
-            index: ExoDosIndex,
-            selected: ExoDosEntry,
-            selectedSoundFont: Boolean = false,
-            approveLargeDownload: (HostedArchiveLoader.LargeDownloadWarning) -> Boolean,
-            progress: (Long, Long) -> Unit = { _, _ -> },
-            isCancelled: () -> Boolean = { false }
-        ): ExoDosPreparedFile {
-            if (selected !in index.entries) throw IOException("The selected eXoDOS file is not in this index.")
-            selected.unavailable?.let { throw IOException(it) }
-            val config = findConfiguration(metadataZip(index.metadataArchive), selected.title)
-            val release = ArchiveRelease("exodos-full", selected.fileName, selected.sha1, "", SOURCE_URL, selected.size)
-            val file = ArchiveReleaseLoader(cacheDir).loadToFile(release, approveLargeDownload, progress, isCancelled)
-            val translated = ZipFile(file).use { translateConfig(config.first, config.second, it, selectedSoundFont) }
-            return ExoDosPreparedFile(file, translated)
-        }
+    fun prepareToFile(
+        index: ExoDosIndex,
+        selected: ExoDosEntry,
+        selectedSoundFont: Boolean = false,
+        approveLargeDownload: (HostedArchiveLoader.LargeDownloadWarning) -> Boolean,
+        progress: (Long, Long) -> Unit = { _, _ -> },
+        isCancelled: () -> Boolean = { false }
+    ): ExoDosPreparedFile {
+        if (selected !in index.entries) throw IOException("The selected eXoDOS file is not in this index.")
+        selected.unavailable?.let { throw IOException(it) }
+        val config = findConfiguration(metadataZip(index.metadataArchive), selected.title)
+        val release = ArchiveRelease("exodos-full", selected.fileName, selected.sha1, "", SOURCE_URL, selected.size)
+        val file = ArchiveReleaseLoader(cacheDir).loadToFile(release, approveLargeDownload, progress, isCancelled)
+        val translated = ZipFile(file).use { translateConfig(config.first, config.second, it, selectedSoundFont) }
+        return ExoDosPreparedFile(file, translated)
     }
 
     fun fetchArtwork(id: String): ThumbnailDownload? {
@@ -305,7 +306,6 @@ internal class ExoDosProvider(private val cacheDir: File) {
         private const val CONFIG = "eXoDOS/Content/!DOSmetadata.zip"
         private const val ARTWORK = "eXoDOS/Content/XODOSMetadata.zip"
         private const val META_PREFIX = "eXo/eXoDOS/!dos/"
-        private const val MAX_GAME_BYTES = 64L * 1024 * 1024
         private val hashPattern = Regex("^[0-9a-fA-F]{40}$")
 
         fun parseIndex(payload: String): ExoDosIndex {
@@ -352,7 +352,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
                 val reason = when {
                     restricted -> "This game archive is restricted."
                     size <= 0 -> "The game archive size is missing."
-                    size > MAX_GAME_BYTES -> "The game archive exceeds the 64 MiB limit."
+                    size > JsdosBundleValidator.MAX_ARCHIVE_BYTES -> "The game archive exceeds the 512 MiB safety limit."
                     !hashPattern.matches(sha1) -> "The game archive checksum is missing."
                     else -> null
                 }

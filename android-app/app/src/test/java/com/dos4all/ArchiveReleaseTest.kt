@@ -79,7 +79,7 @@ class ArchiveReleaseTest {
             """{"nodownload":1}""",
             metadata(extra = ""","access-restricted-item":"true""""),
             metadata(file = """{"name":"textinv.zip","sha1":"db23e788dc0a1f25936c37482f5d4d9fdd18375c","restricted":"1"}"""),
-            metadata(file = """{"name":"textinv.zip","sha1":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":"${64L * 1024 * 1024 + 1}"}"""),
+            metadata(file = """{"name":"textinv.zip","sha1":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":"${512L * 1024 * 1024 + 1}"}"""),
             "{}"
         )
         cases.forEach { payload ->
@@ -97,6 +97,9 @@ class ArchiveReleaseTest {
             metadata(extra = ""","noindex":"true"""")
         )
         assertTrue(indexed is ArchiveCompatibility.Playable)
+        val large = ArchiveReleaseResolver.resolve("textinv",
+            metadata(file = """{"name":"large.zip","sha1":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":"${64L * 1024 * 1024 + 1}"}"""))
+        assertTrue(large is ArchiveCompatibility.Playable)
         assertThrows(IOException::class.java) { ArchiveReleaseResolver.resolve("textinv", "{") }
     }
 
@@ -108,7 +111,7 @@ class ArchiveReleaseTest {
                 {"name":"two.zip","sha1":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","size":"20"},
                 {"name":"one.zip","sha1":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":"10"},
                 {"name":"secret.zip","private":"true","sha1":"cccccccccccccccccccccccccccccccccccccccc"},
-                {"name":"huge.zip","sha1":"dddddddddddddddddddddddddddddddddddddddd","size":"${64L * 1024 * 1024 + 1}"}
+                {"name":"huge.zip","sha1":"dddddddddddddddddddddddddddddddddddddddd","size":"${512L * 1024 * 1024 + 1}"}
             """.trimIndent())
         ) as ArchiveCompatibility.ChooseZip
         assertEquals(listOf("one.zip", "two.zip"), result.choices.map { it.fileName })

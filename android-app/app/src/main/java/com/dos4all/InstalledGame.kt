@@ -123,7 +123,7 @@ internal class InstalledGameInstaller(
         zip: ByteArray,
         dosboxConf: String,
         stripSelectedBank: Boolean = false
-    ): InstalledGame = installInput(id, title, sourceLabel, dosboxConf, stripSelectedBank) { ByteArrayInputStream(zip) }
+    ): InstalledGame = installInput(id, title, sourceLabel, dosboxConf, stripSelectedBank, { false }) { ByteArrayInputStream(zip) }
 
     @Synchronized
     fun install(
@@ -132,8 +132,9 @@ internal class InstalledGameInstaller(
         sourceLabel: String,
         zip: File,
         dosboxConf: String,
-        stripSelectedBank: Boolean = false
-    ): InstalledGame = installInput(id, title, sourceLabel, dosboxConf, stripSelectedBank) { zip.inputStream() }
+        stripSelectedBank: Boolean = false,
+        isCancelled: () -> Boolean = { false }
+    ): InstalledGame = installInput(id, title, sourceLabel, dosboxConf, stripSelectedBank, isCancelled) { zip.inputStream() }
 
     private fun installInput(
         id: String,
@@ -141,6 +142,7 @@ internal class InstalledGameInstaller(
         sourceLabel: String,
         dosboxConf: String,
         stripSelectedBank: Boolean,
+        isCancelled: () -> Boolean,
         source: () -> java.io.InputStream
     ): InstalledGame {
         if (id.isBlank() || id.indexOf('/') >= 0 || id.indexOf('\\') >= 0) {
@@ -162,10 +164,12 @@ internal class InstalledGameInstaller(
         try {
             FileOutputStream(partial).use { output ->
                 source().use { input ->
-                    JsDosBundleWriter.write(input, dosboxConf, output, stripSelectedBank = stripSelectedBank)
+                    JsDosBundleWriter.write(input, dosboxConf, output, stripSelectedBank = stripSelectedBank,
+                        isCancelled = isCancelled)
                 }
                 output.fd.sync()
             }
+            if (isCancelled()) throw java.io.InterruptedIOException("The operation was cancelled.")
             moveIntoPlace(partial, target)
             val game = InstalledGame(id, title, sourceLabel, fileName, target.length())
             catalog.add(game)
@@ -255,8 +259,9 @@ internal class SessionBundleStaging(private val directory: File) {
     fun stage(zip: ByteArray, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank? = null): File =
         stageInput(ByteArrayInputStream(zip), dosboxConf, fileName, bank, 256L * 1024 * 1024)
 
-    fun stage(zip: File, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank? = null): File =
-        zip.inputStream().use { stageInput(it, dosboxConf, fileName, bank, 256L * 1024 * 1024) }
+    fun stage(zip: File, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank? = null,
+              isCancelled: () -> Boolean = { false }): File =
+        zip.inputStream().use { stageInput(it, dosboxConf, fileName, bank, 256L * 1024 * 1024, isCancelled) }
 
     fun readConfiguration(source: File): String =
         ZipFile(source).use { zip ->
@@ -274,7 +279,8 @@ internal class SessionBundleStaging(private val directory: File) {
         return stageInput(source.inputStream(), configuration, fileName, bank, 2L * 1024 * 1024 * 1024)
     }
 
-    private fun stageInput(source: java.io.InputStream, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank?, maxBytes: Long): File {
+    private fun stageInput(source: java.io.InputStream, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank?, maxBytes: Long,
+                           isCancelled: () -> Boolean = { false }): File {
         if (!fileName.matches(Regex("^[a-z0-9-]{1,64}\\.jsdos$"))) {
             throw IOException("The session bundle name is invalid.")
         }
@@ -288,10 +294,11 @@ internal class SessionBundleStaging(private val directory: File) {
             source.use { input ->
                 FileOutputStream(partial).use { output ->
                     JsDosBundleWriter.write(input, SoundFontConfiguration.apply(dosboxConf, bank != null), output, bank,
-                        maxUncompressedBytes = maxBytes, preserveConfiguration = bank != null)
+                        maxUncompressedBytes = maxBytes, preserveConfiguration = bank != null, isCancelled = isCancelled)
                     output.fd.sync()
                 }
             }
+            if (isCancelled()) throw java.io.InterruptedIOException("The operation was cancelled.")
             moveIntoPlace(partial, target)
         } catch (error: Exception) {
             partial.delete()

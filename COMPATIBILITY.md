@@ -35,6 +35,32 @@ Provider research and supported interfaces are in
 | Online providers and downloads | In progress | Archive and RGB Classic Games are online providers; their session launches are not offline-library downloads. |
 | Release APK | Not available | Current 13 MiB artifact is a debug/test APK, not suitable for release distribution |
 
+## Ten random eXoDOS startup checks (2026-12-16)
+
+Clean committed-source debug APK `9684a72`, Android 15 x86_64 emulator,
+WebView 124.0.6367.219. Original configurations were validated against
+checksum-verified game ZIPs and launched through the packaged native
+DOSBox worker in the app WebView, not through the launcher UI.
+The bounded random selection and exact tool/APK evidence are in `PROGRESS.md`.
+No selected title was replaced after a failure.
+
+| Game | Observed result |
+|---|---|
+| Cartels and Cutthroat$ (1985) | Importer blocked: unresolved BASICA helper in `GO.BAT` |
+| Project-X (1994) | Animated intro reached copy-protection code prompt; protection not bypassed |
+| Arya Vaiv (1994) | Start menu and opening playfield after Down/Enter |
+| Computer Quiz, The (1988) | Color choice responded to C; instructions displayed |
+| Dismal Passages (1992) | Intro responded to Space; main menu displayed |
+| Strider (1989) | EGA choice responded to 1; ready-to-start game screen displayed |
+| Maniac, The (1991) | Intro responded to Space; title/version displayed |
+| Perfect Worlds (1995) | Intro progressed to Start Game/Quit menu |
+| Castlevania (1990) | Importer blocked: `CONFIG -set "tandy=on"` in `RUN.BAT` |
+| Round 42 (1986) | Shareware prompt responded to Space; menu displayed |
+
+The eight launched programs reported no native panics. These are bounded
+startup observations, not full-game, audio-quality, save-file, controller or
+physical-device compatibility claims. Retroid and emulator 5554 were untouched.
+
 ## Optional native reference backend
 
 The preserved WhereQ-DOSBox baseline was previously built for ARM64 and

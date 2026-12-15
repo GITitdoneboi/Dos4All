@@ -5,6 +5,44 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Ten random eXoDOS startup checks:** Tested a clean APK from `9684a72`
+on a disposable Android 15 x86_64 emulator, WebView 124.0.6367.219,
+Android Emulator 37.3.10.0 and ADB 37.0.3-16887417 on Windows.
+APK SHA-256:
+`26dd03acba526e3f9af226096e02e38c854aad52ad418a3691b139d4b3044b79`.
+All 47 packaged runtime files match the local runtime build; unrelated
+dirty controller files were excluded. Retroid and existing emulator 5554
+were not modified.
+
+The ten titles were selected once with seed `20261216092104` from a
+bounded set of 2,950 parser-eligible, uniquely matched metadata candidates.
+The selection record notes that auxiliary ZIPs were initially mistaken
+for game ZIPs; paths were corrected without changing the selected titles.
+All final game ZIPs came from the supported `eXoDOS/eXo/eXoDOS/` provider
+path, with exact index sizes/SHA-1 and valid ZIP checks. Each selected title
+was retained, including failures; this is not a random sample of the
+entire catalogue or of oversized archives.
+
+Seven displayed normal startup/menu/game screens: Arya Vaiv, Computer Quiz,
+Dismal Passages, Strider, The Maniac, Perfect Worlds and Round 42.
+Project-X ran its animated intro and then requested a copy-protection code;
+no code was guessed or protection bypassed. Cartels and Cutthroat$ was
+blocked by an unresolved BASICA helper, and Castlevania by the unsupported
+batch command `CONFIG -set "tandy=on"`. These are importer/startup results,
+not proof the underlying games cannot run.
+
+The eight launched native programs remained identifiable and reported no
+panics. Captured screenshots show their actual startup states; recorded
+key inputs advanced several prompts. Longer follow-ups resolved apparent
+black/intro transitions. Airplane mode was enabled and captured WebView
+requests contained no external URLs. Launches used the packaged worker API,
+not the launcher UI. Full gameplay, audio quality, physical controllers,
+changed-file persistence and physical-device compatibility were not tested.
+The per-title matrix is in `COMPATIBILITY.md`; source checksums, sampling
+record, raw results and screenshots are retained in session evidence.
+The owned AVD, clean-source export and all 18 temporary game ZIP/bundle
+files were removed after verification; the tested debug APK is retained.
+
 **Further configuration audit:** The packaged DOSBox already implements
 Sound Blaster `sbtype`, `sbbase`, `dma`, `hdma`, `sbmixer`, `oplmode` and
 `oplemu`, but the eXoDOS importer rejected them. It now preserves registered

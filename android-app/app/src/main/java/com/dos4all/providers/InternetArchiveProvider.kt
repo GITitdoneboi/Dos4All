@@ -1,10 +1,12 @@
 package com.dos4all.providers
 
 import com.dos4all.BuildConfig
+import com.dos4all.ArchiveReleaseLoader
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import org.json.JSONArray
@@ -21,7 +23,7 @@ internal class InternetArchiveProvider(
     override val capabilities = ProviderCapabilities(
         search = true,
         metadata = true,
-        artwork = false,
+        artwork = true,
         externalPlay = true,
         cleanPlayerLaunch = true,
         bundleAcquisition = true,
@@ -36,13 +38,39 @@ internal class InternetArchiveProvider(
         if (normalizedQuery.length > MAX_QUERY_LENGTH) {
             throw IllegalArgumentException("Search text must be $MAX_QUERY_LENGTH characters or fewer")
         }
-        return request(normalizedQuery, page, pageSize, year, hostedOnly = false)
+        return request(normalizedQuery, page, pageSize, year, hostedOnly = false, collection = null)
     }
 
     fun browseHosted(page: Int, pageSize: Int): CatalogPage =
-        request("", page, pageSize, year = null, hostedOnly = true)
+        request("", page, pageSize, year = null, hostedOnly = true, collection = null)
+
+    fun browseCollection(collection: String, query: String, page: Int, pageSize: Int, year: Int?): CatalogPage {
+        require(IDENTIFIER_PATTERN.matches(collection)) { "Invalid Internet Archive collection identifier" }
+        val normalized = query.trim()
+        require(normalized.length <= MAX_QUERY_LENGTH) { "Search text must be $MAX_QUERY_LENGTH characters or fewer" }
+        return request(normalized, page, pageSize, year, hostedOnly = false, collection = collection)
+    }
+
+    fun collectionIdentifier(input: String): String {
+        val value = input.trim()
+        if (IDENTIFIER_PATTERN.matches(value)) return value
+        val uri = try { URI(value) } catch (_: java.net.URISyntaxException) { null }
+        require(uri != null && uri.scheme == "https" && uri.host == "archive.org" &&
+            uri.userInfo == null && (uri.port == -1 || uri.port == 443) &&
+            uri.query == null && uri.fragment == null) { "Enter a collection identifier or an archive.org/details/ URL" }
+        val segments = uri.path.trim('/').split('/')
+        require(segments.size == 2 && segments[0] == "details" && IDENTIFIER_PATTERN.matches(segments[1])) {
+            "Enter a collection identifier or an archive.org/details/ URL"
+        }
+        return segments[1]
+    }
 
     fun inspect(identifier: String): ArchiveCompatibility {
+        require(IDENTIFIER_PATTERN.matches(identifier)) { "Invalid Internet Archive identifier" }
+        return ArchiveReleaseResolver.resolve(identifier, metadata(identifier))
+    }
+
+    private fun metadata(identifier: String): String {
         require(IDENTIFIER_PATTERN.matches(identifier)) { "Invalid Internet Archive identifier" }
         val connection = connectionFactory(URL("https://archive.org/metadata/${encodePathSegment(identifier)}")).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
@@ -56,18 +84,83 @@ internal class InternetArchiveProvider(
             if (connection.responseCode !in 200..299) {
                 throw IOException("Internet Archive metadata returned HTTP ${connection.responseCode}")
             }
-            return ArchiveReleaseResolver.resolve(identifier, connection.inputStream.use(::readBoundedResponse))
+            return connection.inputStream.use(::readBoundedResponse)
         } finally {
             connection.disconnect()
         }
     }
 
-    private fun request(query: String, page: Int, pageSize: Int, year: Int?, hostedOnly: Boolean): CatalogPage {
+    fun fetchScreenshot(identifier: String): ThumbnailDownload? {
+        val json = try { JSONObject(metadata(identifier)) } catch (e: JSONException) {
+            throw IOException("Internet Archive returned invalid metadata JSON", e)
+        }
+        if (json.flag("is_dark") || json.flag("nodownload") || json.flag("is_restricted")) return null
+        val metadata = json.optJSONObject("metadata")
+        if (metadata != null && (metadata.flag("access-restricted-item") || metadata.flag("noindex"))) return null
+        val files = json.optJSONArray("files") ?: return null
+        val names = (0 until files.length()).mapNotNull { index ->
+            val file = files.optJSONObject(index) ?: return@mapNotNull null
+            val name = file.optString("name")
+            if (file.flag("private") || file.flag("restricted") ||
+                !SCREENSHOT_PATTERN.matches(name)) null else name
+        }
+        val name = names.sortedWith(compareBy<String>(
+            { if (it.contains("coverscreenshot", ignoreCase = true)) 0 else 1 },
+            { if (it.contains("_thumb.", ignoreCase = true)) 0 else 1 },
+            { it.lowercase() }
+        )).firstOrNull() ?: return null
+        var current = URL("https://archive.org/download/${encodePathSegment(identifier)}/${encodePathSegment(name)}")
+        var redirects = 0
+        while (true) {
+            val connection = connectionFactory(current).apply {
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "Dos4All/${BuildConfig.VERSION_NAME}")
+            }
+            try {
+                val status = connection.responseCode
+                if (status in 300..399) {
+                    if (++redirects > 5) throw IOException("Too many artwork redirects")
+                    val location = connection.getHeaderField("Location") ?: throw IOException("Artwork redirect has no destination")
+                    current = URL(current, location)
+                    if (!ArchiveReleaseLoader.isArchiveUrl(current)) throw IOException("Artwork redirect is not allowed")
+                    continue
+                }
+                if (status !in 200..299) throw IOException("Internet Archive artwork returned HTTP $status")
+                val now = System.currentTimeMillis()
+                val cacheControl = connection.getHeaderField("Cache-Control")
+                val pragma = connection.getHeaderField("Pragma")
+                val lifetime = ClassicDosGamesCatalog.thumbnailCacheLifetime(
+                    cacheControl, pragma,
+                    connection.getHeaderField("Age"), connection.getHeaderFieldDate("Expires", -1),
+                    connection.getHeaderFieldDate("Date", now), now
+                ) ?: if (cacheControl == null && pragma == null &&
+                    connection.getHeaderField("Expires") == null) 24L * 60 * 60 * 1000 else null
+                val output = ByteArrayOutputStream()
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        if (read > MAX_ART_BYTES - output.size()) throw IOException("Archive artwork is too large")
+                        output.write(buffer, 0, read)
+                    }
+                }
+                return ThumbnailDownload(output.toByteArray(), lifetime?.let { now + it })
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+
+    private fun request(query: String, page: Int, pageSize: Int, year: Int?, hostedOnly: Boolean, collection: String?): CatalogPage {
         require(page >= 1) { "Page must be at least 1" }
         require(pageSize in 1..MAX_PAGE_SIZE) { "Page size must be between 1 and $MAX_PAGE_SIZE" }
         require(year == null || year in 1..MAX_YEAR) { "Year must be between 1 and $MAX_YEAR" }
 
-        val url = searchUrl(query, page, pageSize, year, hostedOnly)
+        val url = searchUrl(query, page, pageSize, year, hostedOnly, collection)
         val connection = connectionFactory(url).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
@@ -87,12 +180,13 @@ internal class InternetArchiveProvider(
         }
     }
 
-    private fun searchUrl(query: String, page: Int, pageSize: Int, year: Int?, hostedOnly: Boolean): URL {
+    private fun searchUrl(query: String, page: Int, pageSize: Int, year: Int?, hostedOnly: Boolean, collection: String?): URL {
         val escapedQuery = query.replace("\\", "\\\\").replace("\"", "\\\"")
         val yearClause = year?.let { " AND year:$it" }.orEmpty()
         val titleClause = if (query.isEmpty()) "" else " AND title:\"$escapedQuery\""
         val hostedClause = if (hostedOnly) " AND emulator:dosbox" else ""
-        val criteria = "(collection:$MSDOS_COLLECTION OR collection:emulation) AND mediatype:software" +
+        val scope = collection?.let { "collection:$it" } ?: "(collection:$MSDOS_COLLECTION OR collection:emulation)"
+        val criteria = "$scope AND mediatype:software" +
             "$titleClause$yearClause$hostedClause"
         val parameters = mutableListOf(
             "q=${encode(criteria)}",
@@ -182,6 +276,13 @@ internal class InternetArchiveProvider(
         }
     }
 
+    private fun JSONObject.flag(key: String): Boolean = when (val value = opt(key)) {
+        is Boolean -> value
+        is Number -> value.toInt() != 0
+        is String -> value == "1" || value.equals("true", ignoreCase = true)
+        else -> false
+    }
+
     companion object {
         private const val SEARCH_ENDPOINT = "https://archive.org/advancedsearch.php"
         private const val DETAILS_BASE_URL = "https://archive.org/details"
@@ -192,6 +293,7 @@ internal class InternetArchiveProvider(
         private const val MAX_PAGE_SIZE = 50
         private const val MAX_YEAR = 9999
         private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+        private const val MAX_ART_BYTES = 2 * 1024 * 1024
         private val SEARCH_FIELDS = listOf(
             "identifier",
             "title",
@@ -203,6 +305,7 @@ internal class InternetArchiveProvider(
             "rights",
             "licenseurl"
         )
-        private val IDENTIFIER_PATTERN = Regex("[A-Za-z0-9._-]+")
+        private val IDENTIFIER_PATTERN = Regex("(?!(?:\\.{1,2})$)[A-Za-z0-9._-]+")
+        private val SCREENSHOT_PATTERN = Regex("(?i)[^/\\\\]*screenshot[^/\\\\]*\\.(jpg|jpeg|png)")
     }
 }

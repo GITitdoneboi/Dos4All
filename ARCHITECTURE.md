@@ -46,7 +46,9 @@ flowchart LR
 - The current Android app imports complete local `.jsdos`/ZIP bundles into
   app-private storage, indexes them by SHA-256, and launches them through that
   local runtime. The Internet Archive provider uses documented search and
-  metadata APIs, with exact-release rights evidence, metadata checks, bounded
+  metadata APIs for collection-scoped browsing and screenshot-file discovery,
+  with bounded thumbnail caching, neutral missing-art placeholders,
+  exact-release rights evidence, metadata checks, bounded
   Archive-only HTTPS redirects and SHA-256 verification before caching a ZIP.
   Verified plain ZIPs launch in the local player; online-session saves and
   offline metadata verification are not supported. The RGB Classic Games provider

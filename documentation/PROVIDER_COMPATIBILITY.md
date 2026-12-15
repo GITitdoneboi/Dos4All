@@ -18,7 +18,11 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
 
 ### Product implications
 
-- Internet Archive records can be searched and inspected for local play.
+- Internet Archive records can be browsed by collection identifier or
+  `archive.org/details/` URL and searched by title and year. Cards use
+  public screenshot-named files from item metadata when available, otherwise
+  a neutral fallback; thumbnails are cached separately from game data.
+  Records can also be inspected for local play.
   Acquisition is limited to exact, hash-verified releases with independent
   permission evidence: [Text Invaders](https://github.com/takumar-x/textinvaders)
   and the [ESTLIPP demo](https://github.com/MartinEesmaa/EestiLipp-ASM),

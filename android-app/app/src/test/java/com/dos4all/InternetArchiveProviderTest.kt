@@ -99,7 +99,7 @@ class InternetArchiveProviderTest {
 
         assertTrue(provider.capabilities.search)
         assertTrue(provider.capabilities.metadata)
-        assertFalse(provider.capabilities.artwork)
+        assertTrue(provider.capabilities.artwork)
         assertTrue(provider.capabilities.externalPlay)
         assertTrue(provider.capabilities.cleanPlayerLaunch)
         assertTrue(provider.capabilities.bundleAcquisition)
@@ -128,6 +128,73 @@ class InternetArchiveProviderTest {
         assertThrows(IllegalArgumentException::class.java) { provider.inspect("../other") }
         val metadataError = assertThrows(IOException::class.java) { provider.inspect("game") }
         assertTrue(metadataError.message.orEmpty().contains("HTTP 503"))
+    }
+
+    @Test
+    fun collectionBrowseScopesSearchAndPreservesPageAndYear() {
+        var requestedUrl: URL? = null
+        val provider = InternetArchiveProvider { url ->
+            requestedUrl = url
+            FakeConnection(url, 200, """{"response":{"numFound":0,"docs":[]}}""")
+        }
+        assertEquals("softwarelibrary_msdos_games", provider.collectionIdentifier(
+            "https://archive.org/details/softwarelibrary_msdos_games"
+        ))
+        assertEquals("textfiles", provider.collectionIdentifier(" textfiles "))
+        for (invalid in listOf("../other", "..", "https://evil.test/details/games",
+            "https://archive.org/details/games/extra", "https://archive.org/details/games?q=1")) {
+            assertThrows(IllegalArgumentException::class.java) { provider.collectionIdentifier(invalid) }
+        }
+        provider.browseCollection("textfiles", "sierra", 3, 10, 1991)
+        val decoded = URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
+        assertTrue(decoded.contains("q=collection:textfiles AND mediatype:software AND title:\"sierra\" AND year:1991"))
+        assertTrue(decoded.contains("page=3"))
+        provider.browseCollection("softwarelibrary_msdos_games", "", 1, 10, null)
+        assertTrue(URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
+            .contains("q=collection:softwarelibrary_msdos_games AND mediatype:software"))
+        assertThrows(IllegalArgumentException::class.java) {
+            provider.browseCollection("games OR mediatype:audio", "", 1, 10, null)
+        }
+    }
+
+    @Test
+    fun screenshotSelectionUsesPublicScreenshotMetadataAndRejectsUnsafeRedirects() {
+        val metadata = """{"files":[
+            {"name":"screenshot1.png","private":"true"},
+            {"name":"__ia_thumb.jpg"},
+            {"name":"screenshot2_thumb.jpg"}
+        ]}"""
+        val requested = mutableListOf<String>()
+        val provider = InternetArchiveProvider { url ->
+            requested.add(url.toString())
+            if (url.path.startsWith("/metadata/")) FakeConnection(url, 200, metadata)
+            else FakeConnection(url, 200, "image bytes")
+        }
+        val image = provider.fetchScreenshot("game")!!
+        assertEquals("image bytes", image.bytes.toString(StandardCharsets.UTF_8))
+        assertTrue(image.expiresAt!! > System.currentTimeMillis())
+        assertTrue(requested.last().endsWith("/game/screenshot2_thumb.jpg"))
+        assertEquals(null, InternetArchiveProvider { url ->
+            FakeConnection(url, 200, """{"files":[{"name":"__ia_thumb.jpg"}]}""")
+        }.fetchScreenshot("game"))
+        var restrictedRequests = 0
+        val restricted = InternetArchiveProvider { url ->
+            restrictedRequests++
+            FakeConnection(url, 200, """{"is_restricted":"true","files":[{"name":"screenshot.jpg"}]}""")
+        }
+        assertEquals(null, restricted.fetchScreenshot("game"))
+        assertEquals(1, restrictedRequests)
+        val blocked = InternetArchiveProvider { url ->
+            if (url.path.startsWith("/metadata/")) FakeConnection(url, 200, metadata)
+            else object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy() = false
+                override fun getResponseCode() = 302
+                override fun getHeaderField(name: String?) = "https://example.test/image.jpg"
+            }
+        }
+        assertThrows(IOException::class.java) { blocked.fetchScreenshot("game") }
     }
 
     private class FakeConnection(

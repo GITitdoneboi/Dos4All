@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add Internet Archive collection selection, paginated screenshot grids and
+  bounded artwork caching. Exact-release rights verification remains required
+  for acquisition.
+
 - Add Internet Archive source selection, API metadata checks and local-player
   launch of independently rights-verified, hash-pinned releases. Other items
   show an explicit incompatibility or rights message; session saves remain

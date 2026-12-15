@@ -64,7 +64,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var bundleDirectory: File
     private lateinit var archiveQuery: EditText
     private lateinit var archiveYear: EditText
+    private lateinit var archiveCollection: EditText
     private lateinit var archiveResults: LinearLayout
+    private var archiveGrid: GridLayout? = null
     private lateinit var libraryQuery: EditText
     private lateinit var librarySortButton: Button
     private lateinit var libraryFilters: LinearLayout
@@ -104,7 +106,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var importMessage: TextView? = null
     private var currentArchiveQuery = ""
     private var currentArchiveYear: Int? = null
-    private var browsingHostedArchive = false
+    private var currentArchiveCollection = "softwarelibrary_msdos_games"
     private var archiveSearchGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -195,6 +197,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             archiveSection.visibility = View.VISIBLE
             classicTab.isEnabled = true
             archiveTab.isEnabled = false
+            loadVisibleThumbnails()
         }
         providerRow.addView(classicTab, LinearLayout.LayoutParams(0, dp(52), 1f))
         providerRow.addView(archiveTab, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
@@ -264,6 +267,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
+        archiveCollection = EditText(this).apply {
+            hint = "Collection ID or archive.org/details/ URL"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine(true)
+            setText("softwarelibrary_msdos_games")
+            setTextColor(0xFFF4F6FA.toInt())
+            setHintTextColor(0xFF8F9AAA.toInt())
+            setPadding(dp(12), 0, dp(12), 0)
+            setBackgroundColor(0xFF1C232D.toInt())
+        }
+        archiveSection.addView(archiveCollection, margin(bottom = 8))
         val searchRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
@@ -301,7 +315,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setMargins(dp(6), 0, 0, 0)
         })
         archiveSection.addView(searchRow, margin(bottom = 8))
-        val browseHosted = button("Browse Internet Archive DOS games")
+        val browseHosted = button("Browse collection")
         browseHosted.setOnClickListener { searchArchive(browse = true) }
         archiveSection.addView(browseHosted, margin(bottom = 8))
         archiveResults = LinearLayout(this).apply {
@@ -573,18 +587,27 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 220)
             .coerceIn(1, 4)
 
-    private fun searchArchive(page: Int = 1, browse: Boolean = false) {
-        if (page == 1) browsingHostedArchive = browse
-        val query = if (page == 1) archiveQuery.text.toString().trim() else currentArchiveQuery
-        if (!browsingHostedArchive && query.isBlank()) {
-            archiveSearchGeneration++
-            archiveResults.removeAllViews()
-            archiveResults.addView(text("Enter a game title to search.", 14f, 0xFFD4DAE3.toInt()))
-            return
+    private fun searchArchive(page: Int = 1, browse: Boolean = false, reuseSearch: Boolean = false) {
+        if (browse && !reuseSearch) {
+            archiveQuery.text.clear()
+            archiveYear.text.clear()
         }
-        val year = if (browsingHostedArchive) {
+        val collection = if (!reuseSearch) {
+            try {
+                archiveProvider.collectionIdentifier(archiveCollection.text.toString())
+            } catch (error: IllegalArgumentException) {
+                archiveSearchGeneration++
+                archiveResults.removeAllViews()
+                archiveResults.addView(text(error.message ?: "Invalid collection.", 14f, 0xFFFFB4A9.toInt()))
+                return
+            }
+        } else currentArchiveCollection
+        val query = if (!reuseSearch) {
+            if (browse) "" else archiveQuery.text.toString().trim()
+        } else currentArchiveQuery
+        val year = if (browse && !reuseSearch) {
             null
-        } else if (page == 1) {
+        } else if (!reuseSearch) {
             val input = archiveYear.text.toString().trim()
             if (input.isEmpty()) {
                 null
@@ -606,17 +629,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
         currentArchiveQuery = query
         currentArchiveYear = year
+        currentArchiveCollection = collection
         val generation = ++archiveSearchGeneration
-        val hosted = browsingHostedArchive
+        archiveGrid = null
         archiveResults.removeAllViews()
         archiveResults.addView(text("Searching Internet Archive…", 14f, 0xFFAAB3C1.toInt()))
         Thread({
             try {
-                val result = if (hosted) {
-                    archiveProvider.browseHosted(page, ARCHIVE_PAGE_SIZE)
-                } else {
-                    archiveProvider.search(query, page, ARCHIVE_PAGE_SIZE, year)
-                }
+                val result = archiveProvider.browseCollection(collection, query, page, ARCHIVE_PAGE_SIZE, year)
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
                         showArchiveResults(result)
@@ -640,7 +660,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun showArchiveResults(page: CatalogPage) {
         archiveResults.removeAllViews()
         archiveResults.addView(text(
-            "${page.totalResults} records · page ${page.page}" +
+            "${page.totalResults} records · $currentArchiveCollection · page ${page.page}" +
                 (page.yearFilter?.let { " · year $it" } ?: ""),
             12f,
             0xFF8F9AAA.toInt()
@@ -648,34 +668,50 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         if (page.entries.isEmpty()) {
             archiveResults.addView(text("No matching DOS titles were found.", 14f, 0xFFD4DAE3.toInt()))
         }
-        page.entries.forEach { entry ->
+        val columns = launcherColumnCount()
+        val cardWidth = dp((resources.configuration.screenWidthDp - 48).coerceAtLeast(1) / columns - 8)
+        val grid = GridLayout(this).apply { columnCount = columns }
+        archiveGrid = grid
+        page.entries.forEachIndexed { index, entry ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), dp(14), dp(16), dp(14))
+                setPadding(dp(6), dp(6), dp(6), dp(8))
                 setBackgroundColor(0xFF1C232D.toInt())
+                isClickable = true
+                isFocusable = true
+                contentDescription = "Check ${entry.title} on Internet Archive"
+                setOnClickListener { inspectArchiveEntry(entry, this) }
             }
-            card.addView(text(entry.title, 17f, 0xFFF4F6FA.toInt(), bold = true))
+            val image = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(0xFF27343E.toInt())
+                tag = PendingThumbnail("archive-screenshot:${entry.id}")
+            }
+            card.addView(image, LinearLayout.LayoutParams(-1, (cardWidth - dp(12)) * 3 / 4))
+            card.addView(text("Screenshot unavailable", 11f, 0xFF9CA8B7.toInt()), margin(top = 2))
+            card.addView(text(entry.title, 14f, 0xFFF4F6FA.toInt(), bold = true).apply {
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }, margin(top = 6))
             val metadata = listOfNotNull(entry.creator, entry.year).joinToString(" · ")
             if (metadata.isNotBlank()) {
-                card.addView(text(metadata, 12f, 0xFF9CA8B7.toInt()), margin(top = 4))
-            }
-            entry.description?.let { description ->
-                card.addView(text(description, 13f, 0xFFD4DAE3.toInt()).apply {
-                    maxLines = 3
+                card.addView(text(metadata, 11f, 0xFF9CA8B7.toInt()).apply {
+                    maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
-                }, margin(top = 8))
+                }, margin(top = 4))
             }
-            val rightsNote = entry.rightsLabel?.let { "Internet Archive rights metadata: $it · not verified" }
-                ?: "Internet Archive · release rights and compatibility not yet checked"
-            card.addView(text(rightsNote, 12f, 0xFFFFD18A.toInt()), margin(top = 8, bottom = 8))
-            val check = button("Check local play")
-            check.setOnClickListener { inspectArchiveEntry(entry, check) }
-            card.addView(check, margin(bottom = 8))
-            val open = button("Open on Internet Archive")
-            open.setOnClickListener { openArchivePage(entry) }
-            card.addView(open)
-            archiveResults.addView(card, margin(bottom = 8))
+            card.addView(text("Internet Archive · Check local play", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
+            bindGridRightNavigation(grid, card, card)
+            grid.addView(card, GridLayout.LayoutParams(
+                GridLayout.spec(index / columns), GridLayout.spec(index % columns)
+            ).apply {
+                width = cardWidth
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            })
         }
+        archiveResults.addView(grid)
+        grid.post { loadVisibleThumbnails() }
 
         if (page.page > 1 || page.page.toLong() * page.pageSize < page.totalResults) {
             val pager = LinearLayout(this).apply {
@@ -683,12 +719,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             if (page.page > 1) {
                 val previous = button("Previous")
-                previous.setOnClickListener { searchArchive(page.page - 1) }
+                previous.setOnClickListener { searchArchive(page.page - 1, reuseSearch = true) }
                 pager.addView(previous, LinearLayout.LayoutParams(0, dp(48), 1f))
             }
             if (page.page.toLong() * page.pageSize < page.totalResults) {
                 val next = button("Next")
-                next.setOnClickListener { searchArchive(page.page + 1) }
+                next.setOnClickListener { searchArchive(page.page + 1, reuseSearch = true) }
                 pager.addView(next, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
                     if (page.page > 1) setMargins(dp(8), 0, 0, 0)
                 })
@@ -701,16 +737,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         openProviderPage(entry.sourceUrl, "Internet Archive")
     }
 
-    private fun inspectArchiveEntry(entry: CatalogEntry, check: Button) {
+    private fun inspectArchiveEntry(entry: CatalogEntry, check: View) {
         check.isEnabled = false
-        check.text = "Checking release…"
+        check.alpha = 0.5f
         Thread({
             try {
                 val result = archiveProvider.inspect(entry.id)
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     check.isEnabled = true
-                    check.text = "Check local play"
+                    check.alpha = 1f
                     when (result) {
                         is ArchiveCompatibility.Unavailable -> AlertDialog.Builder(this)
                             .setTitle("${entry.title}: local play unavailable")
@@ -735,7 +771,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     check.isEnabled = true
-                    check.text = "Check local play"
+                    check.alpha = 1f
                     showError("Could not check Internet Archive release", error)
                 }
             }
@@ -958,25 +994,30 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         if (!home.getGlobalVisibleRect(viewport)) return
         val margin = viewport.height() / 2
         val location = IntArray(2)
-        for (i in 0 until classicGrid.childCount) {
-            val card = classicGrid.getChildAt(i) as? ViewGroup ?: continue
-            val image = card.getChildAt(0) as? ImageView ?: continue
-            val pending = image.tag as? PendingThumbnail ?: continue
-            card.getLocationOnScreen(location)
-            val top = location[1]
-            if (top + card.height < viewport.top - margin || top > viewport.bottom + margin) continue
-            loadThumbnail(pending.url, image)
+        for (grid in listOfNotNull(classicGrid, archiveGrid)) {
+            if (!grid.isShown) continue
+            for (i in 0 until grid.childCount) {
+                val card = grid.getChildAt(i) as? ViewGroup ?: continue
+                val image = card.getChildAt(0) as? ImageView ?: continue
+                val pending = image.tag as? PendingThumbnail ?: continue
+                card.getLocationOnScreen(location)
+                val top = location[1]
+                if (top + card.height < viewport.top - margin || top > viewport.bottom + margin) continue
+                val fallback = if (grid === archiveGrid) card.getChildAt(1) else null
+                loadThumbnail(pending.url, image, fallback)
+            }
         }
     }
 
     private fun launcherColumnCount(): Int =
         ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 150).coerceIn(2, 6)
 
-    private fun loadThumbnail(url: String, target: ImageView) {
+    private fun loadThumbnail(url: String, target: ImageView, fallback: View? = null) {
         target.tag = url
         thumbnailCache.get(url)?.let { entry ->
             if (entry.expiresAt > System.currentTimeMillis()) {
                 target.setImageBitmap(entry.bitmap)
+                fallback?.visibility = View.GONE
                 return
             }
             thumbnailCache.remove(url)
@@ -1002,7 +1043,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     if (cached != null && cachedBitmap != null) {
                         cachedBitmap to cached.expiresAt
                     } else {
-                        val download = classicCatalog.fetchThumbnail(url)
+                        val download = if (url.startsWith("archive-screenshot:")) {
+                            archiveProvider.fetchScreenshot(url.removePrefix("archive-screenshot:"))
+                                ?: return@execute
+                        } else classicCatalog.fetchThumbnail(url)
                         val decoded = decodeThumbnail(download.bytes, targetWidth)
                             ?: throw IOException("Provider thumbnail is not a supported image")
                         val remaining = download.expiresAt?.minus(System.currentTimeMillis()) ?: 0
@@ -1023,7 +1067,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 if (expiresAt != null && expiresAt > System.currentTimeMillis()) {
                     thumbnailCache.put(url, ThumbnailMemoryEntry(bitmap, expiresAt))
                 }
-                runOnUiThread { if (target.tag == url) target.setImageBitmap(bitmap) }
+                runOnUiThread {
+                    if (target.tag == url) {
+                        target.setImageBitmap(bitmap)
+                        fallback?.visibility = View.GONE
+                    }
+                }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             target.tag = PendingThumbnail(url)

@@ -14,8 +14,10 @@ touch controls, and save hooks have been researched and recorded in
 [the compatibility matrix](documentation/PROVIDER_COMPATIBILITY.md). The
 Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally. Internet
-Archive title/year search, paginated metadata cards, and source-page links are
-implemented. Two independently rights-verified Archive releases can be cached
+Archive collection selection by identifier or `archive.org/details/` URL,
+title/year search, paginated screenshot cards, and source-page links are
+implemented. Screenshots come from public item file metadata, with a neutral
+fallback when unavailable. Two independently rights-verified Archive releases can be cached
 and launched in the local player; other releases remain unavailable until
 their exact rights and startup compatibility are verified. Select the source
 on the home screen. The home screen also shows a "Play online" launcher

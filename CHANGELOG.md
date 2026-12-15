@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Start nested Internet Archive executables in their own directory so games
+  such as SPIN find their bundled MOD/S3M music and relative data files.
+  Existing installs with the exact old generated startup are repaired at
+  launch; custom configurations, imported bundles and saves are preserved.
 - Close the keyboard and apply the current query on Search, Done or Enter in
   local and online search fields, without clearing the query or moving focus.
 - In Pointer mode, use either analog stick for mouse movement, L1 for left

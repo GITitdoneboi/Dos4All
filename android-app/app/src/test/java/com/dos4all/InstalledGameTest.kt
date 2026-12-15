@@ -46,11 +46,41 @@ class InstalledGameTest {
         ZipInputStream(ByteArrayInputStream(output.toByteArray())).use { zip ->
             while (true) names.add((zip.nextEntry ?: break).name)
         }
+
         assertEquals(
             listOf("GAME/", "GAME/GAME.EXE", "__MACOSX/", "__MACOSX/GAME/", "__MACOSX/GAME/._DATA",
                 ".jsdos/", ".jsdos/dosbox.conf"),
             names
         )
+    }
+
+    @Test
+    fun repairsOnlyGeneratedArchiveStartupAndKeepsMusicAndSaves() {
+        val directory = temporaryFolder.newFolder("installed")
+        val saves = temporaryFolder.newFolder("saves")
+        val save = File(saves, "spin.sav").apply { writeText("keep-save") }
+        val installer = InstalledGameInstaller(directory, MemoryInstalledCatalog())
+        val original = installer.install(
+            "internet-archive:spin", "SPIN", "Internet Archive",
+            zip("SPIN/SPIN.EXE" to byteArrayOf(1), "SPIN/SONG.MOD" to byteArrayOf(2, 3)),
+            "[autoexec]\n@echo off\nmount c .\nc:\nSPIN\\SPIN.EXE"
+        )
+        val repaired = installer.prepareForLaunch(original)
+        val entries = readZip(File(directory, repaired.fileName).readBytes())
+        assertEquals("[autoexec]\n@echo off\nmount c .\nc:\ncd \\SPIN\nSPIN.EXE",
+            entries.getValue(".jsdos/dosbox.conf").toString(Charsets.UTF_8))
+        assertEquals(listOf<Byte>(2, 3), entries.getValue("SPIN/SONG.MOD").toList())
+        assertEquals("keep-save", save.readText())
+        assertEquals(repaired, installer.prepareForLaunch(repaired))
+
+        val custom = "[sblaster]\nsbtype=sb16\n[autoexec]\nSPIN\\SPIN.EXE /music"
+        val customized = installer.install(
+            "internet-archive:custom", "Custom", "Internet Archive",
+            zip("SPIN/SPIN.EXE" to byteArrayOf(1)), custom
+        )
+        assertEquals(customized, installer.prepareForLaunch(customized))
+        assertEquals(custom, readZip(File(directory, customized.fileName).readBytes())
+            .getValue(".jsdos/dosbox.conf").toString(Charsets.UTF_8))
     }
 
     @Test

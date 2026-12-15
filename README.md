@@ -21,6 +21,9 @@ sorted by downloads. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.
 Items marked as access-restricted in Archive's search index are excluded.
 File-level restrictions are checked when the item is opened for play or download.
+Nested Archive games start in their executable's directory so relative music
+and data files are found. Old installs using Dos4All's exact generated startup
+are repaired on their next launch, without changing custom configs or saves.
 Local Installs tiles persist provider artwork while its cache freshness allows,
 and older installs fetch missing artwork when available. Imported bundles show
 an honest placeholder. Artwork is separate from DOS saves.

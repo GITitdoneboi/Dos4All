@@ -28,6 +28,11 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   public screenshot-named files from item metadata when available, otherwise
   a neutral fallback; thumbnails are cached separately from game data.
   Records can also be inspected for local play.
+  Generated startup changes into a nested executable's directory before
+  running it. SPIN 1.33 beta's README requires this for MOD/S3M music discovery;
+  its original modules are preserved. An isolated x86_64 emulator comparison
+  produced module-dependent audio after this correction. Retroid playback
+  after this change has not been verified.
   Local Installs backfills and persists provider artwork with the installed
   game while cache freshness permits. Expired or non-cacheable art falls back
   offline; imported bundles currently display a placeholder.

@@ -1,6 +1,7 @@
 package com.dos4all
 
 import android.content.Context
+import com.dos4all.providers.ArchiveReleaseResolver
 import java.io.ByteArrayInputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -11,6 +12,7 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -99,6 +101,20 @@ internal class InstalledGameInstaller(
     private val directory: File,
     private val catalog: InstalledGameCatalog
 ) {
+    @Synchronized
+    fun prepareForLaunch(game: InstalledGame): InstalledGame {
+        if (!game.id.startsWith("internet-archive:") || !isComplete(game)) return game
+        val file = File(directory, game.fileName)
+        val configuration = ZipFile(file).use { zip ->
+            val entry = zip.getEntry(JsDosBundleWriter.CONFIG_PATH)
+                ?: throw IOException("The installed game is missing its startup configuration.")
+            if (entry.size !in 1L..65536L) throw IOException("The installed startup configuration is invalid.")
+            zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }
+        val repaired = ArchiveReleaseResolver.repairLegacyStartup(configuration) ?: return game
+        return install(game.id, game.title, game.sourceLabel, file.readBytes(), repaired)
+    }
+
     @Synchronized
     fun install(
         id: String,

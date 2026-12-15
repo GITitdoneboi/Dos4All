@@ -42,12 +42,25 @@ class ArchiveReleaseTest {
                 file = """{"name":"Sample.zip","sha1":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":"100"}"""
             )
         ) as ArchiveCompatibility.Playable
-        assertTrue(nested.release.dosboxConf.endsWith("GAME\\RUN.EXE -demo\n"))
+        assertTrue(nested.release.dosboxConf.endsWith("cd \\GAME\nRUN.EXE -demo\n"))
         val otherTitle = ArchiveReleaseResolver.resolve(
             "unverified",
             metadata(identifier = "unverified", start = "GAME.EXE", file = """{"name":"game.zip","sha1":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}""")
         )
         assertTrue(otherTitle is ArchiveCompatibility.Playable)
+    }
+
+    @Test
+    fun startsNestedGamesInTheirOwnDirectorySoRelativeMusicAndDataAreFound() {
+        for ((start, expected) in listOf(
+            "SPIN/SPIN.EXE" to "cd \\SPIN\nSPIN.EXE\n",
+            "GAMES/SPIN/SPIN.EXE -demo 22000" to "cd \\GAMES\\SPIN\nSPIN.EXE -demo 22000\n",
+            "SPIN.EXE -demo 22000" to "c:\nSPIN.EXE -demo 22000\n"
+        )) {
+            val result = ArchiveReleaseResolver.resolve("textinv", metadata(start = start))
+                as ArchiveCompatibility.Playable
+            assertTrue(result.release.dosboxConf, result.release.dosboxConf.endsWith(expected))
+        }
     }
 
     @Test

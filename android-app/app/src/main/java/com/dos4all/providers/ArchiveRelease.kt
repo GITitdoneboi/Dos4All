@@ -151,8 +151,22 @@ internal object ArchiveReleaseResolver {
         }
     }
 
-    private fun dosboxConf(command: String): String =
-        "[autoexec]\n@echo off\nmount c .\nc:\n$command\n"
+    private fun dosboxConf(command: String): String {
+        val executable = command.substringBefore(' ')
+        val directory = executable.substringBeforeLast('\\', "")
+        val startup = if (directory.isEmpty()) command else {
+            "cd \\$directory\n${executable.substringAfterLast('\\')}${command.removePrefix(executable)}"
+        }
+        return "[autoexec]\n@echo off\nmount c .\nc:\n$startup\n"
+    }
+
+    fun repairLegacyStartup(configuration: String): String? {
+        val prefix = "[autoexec]\n@echo off\nmount c .\nc:\n"
+        if (!configuration.startsWith(prefix)) return null
+        val command = configuration.removePrefix(prefix)
+        if (startupCommand(command) != command) return null
+        return dosboxConf(command).trim().takeIf { it != configuration }
+    }
 
     private fun JSONObject.flag(key: String): Boolean =
         when (val value = opt(key)) {

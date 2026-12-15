@@ -1574,7 +1574,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }, "dos4all-install").start()
     }
 
-    private fun playInstalled(game: InstalledGame) {
+    private fun playInstalled(selected: InstalledGame) {
+        val game = try {
+            installedInstaller.prepareForLaunch(selected).also {
+                if (it != selected) Log.i("Dos4All", "Updated generated Archive startup for ${it.id}")
+            }
+        } catch (error: IOException) {
+            showError("Could not prepare ${selected.title}", error)
+            return
+        }
         if (!installedInstaller.isComplete(game)) {
             showError(
                 "Incomplete install",

@@ -150,10 +150,13 @@ class ExoDosProviderTest {
                 {"name":"eXoDOS/eXo/eXoDOS/Locked.zip","size":"9","sha1":"$hash","private":"true"},
                 {"name":"eXoDOS/eXo/eXoDOS/Huge.zip","size":"999999999","sha1":"$hash"},
                 {"name":"eXoDOS/eXo/eXoDOS/Large.zip","size":"${64L * 1024 * 1024 + 1}","sha1":"$hash"},
+                {"name":"eXoDOS/eXo/eXoDOS/Unknown.zip","sha1":"$hash"},
+                {"name":"eXoDOS/eXo/eXoDOS/Empty.zip","size":"0","sha1":"$hash"},
+                {"name":"eXoDOS/eXo/eXoDOS/Invalid.zip","size":"-1","sha1":"$hash"},
                 {"name":"eXoDOS/eXo/eXoDOS/No hash.zip","size":"9"}
             """.trimIndent()
         ))
-        assertEquals(5, index.entries.size)
+        assertEquals(8, index.entries.size)
         val entry = index.entries.single { it.title == "Example (1993)" }
         assertEquals("eXoDOS/eXo/eXoDOS/Example (1993).zip", entry.fileName)
         assertTrue(entry.id.startsWith("exodos:"))
@@ -161,6 +164,9 @@ class ExoDosProviderTest {
         assertTrue(index.entries.single { it.title == "Locked" }.unavailable!!.contains("restricted"))
         assertTrue(index.entries.single { it.title == "Huge" }.unavailable!!.contains("512 MiB"))
         assertNull(index.entries.single { it.title == "Large" }.unavailable)
+        assertNull(index.entries.single { it.title == "Unknown" }.unavailable)
+        assertTrue(index.entries.single { it.title == "Empty" }.unavailable!!.contains("empty"))
+        assertTrue(index.entries.single { it.title == "Invalid" }.unavailable!!.contains("invalid"))
         assertTrue(index.entries.single { it.title == "No hash" }.unavailable!!.contains("checksum"))
     }
 

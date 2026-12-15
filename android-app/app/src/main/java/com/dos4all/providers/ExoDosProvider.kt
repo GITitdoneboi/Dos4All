@@ -127,7 +127,8 @@ internal class ExoDosProvider(private val cacheDir: File) {
         if (selected !in index.entries) throw IOException("The selected eXoDOS file is not in this index.")
         selected.unavailable?.let { throw IOException(it) }
         val config = findConfiguration(metadataZip(index.metadataArchive), selected.title)
-        val release = ArchiveRelease("exodos-full", selected.fileName, selected.sha1, "", SOURCE_URL, selected.size)
+        val release = ArchiveRelease("exodos-full", selected.fileName, selected.sha1, "", SOURCE_URL,
+            selected.size.takeIf { it > 0 })
         val file = ArchiveReleaseLoader(cacheDir).loadToFile(release, approveLargeDownload, progress, isCancelled)
         val translated = ZipFile(file).use { translateConfig(config.first, config.second, it, selectedSoundFont) }
         return ExoDosPreparedFile(file, translated)
@@ -326,7 +327,10 @@ internal class ExoDosProvider(private val cacheDir: File) {
             for (i in 0 until files.length()) {
                 val file = files.optJSONObject(i) ?: continue
                 val name = file.optString("name")
-                val size = file.optString("size").toLongOrNull() ?: -1
+                val sizeText = file.optString("size").trim()
+                val parsedSize = sizeText.toLongOrNull()
+                val invalidSize = sizeText.isNotEmpty() && (parsedSize == null || parsedSize < 0)
+                val size = parsedSize ?: -1
                 val sha1 = file.optString("sha1").lowercase()
                 val restricted = file.flag("private") || file.flag("restricted")
                 if (name == ARTWORK) {
@@ -351,7 +355,8 @@ internal class ExoDosProvider(private val cacheDir: File) {
                 if (!names.add(name.lowercase())) throw IOException("Duplicate eXoDOS game archive identity.")
                 val reason = when {
                     restricted -> "This game archive is restricted."
-                    size <= 0 -> "The game archive size is missing."
+                    invalidSize -> "The game archive size is invalid."
+                    size == 0L -> "The game archive is empty."
                     size > JsdosBundleValidator.MAX_ARCHIVE_BYTES -> "The game archive exceeds the 512 MiB safety limit."
                     !hashPattern.matches(sha1) -> "The game archive checksum is missing."
                     else -> null

@@ -984,7 +984,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             artwork.addView(image, FrameLayout.LayoutParams(-1, -1))
             row.addView(artwork, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(8) })
             row.addView(text(entry.title, 15f, 0xFFF4F6FA.toInt(), bold = true))
-            val detail = entry.unavailable ?: formatBytes(entry.size)
+            val detail = entry.unavailable ?: entry.size.takeIf { it > 0 }?.let(::formatBytes) ?: "Size unknown"
             row.addView(text(detail, 12f,
                 if (entry.unavailable == null) 0xFF9CA8B7.toInt() else 0xFFFFB4A9.toInt()))
             bindGridRightNavigation(grid, row, row)

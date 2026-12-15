@@ -39,6 +39,8 @@ import android.widget.TextView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import com.dos4all.providers.CatalogEntry
+import com.dos4all.providers.ArchiveCompatibility
+import com.dos4all.providers.ArchiveRelease
 import com.dos4all.providers.CatalogPage
 import com.dos4all.providers.ClassicDosGame
 import com.dos4all.providers.ClassicDosGamesCatalog
@@ -172,8 +174,38 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         column.addView(gamepadDefaults, margin(bottom = 20))
 
-        column.addView(text("PLAY ONLINE · RGB CLASSIC GAMES", 12f, 0xFF75D6C1.toInt(), bold = true))
-        column.addView(text(
+        val classicSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val archiveSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        val providerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val classicTab = button("RGB Classic Games")
+        val archiveTab = button("Internet Archive")
+        classicTab.isEnabled = false
+        classicTab.setOnClickListener {
+            classicSection.visibility = View.VISIBLE
+            archiveSection.visibility = View.GONE
+            classicTab.isEnabled = false
+            archiveTab.isEnabled = true
+            loadVisibleThumbnails()
+        }
+        archiveTab.setOnClickListener {
+            classicSection.visibility = View.GONE
+            archiveSection.visibility = View.VISIBLE
+            classicTab.isEnabled = true
+            archiveTab.isEnabled = false
+        }
+        providerRow.addView(classicTab, LinearLayout.LayoutParams(0, dp(52), 1f))
+        providerRow.addView(archiveTab, LinearLayout.LayoutParams(0, dp(52), 1f).apply {
+            setMargins(dp(6), 0, 0, 0)
+        })
+        column.addView(providerRow, margin(bottom = 12))
+        column.addView(classicSection)
+        column.addView(archiveSection)
+
+        classicSection.addView(text("PLAY ONLINE · RGB CLASSIC GAMES", 12f, 0xFF75D6C1.toInt(), bold = true))
+        classicSection.addView(text(
             "Tap a game to start it in Dos4All's player using the site's own archive and startup settings.",
             14f,
             0xFFAAB3C1.toInt()
@@ -215,20 +247,20 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             classicSite,
             LinearLayout.LayoutParams(dp(72), dp(48)).apply { setMargins(dp(6), 0, 0, 0) }
         )
-        column.addView(classicSearchRow, margin(bottom = 8))
+        classicSection.addView(classicSearchRow, margin(bottom = 8))
         classicStatus = text("Loading online games…", 13f, 0xFF8F9AAA.toInt())
-        column.addView(classicStatus, margin(bottom = 4))
+        classicSection.addView(classicStatus, margin(bottom = 4))
         classicProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
         }
-        column.addView(classicProgress, margin(bottom = 8))
+        classicSection.addView(classicProgress, margin(bottom = 8))
         classicGrid = GridLayout(this)
-        column.addView(classicGrid, margin(bottom = 20))
+        classicSection.addView(classicGrid, margin(bottom = 20))
         scroll.viewTreeObserver.addOnScrollChangedListener { loadVisibleThumbnails() }
 
-        column.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
-        column.addView(text(
-            "Browse or search Internet Archive. Online games open on the provider's site and require internet.",
+        archiveSection.addView(text("INTERNET ARCHIVE", 12f, 0xFF75D6C1.toInt(), bold = true))
+        archiveSection.addView(text(
+            "Search Internet Archive DOS software. Verified releases can play locally; other items show why they cannot.",
             14f,
             0xFFAAB3C1.toInt()
         ), margin(top = 8, bottom = 8))
@@ -268,14 +300,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         searchRow.addView(searchButton, LinearLayout.LayoutParams(dp(88), dp(52)).apply {
             setMargins(dp(6), 0, 0, 0)
         })
-        column.addView(searchRow, margin(bottom = 8))
-        val browseHosted = button("Browse online DOS games")
+        archiveSection.addView(searchRow, margin(bottom = 8))
+        val browseHosted = button("Browse Internet Archive DOS games")
         browseHosted.setOnClickListener { searchArchive(browse = true) }
-        column.addView(browseHosted, margin(bottom = 8))
+        archiveSection.addView(browseHosted, margin(bottom = 8))
         archiveResults = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        column.addView(archiveResults, margin(bottom = 20))
+        archiveSection.addView(archiveResults, margin(bottom = 20))
 
         column.addView(text("YOUR LIBRARY", 12f, 0xFF75D6C1.toInt(), bold = true))
         importMessage = text(
@@ -633,10 +665,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     ellipsize = TextUtils.TruncateAt.END
                 }, margin(top = 8))
             }
-            val rightsNote = entry.rightsLabel?.let { "Rights metadata: $it · not verified" }
-                ?: "Rights not assessed · in-app download disabled"
+            val rightsNote = entry.rightsLabel?.let { "Internet Archive rights metadata: $it · not verified" }
+                ?: "Internet Archive · release rights and compatibility not yet checked"
             card.addView(text(rightsNote, 12f, 0xFFFFD18A.toInt()), margin(top = 8, bottom = 8))
-            val open = button(if (entry.hostedDosPlayer) "Play on Internet Archive" else "Open on Internet Archive")
+            val check = button("Check local play")
+            check.setOnClickListener { inspectArchiveEntry(entry, check) }
+            card.addView(check, margin(bottom = 8))
+            val open = button("Open on Internet Archive")
             open.setOnClickListener { openArchivePage(entry) }
             card.addView(open)
             archiveResults.addView(card, margin(bottom = 8))
@@ -664,6 +699,94 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun openArchivePage(entry: CatalogEntry) {
         openProviderPage(entry.sourceUrl, "Internet Archive")
+    }
+
+    private fun inspectArchiveEntry(entry: CatalogEntry, check: Button) {
+        check.isEnabled = false
+        check.text = "Checking release…"
+        Thread({
+            try {
+                val result = archiveProvider.inspect(entry.id)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    check.isEnabled = true
+                    check.text = "Check local play"
+                    when (result) {
+                        is ArchiveCompatibility.Unavailable -> AlertDialog.Builder(this)
+                            .setTitle("${entry.title}: local play unavailable")
+                            .setMessage(result.reason)
+                            .setPositiveButton("OK", null)
+                            .setNeutralButton("Source") { _, _ -> openArchivePage(entry) }
+                            .show()
+                        is ArchiveCompatibility.Playable -> AlertDialog.Builder(this)
+                            .setTitle("Play ${entry.title}")
+                            .setMessage(
+                                "Source: Internet Archive\n${result.release.rightsEvidence}\n\n" +
+                                    "This verified archive is cached separately from your saves. " +
+                                    "Internet is required to verify the release. Saving progress in this " +
+                                    "online archive mode is not yet supported."
+                            )
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Play") { _, _ -> playArchiveRelease(entry, result.release) }
+                            .show()
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    check.isEnabled = true
+                    check.text = "Check local play"
+                    showError("Could not check Internet Archive release", error)
+                }
+            }
+        }, "dos4all-archive-metadata").start()
+    }
+
+    private fun playArchiveRelease(entry: CatalogEntry, release: ArchiveRelease) {
+        val generation = ++hostedLoadGeneration
+        val title = "${entry.title} - Internet Archive"
+        activeHostedGame = true
+        home.visibility = View.GONE
+        player.visibility = View.VISIBLE
+        applyImmersiveMode(true)
+        showPlayerLoading(title, "Loading verified game archive…")
+        Thread({
+            try {
+                var lastUpdate = 0L
+                val bytes = ArchiveReleaseLoader(cacheDir).load(release) { loaded, total ->
+                    val now = SystemClock.elapsedRealtime()
+                    if (now - lastUpdate >= 150 || loaded == total) {
+                        lastUpdate = now
+                        runOnUiThread {
+                            if (generation == hostedLoadGeneration) {
+                                showPlayerLoading(title, "Downloading the verified archive…", loaded, total)
+                            }
+                        }
+                    }
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
+                        hostedArchiveName = "archive-${generation}.zip"
+                        hostedArchive = bytes
+                        pendingHostedLaunch = HostedLaunch(
+                            archiveName = hostedArchiveName!!,
+                            gameId = "internet-archive:${release.identifier}",
+                            title = title,
+                            dosboxConf = release.dosboxConf
+                        )
+                        pendingHostedGame = true
+                        if (playerReady) launchPendingHostedGame()
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
+                        returnToLibrary()
+                        showError("${entry.title} can't start in Dos4All", error)
+                    }
+                }
+            }
+        }, "dos4all-archive-game").start()
     }
 
     private fun openClassicDosGames(url: String) {

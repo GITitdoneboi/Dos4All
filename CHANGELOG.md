@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add Internet Archive source selection, API metadata checks and local-player
+  launch of independently rights-verified, hash-pinned releases. Other items
+  show an explicit incompatibility or rights message; session saves remain
+  unsupported.
 - Correct the js-dos DOSBox push mixer sample clock and size the audio worklet
   buffer for reported output latency. The combined change has emulator audio
   measurements; physical-device verification is pending.

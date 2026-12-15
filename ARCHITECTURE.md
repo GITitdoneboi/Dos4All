@@ -45,8 +45,11 @@ flowchart LR
   configuration and per-game speed choices are not rewritten.
 - The current Android app imports complete local `.jsdos`/ZIP bundles into
   app-private storage, indexes them by SHA-256, and launches them through that
-  local runtime. The initial Internet Archive provider offers read-only title
-  search and external item links. The RGB Classic Games provider
+  local runtime. The Internet Archive provider uses documented search and
+  metadata APIs, with exact-release rights evidence, metadata checks, bounded
+  Archive-only HTTPS redirects and SHA-256 verification before caching a ZIP.
+  Verified plain ZIPs launch in the local player; online-session saves and
+  offline metadata verification are not supported. The RGB Classic Games provider
   (`ClassicDosGamesCatalog`) parses the site's online catalog and each js-dos 6
   player page, converts its single-archive startup into a js-dos 8
   `dosbox.conf` autoexec, loads the ZIP into memory, and passes it to the

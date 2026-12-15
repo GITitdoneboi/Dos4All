@@ -13,7 +13,9 @@ data class ProviderCapabilities(
     val externalPlay: Boolean,
     val cleanPlayerLaunch: Boolean,
     val bundleAcquisition: Boolean,
-    val offlineLaunch: Boolean
+    val offlineLaunch: Boolean,
+    val bundleCache: Boolean,
+    val verifiedReleaseRights: Boolean
 )
 
 data class CatalogEntry(

@@ -12,7 +12,9 @@ internal object ClassicDosGamesProvider {
         externalPlay = true,
         cleanPlayerLaunch = true,
         bundleAcquisition = false,
-        offlineLaunch = false
+        offlineLaunch = false,
+        bundleCache = false,
+        verifiedReleaseRights = false
     )
     const val onlineCatalogUrl = "https://www.classicdosgames.com/online.html"
     const val alienCarnagePageUrl = "https://www.classicdosgames.com/game/Alien_Carnage.html"

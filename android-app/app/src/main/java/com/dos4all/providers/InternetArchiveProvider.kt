@@ -23,9 +23,11 @@ internal class InternetArchiveProvider(
         metadata = true,
         artwork = false,
         externalPlay = true,
-        cleanPlayerLaunch = false,
-        bundleAcquisition = false,
-        offlineLaunch = false
+        cleanPlayerLaunch = true,
+        bundleAcquisition = true,
+        offlineLaunch = false,
+        bundleCache = true,
+        verifiedReleaseRights = true
     )
 
     override fun search(query: String, page: Int, pageSize: Int, year: Int?): CatalogPage {
@@ -39,6 +41,26 @@ internal class InternetArchiveProvider(
 
     fun browseHosted(page: Int, pageSize: Int): CatalogPage =
         request("", page, pageSize, year = null, hostedOnly = true)
+
+    fun inspect(identifier: String): ArchiveCompatibility {
+        require(IDENTIFIER_PATTERN.matches(identifier)) { "Invalid Internet Archive identifier" }
+        val connection = connectionFactory(URL("https://archive.org/metadata/${encodePathSegment(identifier)}")).apply {
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            instanceFollowRedirects = false
+            requestMethod = "GET"
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "Dos4All/${BuildConfig.VERSION_NAME}")
+        }
+        try {
+            if (connection.responseCode !in 200..299) {
+                throw IOException("Internet Archive metadata returned HTTP ${connection.responseCode}")
+            }
+            return ArchiveReleaseResolver.resolve(identifier, connection.inputStream.use(::readBoundedResponse))
+        } finally {
+            connection.disconnect()
+        }
+    }
 
     private fun request(query: String, page: Int, pageSize: Int, year: Int?, hostedOnly: Boolean): CatalogPage {
         require(page >= 1) { "Page must be at least 1" }
@@ -70,7 +92,7 @@ internal class InternetArchiveProvider(
         val yearClause = year?.let { " AND year:$it" }.orEmpty()
         val titleClause = if (query.isEmpty()) "" else " AND title:\"$escapedQuery\""
         val hostedClause = if (hostedOnly) " AND emulator:dosbox" else ""
-        val criteria = "collection:$MSDOS_COLLECTION AND mediatype:software" +
+        val criteria = "(collection:$MSDOS_COLLECTION OR collection:emulation) AND mediatype:software" +
             "$titleClause$yearClause$hostedClause"
         val parameters = mutableListOf(
             "q=${encode(criteria)}",

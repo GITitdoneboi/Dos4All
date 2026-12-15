@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "games": {
+    "internet-archive:textinv": {
+      "title": "Text Invaders",
+      "status": "documented",
+      "evidence": "The author's README documents left and right movement and Space to fire.",
+      "sources": [
+        "https://github.com/takumar-x/textinvaders"
+      ],
+      "controls": [
+        { "key": 263, "action": "Move left" },
+        { "key": 262, "action": "Move right" },
+        { "key": 32, "action": "Fire or start" }
+      ],
+      "recommendation": {
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "key:96": 32,
+        "key:108": 32
+      }
+    }
+  }
+}

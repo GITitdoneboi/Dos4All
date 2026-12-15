@@ -31,7 +31,8 @@ Provider research and supported interfaces are in
 | Gameplay chrome timeout | Verified on Android 15 x86_64 emulator | Toolbar and sidebar disappear after idle; the game expands with its frame aspect ratio and returns to the smaller viewport on touch. An injected Enter advanced Captain Comic while chrome was hidden. Physical controller and direct-touch accuracy across resizing remain unverified. |
 | Gamepad remapping | Partial emulator evidence | Start down/up injected via ADB reached js-dos as Enter; a dialog override was restored; physical hardware, axes and game-specific bindings remain unverified |
 | Audio, save persistence with changed files, performance | Not verified | Requires a compatible game that changes files and broader device testing |
-| Online providers and downloads | In progress | Internet Archive browsing and RGB Classic Games catalog access are online; Alien Carnage session fetch is not an offline download |
+| Internet Archive local launch | Verified on Android 15 x86_64 emulator | Text Invaders reached gameplay using an injected controller mapping; ESTLIPP displayed its flag. Only these two independently licensed, hash-pinned releases can be acquired. Online metadata checks are required and Archive-session saves are unsupported. |
+| Online providers and downloads | In progress | Archive and RGB Classic Games are online providers; their session launches are not offline-library downloads. |
 | Release APK | Not available | Current 13 MiB artifact is a debug/test APK, not suitable for release distribution |
 
 ## Optional native reference backend

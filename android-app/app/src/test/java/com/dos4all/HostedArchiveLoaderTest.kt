@@ -74,6 +74,28 @@ class HostedArchiveLoaderTest {
         }
     }
 
+    @Test
+    fun followsAllowedRedirectButRejectsUntrustedDestination() {
+        val directory = temporaryFolder.newFolder()
+        val bytes = zip("GAME.COM")
+        val redirect = FakeConnection(bytes, status = 302, location = "https://node.archive.org/game.zip")
+        val success = FakeConnection(bytes)
+        val seen = mutableListOf<String>()
+        val loader = HostedArchiveLoader(directory) { url ->
+            seen += url.toString()
+            if (seen.size == 1) redirect else success
+        }
+        assertArrayEquals(bytes, loader.load("https://archive.org/game.zip", ArchiveReleaseLoader::isArchiveUrl))
+        assertEquals(2, seen.size)
+        assertTrue(redirect.disconnected)
+        val blocked = FakeConnection(bytes, status = 302, location = "https://evil.test/game.zip")
+        assertThrows(IOException::class.java) {
+            HostedArchiveLoader(directory) { blocked }
+                .load("https://archive.org/game.zip", ArchiveReleaseLoader::isArchiveUrl)
+        }
+        assertTrue(blocked.disconnected)
+    }
+
     private fun zip(entry: String?): ByteArray {
         val output = ByteArrayOutputStream()
         ZipOutputStream(output).use { zip ->
@@ -90,12 +112,14 @@ class HostedArchiveLoaderTest {
         bytes: ByteArray,
         private val status: Int = 200,
         private val length: Long = bytes.size.toLong(),
-        private val stream: InputStream = ByteArrayInputStream(bytes)
+        private val stream: InputStream = ByteArrayInputStream(bytes),
+        private val location: String? = null
     ) : HttpURLConnection(URL("https://example.test/game.zip")) {
         var disconnected = false
         override fun getResponseCode(): Int = status
         override fun getContentLengthLong(): Long = length
         override fun getInputStream(): InputStream = stream
+        override fun getHeaderField(name: String): String? = if (name == "Location") location else null
         override fun disconnect() { disconnected = true }
         override fun usingProxy(): Boolean = false
         override fun connect() = Unit

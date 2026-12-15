@@ -127,6 +127,7 @@ let gamepadMapping = null;
 let gameControlProfile = null;
 let gameControlError = "";
 let cataloguePromise = null;
+let archiveCataloguePromise = null;
 let gamepadSettingsMode = "game";
 let gamepadSettingsFromLibrary = false;
 let launchGeneration = 0;
@@ -715,12 +716,18 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
   errorNode.hidden = true;
   try {
     try {
-      cataloguePromise ??= loadControlCatalogue(fetch, new URL("../catalogue.json", location.href));
-      const catalogue = await cataloguePromise;
+      const archive = gameId.startsWith("internet-archive:");
+      if (archive) {
+        archiveCataloguePromise ??= loadControlCatalogue(fetch, new URL("../archive-catalogue.json", location.href));
+      } else {
+        cataloguePromise ??= loadControlCatalogue(fetch, new URL("../catalogue.json", location.href));
+      }
+      const catalogue = await (archive ? archiveCataloguePromise : cataloguePromise);
       if (generation !== launchGeneration) return;
       gameControlProfile = catalogue.games[gameId] ?? null;
     } catch (error) {
       cataloguePromise = null;
+      archiveCataloguePromise = null;
       if (generation !== launchGeneration) return;
       gameControlError = `Game control profiles unavailable; using a saved mapping or global default. ${error?.message || ""}`;
       console.error("Dos4All game control catalogue failed", error);

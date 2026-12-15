@@ -89,7 +89,7 @@ export function validateControlCatalogue(catalogue) {
     throw new Error("The packaged game control catalogue is invalid.");
   }
   for (const [id, profile] of Object.entries(catalogue.games)) {
-    if (!/^classicdosgames:[^/\\\x00-\x1f]+$/.test(id) || !profile ||
+    if (!/^(classicdosgames|internet-archive):[^/\\\x00-\x1f]+$/.test(id) || !profile ||
         typeof profile.title !== "string" || !profile.title.trim() ||
         !["unknown", "documented"].includes(profile.status)) {
       throw new Error(`Invalid game control profile: ${id}.`);

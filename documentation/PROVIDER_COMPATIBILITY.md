@@ -18,9 +18,16 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
 
 ### Product implications
 
-- Internet Archive search can browse records advertising `emulator:dosbox`;
-  results open on the provider's canonical item page, not the offline player.
-  Bundle acquisition remains disabled.
+- Internet Archive records can be searched and inspected for local play.
+  Acquisition is limited to exact, hash-verified releases with independent
+  permission evidence: [Text Invaders](https://github.com/takumar-x/textinvaders)
+  and the [ESTLIPP demo](https://github.com/MartinEesmaa/EestiLipp-ASM),
+  both MIT licensed by their authors. Their Archive ZIP executables were
+  compared against the respective author releases. Other records remain
+  browsable but cannot be acquired until exact-release rights and startup
+  compatibility are verified. Unknown rights, extra drives and restricted
+  items do not fall back to a download. Archive sessions require internet for
+  metadata checks and do not yet support saved progress.
 - The user identified RGB Classic Games as their site and requested a test.
   Its published online catalog opens in a separate online WebView. The Alien
   Carnage action fetches the published ZIP for a session and uses the supplied

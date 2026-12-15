@@ -62,7 +62,7 @@ class InternetArchiveProviderTest {
         assertEquals("json", params["output"])
         assertTrue(params.containsKey("fl[]"))
         assertEquals(
-            "collection:softwarelibrary_msdos_games AND mediatype:software " +
+            "(collection:softwarelibrary_msdos_games OR collection:emulation) AND mediatype:software " +
                 "AND title:\"Game \\\"X\\\"\" AND year:1992",
             params["q"]
         )
@@ -89,21 +89,23 @@ class InternetArchiveProviderTest {
         assertFalse(page.entries[1].hostedDosPlayer)
         assertEquals("https://archive.org/details/hosted", page.entries[0].sourceUrl)
         val decodedQuery = URLDecoder.decode(requestedUrl!!.query, StandardCharsets.UTF_8.name())
-        assertTrue(decodedQuery.contains("q=collection:softwarelibrary_msdos_games AND mediatype:software AND emulator:dosbox"))
+        assertTrue(decodedQuery.contains("q=(collection:softwarelibrary_msdos_games OR collection:emulation) AND mediatype:software AND emulator:dosbox"))
         assertTrue(decodedQuery.contains("fl[]=emulator"))
     }
 
     @Test
-    fun providerDoesNotAdvertiseBundleAcquisitionOrOfflineLaunch() {
+    fun providerAdvertisesVerifiedReleaseAcquisitionButNotOfflineLaunch() {
         val provider = InternetArchiveProvider { error("Search must not run") }
 
         assertTrue(provider.capabilities.search)
         assertTrue(provider.capabilities.metadata)
         assertFalse(provider.capabilities.artwork)
         assertTrue(provider.capabilities.externalPlay)
-        assertFalse(provider.capabilities.cleanPlayerLaunch)
-        assertFalse(provider.capabilities.bundleAcquisition)
+        assertTrue(provider.capabilities.cleanPlayerLaunch)
+        assertTrue(provider.capabilities.bundleAcquisition)
         assertFalse(provider.capabilities.offlineLaunch)
+        assertTrue(provider.capabilities.bundleCache)
+        assertTrue(provider.capabilities.verifiedReleaseRights)
     }
 
     @Test
@@ -123,6 +125,9 @@ class InternetArchiveProviderTest {
             provider.search("game", page = 1, pageSize = 10)
         }
         assertTrue(error.message.orEmpty().contains("HTTP 503"))
+        assertThrows(IllegalArgumentException::class.java) { provider.inspect("../other") }
+        val metadataError = assertThrows(IOException::class.java) { provider.inspect("game") }
+        assertTrue(metadataError.message.orEmpty().contains("HTTP 503"))
     }
 
     private class FakeConnection(

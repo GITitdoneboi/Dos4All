@@ -15,8 +15,10 @@ touch controls, and save hooks have been researched and recorded in
 Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally. Internet
 Archive title/year search, paginated metadata cards, and source-page links are
-implemented; downloads remain disabled until item rights and bundle
-compatibility are verified. The home screen shows a "Play online" launcher
+implemented. Two independently rights-verified Archive releases can be cached
+and launched in the local player; other releases remain unavailable until
+their exact rights and startup compatibility are verified. Select the source
+on the home screen. The home screen also shows a "Play online" launcher
 built from RGB Classic Games' online catalog (owner-authorized test), with
 each game's site screenshot and name. Tapping a card reads that game's js-dos
 player page, fetches the published archive for the current session, and starts

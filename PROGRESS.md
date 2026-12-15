@@ -5,6 +5,46 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**Largest remaining dependency blockers (bounded investigation):** No safe
+allow-list-only improvement was found for external SoundFonts, MT-32 or MCB
+`deny`. Coverage remains 3,783 of 7,666 configurations reaching named-file
+lookup, not 3,783 working games. No further APK was installed by this
+investigation; the last delivery is the verified native-rate milestone.
+
+| Requirement | First blockers | Total source occurrences | Current boundary |
+|---|---:|---:|---|
+| `fluid.soundfont` | 740 | 1,492 | Active classic worker has no FluidSynth/SoundFont synthesizer |
+| `mcb_fault_strategy=deny` | 700 | 705 | Staging memory-fault policy is not implemented by the pinned backend |
+| `mididevice=mt32` | 655 | 694 | Active classic worker has no MT-32 synthesizer or supplied control/PCM ROM set |
+
+These are overlapping source counts, not additional compatible titles.
+All 740 first-blocking SoundFont configurations leave the MIDI device and
+MPU-401 mode unspecified; none explicitly disables MIDI. Treating their
+bank paths as unused would therefore be an unverified audio downgrade.
+All 700 first-blocking MCB configurations also request Staging video memory
+settings (`vmemsize=auto`: 697; `8`: 2; `1`: 1), so implementing MCB `deny`
+alone would not make those configurations eligible.
+
+The actual build graph compiles classic `src/gui/midi.cpp`: it selects
+platform MIDI handlers and can fall back to `Midi_none`, whose playback
+methods do nothing. The WebAssembly build has no classic FluidSynth/Munt
+handler; accepting a device name or providing a bank file does not create
+one. The tree's DOSBox-X sources include optional synthesis code, but this
+is not a validated drop-in app backend or a license to supply external banks
+or Roland ROMs. A future integration needs a reproducible offline synth
+backend and an explicitly redistributable or user-selected matching bank;
+MT-32 also needs a permitted control/PCM ROM set. Do not silently substitute
+another SoundFont, OPL, silence, or a different memory policy.
+
+Existing focused provider/staging regressions remain passing. Five focused
+compiled-translator probes separately confirmed rejection of MT-32,
+FluidSynth, a SoundFont path, an MT-32 ROM directory and MCB `deny`. Exact
+public source configurations for A-Pac (1999), 3D Bomber (1998) and 1st Chess
+Tutor (1992) were also checked and rejected at their corresponding
+requirements. These were configuration checks using an empty archive,
+not game launches; no unsupported setting was removed to force a launch.
+No bank, ROM or additional game archive was acquired or committed.
+
 **Native audio rates / MCB policy boundary:** The pinned `dosbox.cpp`
 registers 49716 Hz for both the mixer and OPL. The actual compiled
 `native/jsdos/dosbox/jsdos-mixer.cpp` reads the configured mixer rate and

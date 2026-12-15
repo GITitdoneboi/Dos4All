@@ -58,6 +58,14 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   validation also occurs at different points. Dropping the setting would
   not implement the requested policy; no repair/report/allow behavior is
   invented or silently substituted.
+- The active classic worker does not contain a FluidSynth/SoundFont or
+  MT-32 synthesizer. Its MIDI driver fallback can select a silent handler;
+  accepting `mididevice=mt32`, `mididevice=fluidsynth`, `fluid.soundfont` or
+  `mt32.romdir` would not provide the requested audio. These remain explicit
+  configuration failures, not silent music removal. A future integration
+  requires a validated offline synth and matching permitted bank/ROM data;
+  optional DOSBox-X source code is not proof of an integrated app capability.
+  No bank or ROM redistribution is assumed from provider availability.
 - eXoDOS CPU cycles accept `auto`, bare `max`, or a fixed value from 1 to
   100000. `max` retains DOSBox's adaptive maximum-cycle mode; it is not
   silently converted to `auto` or a fixed speed.

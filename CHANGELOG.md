@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep rightward game-grid navigation in the list instead of jumping to the top.
 - Add editable global gamepad defaults, per-game reset, and remove the D-pad
   Center mapping option while preserving existing per-game mappings.
 - Use the supplied artwork for the Dos4All Android launcher icon.

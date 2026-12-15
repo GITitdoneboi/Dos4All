@@ -521,6 +521,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             val play = button("Play")
             play.setOnClickListener { playGame(game) }
             card.addView(play)
+            listOf(favorite, remove, play).forEach { control ->
+                bindGridRightNavigation(localGames, card, control, card.indexOfChild(control))
+            }
             val params = GridLayout.LayoutParams(
                 GridLayout.spec(index / columns),
                 GridLayout.spec(index % columns)
@@ -798,7 +801,31 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             ellipsize = TextUtils.TruncateAt.END
         }, margin(top = 6))
         card.addView(text("▶ Play · ${game.licenseClass}", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
+        bindGridRightNavigation(classicGrid, card, card)
         return card
+    }
+
+    private fun bindGridRightNavigation(
+        grid: GridLayout,
+        card: View,
+        focusable: View,
+        targetChildIndex: Int? = null
+    ) {
+        focusable.setOnKeyListener { _, keyCode, event ->
+            if (keyCode != KeyEvent.KEYCODE_DPAD_RIGHT || event.action != KeyEvent.ACTION_DOWN) {
+                return@setOnKeyListener false
+            }
+            val index = grid.indexOfChild(card)
+            val target = rightEdgeTarget(index, grid.childCount, grid.columnCount)
+                ?: return@setOnKeyListener false
+            if (target != index) {
+                val nextCard = grid.getChildAt(target)
+                val nextFocus = if (targetChildIndex == null) nextCard
+                    else (nextCard as? ViewGroup)?.getChildAt(targetChildIndex)
+                nextFocus?.requestFocus()
+            }
+            true
+        }
     }
 
     // Artwork is fetched only for cards on or near the screen so the full grid stays light.

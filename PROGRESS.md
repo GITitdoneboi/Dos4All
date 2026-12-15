@@ -5,6 +5,51 @@ APK-generator plan. Previous verified baseline commits remain in history; the
 legacy packager and Windows GUI files have been removed from the active tree.
 The WhereQ native baseline remains available only as an optional reference.
 
+**eXoDOS startup/config audit:** Inspected all 7,666 primary `dosbox.conf`
+files in the acquired metadata snapshot. Collection-root mounts and game
+mounts without a subsequent `cd` now resolve the explicitly named executable
+inside the selected archive, while preserving rejection of host paths,
+traversal, different-game mounts and genuine ambiguity. Explicit executable
+extensions remain authoritative. Validated batch commands can retain literal
+DOS-name arguments, such as `run adentra`; absent helper programs are not
+silently skipped.
+
+The corpus identified common desktop-only SDL preferences, empty PCI
+markers, native machine modes, CPU cycle steps, DOS memory flags, mixer
+block sizes and Sound Blaster IRQs. These are now recognized conservatively;
+native game settings are preserved, while Android-managed desktop
+preferences are omitted. After the path fixes, expanding the setting
+allow-list raised configurations reaching named-file lookup from 3,479 to
+3,781. This audit used an empty game ZIP and is structural eligibility only,
+not proof that those games import or run. Foreign MCB fault policies,
+external MIDI/SoundFont/GUS assets, unsupported audio/network settings,
+dynamic cores, disk images and missing helpers still need explicit handling.
+
+For actual startup checks, four seeded random selections (`20261216`) from
+existing cached game ZIPs at or below 2 MiB were combined with three recent
+failures, yielding seven unique archives. Checksums matched the provider
+metadata. The production JVM translator and bundle writer produced six
+bundles; all six reached the following observed screens using the packaged
+emulators 8.5.3 worker in Android WebView on the Windows-hosted API 35 x86_64
+emulator (Android Emulator 37.3.10.0, SwiftShader, Vulkan disabled):
+
+| Game | Observed startup |
+|---|---|
+| $100,000 Pyramid | EGA title screen and Return prompt |
+| Advanced NetWars | Single/multiplayer selection |
+| Adventure Math | Setup menu |
+| Advantage Tennis | Language selection |
+| Adentrator | Title/menu through batch `run adentra` |
+| Cosmo's Cosmic Adventure | Episode-one Apogee/Cosmo intro |
+
+These are startup observations, not sustained gameplay, audio validation or
+physical-device verification. Adult Film Cameraman was not launched:
+its batch requires `mousechk`, which is absent from the selected archive,
+and now reports that actual missing dependency instead of the earlier
+collection-root mount rejection. Synthetic regressions cover the supported
+paths/settings and unsafe, absent or ambiguous alternatives. Downloaded
+game data and diagnostic screenshots remain outside the repository.
+
 **Aspect-corrected rendering/artwork:** A synthetic raw-frame reproduction
 confirmed that the backend advertised hardware scaling for a software surface:
 320x200 content occupied only 200 rows of a 320x240 framebuffer. A reproducible

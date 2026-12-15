@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Resolve supported eXoDOS collection/game mounts against the named startup
+  executable, including game mounts without `cd`, explicit extensions and
+  validated batch commands with literal arguments. Keep true ambiguity and
+  missing helpers explicit instead of selecting another executable.
+- Audit 7,666 eXoDOS configurations; recognize additional desktop-only SDL
+  preferences and empty PCI sections, and preserve supported native machine,
+  CPU-step, DOS-memory, mixer-block and Sound Blaster IRQ settings.
 - Accept and preserve eXoDOS `cpu.cycles=max`, supported by the packaged
   DOSBox, instead of rejecting those games before launch.
 - Fix incomplete aspect-corrected DOSBox frames by selecting the existing

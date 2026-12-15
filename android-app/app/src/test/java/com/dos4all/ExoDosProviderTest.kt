@@ -140,6 +140,148 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun resolvesGameMountWithoutCdAndCollectionRootMountWithCd() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val noCd = config.replace("@cd GAME\n", "")
+                val rootMount = config.replace("mount c .\\eXoDOS\\GAME", "mount c .\\eXoDOS\\")
+                for (startup in listOf(noCd, rootMount, config)) {
+                    val actual = ExoDosProvider.translateConfig("GAME", startup, input)
+                    assertTrue(actual.contains("mount c .\nc:\ncd \\GAME\nRUN\nexit\n"))
+                    assertFalse(actual.contains(".\\eXoDOS"))
+                }
+                for (path in listOf(".\\eXoDOS\\OTHER", ".\\eXoDOS\\..\\GAME", "C:\\Games\\GAME")) {
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig(
+                            "GAME", config.replace(".\\eXoDOS\\GAME", path), input
+                        )
+                    }
+                }
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", rootMount.replace("@cd GAME\n", ""), input)
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun preservesSupportedMachineAndMemorySettingsAndHandlesDesktopOnlyPreferences() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                for (machine in listOf("ega", "cga", "tandy", "pcjr", "svga_et4000")) {
+                    val actual = ExoDosProvider.translateConfig(
+                        "GAME", config.replace("machine=svga_s3", "machine=$machine")
+                            .replace("fullresolution=0x0", "fullresolution=desktop\npriority=higher,higher\nusescancodes=false\ntexture_renderer=auto\nautolock=true")
+                            .replace("output=openglnb", "output=opengl")
+                            .replace("cycles=5000", "cycles=5000\ncycleup=500\ncycledown=20")
+                            .replace("prebuffer=20", "prebuffer=20\nblocksize=2048")
+                            .replace("[autoexec]", "[pci]\n[sblaster]\nirq=5\n[dos]\nxms=false\nems=false\numb=false\n[autoexec]\n@echo off\ncls\necho."),
+                        input
+                    )
+                    assertTrue(actual.contains("[dosbox]\nmachine=$machine\nmemsize=16\n"))
+                    assertTrue(actual.contains("cycles=5000\ncycleup=500\ncycledown=20\n"))
+                    assertTrue(actual.contains("[mixer]\nprebuffer=20\nblocksize=2048\n"))
+                    assertTrue(actual.contains("[sblaster]\nirq=5\n"))
+                    assertTrue(actual.contains("[dos]\nxms=false\nems=false\numb=false\n"))
+                    assertFalse(actual.contains("[sdl]"))
+                    assertFalse(actual.contains("[pci]"))
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun rejectsActiveVoodooAndInvalidAdditionalPreferencesAndHardwareValues() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                for (setting in listOf(
+                    "[pci]\nvoodoo=opengl", "[sdl]\ntexture_renderer=unknown",
+                    "[mixer]\nblocksize=42", "[dos]\numb=auto", "[sblaster]\nirq=17",
+                    "[sdl]\npriority=higher garbage", "[sdl]\npriority=higher,,higher"
+                )) {
+                    val minimal = "$setting\n[autoexec]\nmount c .\\eXoDOS\\GAME\nc:\nRUN"
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", minimal, input)
+                    }
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun recognizesCommaAndWhitespaceSeparatedDesktopPriorities() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                for (priority in listOf("higher,higher", "higher higher", "higher, higher")) {
+                    val actual = ExoDosProvider.translateConfig(
+                        "GAME", config.replace("fullscreen=false", "fullscreen=false\npriority=$priority"), input
+                    )
+                    assertFalse(actual.contains("[sdl]"))
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun resolvesOnlyUniqueNamedStartupAndHonorsExplicitExtension() {
+        val ambiguousLayout = zip("RUN.EXE" to "synthetic", "GAME/RUN.EXE" to "synthetic")
+        val explicit = zip("GAME/RUN.EXE" to "synthetic", "GAME/RUN.COM" to "synthetic")
+        try {
+            ZipFile(ambiguousLayout).use { input ->
+                val error = assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", config.replace("@cd GAME\n", ""), input)
+                }
+                assertTrue(error.message!!.contains("ambiguous"))
+            }
+            ZipFile(explicit).use { input ->
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", config, input)
+                }
+                for (command in listOf("RUN.EXE", "call RUN.EXE")) {
+                    val actual = ExoDosProvider.translateConfig(
+                        "GAME", config.replace("@RUN", "@$command"), input
+                    )
+                    assertTrue(actual.contains("cd \\GAME\n$command\nexit\n"))
+                }
+            }
+        } finally {
+            ambiguousLayout.delete()
+            explicit.delete()
+        }
+    }
+
+    @Test fun validatesCalledBatchWithLiteralArgumentsInResolvedGameDirectory() {
+        val game = zip("GAME/START.BAT" to "@echo off\ncls\nRUN DATAFILE",
+            "GAME/RUN.EXE" to "synthetic")
+        val unsupported = listOf("RUN DATAFILE & del SAVE.DAT", "RUN %DATAFILE%", "RUN ..\\DATAFILE", "MISSING")
+            .map { zip("GAME/START.BAT" to it, "GAME/RUN.EXE" to "synthetic") }
+        try {
+            ZipFile(game).use { input ->
+                val startup = config.replace("@cd GAME\n", "").replace("@RUN", "@call START")
+                val actual = ExoDosProvider.translateConfig("GAME", startup, input)
+                assertTrue(actual.contains("cd \\GAME\ncall START\nexit\n"))
+            }
+            for (file in unsupported) ZipFile(file).use { input ->
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig(
+                        "GAME", config.replace("@RUN", "@call START.BAT"), input
+                    )
+                }
+            }
+        } finally {
+            game.delete()
+            unsupported.forEach(File::delete)
+        }
+    }
+
     @Test fun rejectsMissingAmbiguousUnsafeAndUnsupportedConfigurations() {
         val ambiguous = zip(
             "eXo/eXoDOS/!dos/GAME/Example (1993).bat" to "",
@@ -236,6 +378,10 @@ class ExoDosProviderTest {
             }
             ZipFile(conflicting).use { input ->
                 assertThrows(IOException::class.java) { ExoDosProvider.translateConfig("GAME", startup, input) }
+                val translated = ExoDosProvider.translateConfig(
+                    "GAME", startup.replace("call run", "call run.bat"), input
+                )
+                assertTrue(translated.contains("cd \\GAME\ncall run.bat\nexit"))
             }
             unsafe.forEach { file -> ZipFile(file).use { input ->
                 assertThrows(IOException::class.java) { ExoDosProvider.translateConfig("GAME", startup, input) }

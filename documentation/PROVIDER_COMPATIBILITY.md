@@ -19,6 +19,31 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
 
 ### Product implications
 
+- eXoDOS startup accepts `mount c .\eXoDOS\` and a matching
+  `mount c .\eXoDOS\<game>` with or without a trailing slash. The generated
+  mount stays inside the isolated bundle. Resolve only the configured program
+  in the configured directory or the matching mounted-game layout; do not
+  search the archive for an arbitrary executable. An explicit `.exe`, `.com`
+  or `.bat` extension is authoritative; a bare name must be unique.
+  `CALL` may name those executable types. Validated batch executables may
+  have literal DOS-name arguments, but not shell operators, environment
+  expansion, traversal or missing external helpers.
+- Additional eXoDOS settings preserve native CGA/EGA/Tandy/PCjr and supported
+  SVGA modes, CPU cycle-step values, XMS/EMS/UMB booleans, mixer block sizes
+  and Sound Blaster IRQs. Recognized desktop SDL resolution, renderer,
+  fullscreen, input-lock/scancode and priority preferences are omitted:
+  Android/js-dos manages those desktop concerns. Empty `[pci]` markers
+  require no translation; actual Voodoo settings are still rejected.
+  Startup `echo off`, `echo.` and `cls` are accepted before the program.
+- A structural audit inspected all 7,666 primary configs in the acquired
+  metadata snapshot. After the mount fixes, the expanded setting allow-list
+  increased configs reaching named executable lookup from 3,479 to 3,781.
+  This used an empty game archive: it measures config eligibility, not
+  successful imports or game compatibility. Remaining blockers include
+  foreign `mcb_fault_strategy`, external MIDI/SoundFont/GUS requirements,
+  unsupported audio settings, dynamic CPU cores, network startup, disk
+  images and unavailable helpers. Actual sampled startup observations are
+  recorded in `PROGRESS.md`.
 - eXoDOS CPU cycles accept `auto`, bare `max`, or a fixed value from 1 to
   100000. `max` retains DOSBox's adaptive maximum-cycle mode; it is not
   silently converted to `auto` or a fixed speed.

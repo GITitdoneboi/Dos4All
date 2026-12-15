@@ -28,6 +28,8 @@ bindings may control another.
 Abuse has a partial movement-only profile from the provider description.
 The Micro Machines demo profile uses the provider's keyboard description;
 the release's in-game help has not been independently checked.
+Robbo, Alpha Man and Aspetra recommendations draw on their original release
+instructions; note Robbo's Escape key restarts the level at a cost of a life.
 Recommendations can be incomplete and game settings can change bindings:
 read each profile's evidence. SkyRoads has only an unsourced secondary account,
 so it remains unknown. Other entries have no source-backed recommendation.

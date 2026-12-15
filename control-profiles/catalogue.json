@@ -141,6 +141,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Adventure_Fun-Pak.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Adventure_Fun-Pak.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -153,6 +159,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Adventure_Math.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Adventure_Math.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -281,15 +293,70 @@
     },
     "classicdosgames:robbo": {
       "title": "Adventures of Robbo",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Adventures_of_Robbo.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/chaosworks/robbo.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/chaosworks/robbo.zip",
+          "document": "README.TXT",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release readme documents arrows to move and Space then an arrow to fire in that direction; Space also starts the game. The suggested A button sends Space. Escape restarts the level and costs a life.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Adventures_of_Robbo.html",
+        "https://www.classicdosgames.com/files/games/chaosworks/robbo.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 32,
+          "action": "Start / fire with direction"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 32
+      }
     },
     "classicdosgames:ta_demo": {
       "title": "Alien Breed: Tower Assault",
@@ -300,6 +367,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Alien_Breed%3A_Tower_Assault.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/team17/ta_demo.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -331,6 +404,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Alien_Force.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/robertepps/aforce.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -343,6 +422,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Alien_Rampage.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Alien_Rampage.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -355,6 +440,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Alive_Sharks.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/alive/sharks12.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -367,6 +458,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Alone_in_the_Dark.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Alone_in_the_Dark.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -379,20 +476,81 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Alone_in_the_Dark_2.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/atari/alonedk2.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
     "classicdosgames:alpman11": {
       "title": "Alpha Man",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Alpha_Man.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/alpman11.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/soleau/alpman11.zip",
+          "document": "ALPHAMAN.DOC",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The v1.1 release documentation gives arrows for movement and T to take back the last move. Other menu and puzzle actions still need a keyboard.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Alpha_Man.html",
+        "https://www.classicdosgames.com/files/games/soleau/alpman11.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 84,
+          "action": "Take back last move"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:97": 84
+      }
     },
     "classicdosgames:demrayus": {
       "title": "Amazing Learning Games With Rayman",
@@ -403,6 +561,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Amazing_Learning_Games_With_Rayman.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Amazing_Learning_Games_With_Rayman.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -415,6 +579,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Ancients.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/farrware/anc1s.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -427,6 +597,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Animal_Quest.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Animal_Quest.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -439,6 +615,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Ant_Run.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/soleau/antrun30.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -451,6 +633,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Aquanoid.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/heineke_finger/aquan135.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -463,6 +651,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Arcade_Volleyball.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/compute/av.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -475,6 +669,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Arctic_Adventure.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/microfx/aa_freew.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -487,6 +687,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Arcy_2.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/caps/1arcy.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -499,20 +705,86 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Argo_Checkers.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/argo/achkv12.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
     "classicdosgames:aspetra": {
       "title": "Aspetra",
-      "status": "unknown",
+      "status": "documented",
       "research": [
         {
           "date": "2026-12-15",
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Aspetra.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/zonarware/aspetra.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "read release-bundled documentation",
+          "source": "https://www.classicdosgames.com/files/games/zonarware/aspetra.zip",
+          "document": "ASPETRA.TXT",
+          "result": "Read the documented controls; mapping covers only actions described in evidence."
         }
-      ]
+      ],
+      "evidence": "The release manual describes arrows for movement and cursors, Space or Enter for actions and selection, and Escape for menus and cancellation.",
+      "sources": [
+        "https://www.classicdosgames.com/game/Aspetra.html",
+        "https://www.classicdosgames.com/files/games/zonarware/aspetra.zip"
+      ],
+      "controls": [
+        {
+          "key": 265,
+          "action": "Up"
+        },
+        {
+          "key": 264,
+          "action": "Down"
+        },
+        {
+          "key": 263,
+          "action": "Left"
+        },
+        {
+          "key": 262,
+          "action": "Right"
+        },
+        {
+          "key": 32,
+          "action": "Interact / select"
+        },
+        {
+          "key": 256,
+          "action": "Menu / cancel"
+        }
+      ],
+      "recommendation": {
+        "key:19": 265,
+        "key:20": 264,
+        "key:21": 263,
+        "key:22": 262,
+        "axis:lx-": 263,
+        "axis:lx+": 262,
+        "axis:ly-": 265,
+        "axis:ly+": 264,
+        "axis:hx-": 263,
+        "axis:hx+": 262,
+        "axis:hy-": 265,
+        "axis:hy+": 264,
+        "key:96": 32,
+        "key:97": 256
+      }
     },
     "classicdosgames:a3dsw100": {
       "title": "Astro3D",
@@ -523,6 +795,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Astro3D.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "check provider archive link",
+          "source": "https://www.classicdosgames.com/game/Astro3D.html",
+          "result": "No exact-ID ZIP link identified on provider page; release documentation not checked."
         }
       ]
     },
@@ -535,6 +813,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/AstroFire.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/ort/af_full.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -547,6 +831,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Atomic_Tetris.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/jaredtarbell/atomtet.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -559,6 +849,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Attaxx.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/millennium/attaxx.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },
@@ -571,6 +867,12 @@
           "method": "provider-page keyword screening",
           "source": "https://www.classicdosgames.com/game/Axia.html",
           "result": "Screened provider page for control-related terms; other documentation was not exhaustively searched."
+        },
+        {
+          "date": "2026-12-15",
+          "method": "inspect release archive listing and document keyword matches",
+          "source": "https://www.classicdosgames.com/files/games/dungeondwellers/axia-w95.zip",
+          "result": "Outer archive listing inspected; text-document keyword matches screened, but individual files and in-game help were not exhaustively read."
         }
       ]
     },

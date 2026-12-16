@@ -12,7 +12,7 @@ internal object JsDosBundleWriter {
     const val CONFIG_PATH = ".jsdos/dosbox.conf"
     private const val MAX_UNCOMPRESSED_BYTES = 256L * 1024 * 1024
 
-    fun write(source: InputStream, dosboxConf: String, output: OutputStream, bank: SoundFontStore.Bank? = null, stripSelectedBank: Boolean = false, maxUncompressedBytes: Long = MAX_UNCOMPRESSED_BYTES, preserveConfiguration: Boolean = false, isCancelled: () -> Boolean = { false }) {
+    fun write(source: InputStream, dosboxConf: String, output: OutputStream, bank: SoundFontStore.Bank? = null, stripSelectedBank: Boolean = false, maxUncompressedBytes: Long = MAX_UNCOMPRESSED_BYTES, preserveConfiguration: Boolean = false, isCancelled: () -> Boolean = { false }, mt32: Mt32RomStore.Pair? = null) {
         val configuration = if (preserveConfiguration) dosboxConf else dosboxConf.trim()
         if (configuration.isBlank() || configuration.indexOf('\u0000') >= 0) {
             throw IOException("The startup configuration is missing or invalid.")
@@ -40,6 +40,7 @@ internal object JsDosBundleWriter {
                 val name = normalizedPath(entry.name)
                 if (name == CONFIG_PATH) continue
                 if ((bank != null || stripSelectedBank) && name.equals(SoundFontStore.SESSION_PATH, true)) continue
+                if ((mt32 != null || stripSelectedBank) && Mt32RomStore.Kind.entries.any { name.equals(it.sessionPath, true) }) continue
                 if (!seen.add(name)) {
                     throw IOException("The archive contains a duplicate file.")
                 }
@@ -65,6 +66,14 @@ internal object JsDosBundleWriter {
             destination.putNextEntry(ZipEntry(SoundFontStore.SESSION_PATH).apply { time = 0 })
             bank.open().use { copyLimited(it, destination, SoundFontStore.MAX_BYTES, isCancelled) }
             destination.closeEntry()
+        }
+        if (mt32 != null) {
+            for ((kind, file) in listOf(Mt32RomStore.Kind.CONTROL to mt32.control, Mt32RomStore.Kind.PCM to mt32.pcm)) {
+                writeParents(kind.sessionPath)
+                destination.putNextEntry(ZipEntry(kind.sessionPath).apply { time = 0 })
+                file.inputStream().use { copyLimited(it, destination, Mt32RomStore.MAX_BYTES, isCancelled) }
+                destination.closeEntry()
+            }
         }
         checkCancelled(isCancelled)
         destination.finish()

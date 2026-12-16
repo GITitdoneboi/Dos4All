@@ -84,18 +84,22 @@ if ($changes.TrimEnd() -ne $withFluid) {
     if ($LASTEXITCODE -ne 0) { throw 'Applying the FluidSynth patch failed.' }
 }
 Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-midi.cpp') (Join-Path $source 'native\jsdos\dosbox\dos4all-midi.cpp') -Force
+Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-mt32.cpp') (Join-Path $source 'native\jsdos\dosbox\dos4all-mt32.cpp') -Force
 Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-dosbox.cpp') (Join-Path $source 'native\jsdos\dosbox\dos4all-dosbox.cpp') -Force
 & (Join-Path $PSScriptRoot 'Build-FluidSynth.ps1')
 if (-not $?) { throw 'Building the pinned FluidSynth dependency failed.' }
+& (Join-Path $PSScriptRoot 'Build-Munt.ps1')
+if (-not $?) { throw 'Building the pinned Munt dependency failed.' }
 $fluidSource = Join-Path $root 'build\fluidsynth-2.6.4'
 $fluidBuild = Join-Path $root 'build\fluidsynth-wasm'
+$muntBuild = Join-Path $root 'build\munt-wasm'
 
 Push-Location $source
 try {
     & corepack yarn install --frozen-lockfile --non-interactive
     if ($LASTEXITCODE -ne 0) { throw 'Installing pinned emulator build dependencies failed.' }
     & emcmake cmake -S . -B build\wasm -G Ninja -DCMAKE_BUILD_TYPE=Release -DDOSBOX_DEBUG=OFF `
-        "-DDOS4ALL_FLUID_SOURCE=$fluidSource" "-DDOS4ALL_FLUID_BUILD=$fluidBuild"
+        "-DDOS4ALL_FLUID_SOURCE=$fluidSource" "-DDOS4ALL_FLUID_BUILD=$fluidBuild" "-DDOS4ALL_MUNT_BUILD=$muntBuild"
     if ($LASTEXITCODE -ne 0) { throw 'Configuring the emulator WebAssembly build failed.' }
     & cmake --build build\wasm --target wdosbox --parallel 4
     if ($LASTEXITCODE -ne 0) { throw 'Building the emulator WebAssembly worker failed.' }

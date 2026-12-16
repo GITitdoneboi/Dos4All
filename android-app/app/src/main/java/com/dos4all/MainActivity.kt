@@ -87,6 +87,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var bundleDirectory: File
     private lateinit var soundFonts: SoundFontStore
     private var soundFontPickerGameId: String? = null
+    private lateinit var mt32Roms: Mt32RomStore
+    private var mt32PickerKind: Mt32RomStore.Kind? = null
     private var stagedLocalUrl: String? = null
     private lateinit var archiveQuery: EditText
     private lateinit var archiveMinYear: SeekBar
@@ -172,7 +174,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         super.onCreate(savedInstanceState)
         library = LocalGameLibrary(this)
         soundFonts = SoundFontStore(File(filesDir, "soundfonts"))
+        mt32Roms = Mt32RomStore(File(filesDir, "mt32-roms"))
         soundFontPickerGameId = savedInstanceState?.getString("soundFontPickerGameId")
+        mt32PickerKind = savedInstanceState?.getString("mt32PickerKind")?.let { name ->
+            Mt32RomStore.Kind.entries.firstOrNull { it.name == name }
+        }
         installedGames = InstalledGameLibrary(this)
         exoProvider = ExoDosProvider(cacheDir)
         installedDirectory = File(filesDir, "installed-games").apply {
@@ -211,6 +217,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("soundFontPickerGameId", soundFontPickerGameId)
+        outState.putString("mt32PickerKind", mt32PickerKind?.name)
         super.onSaveInstanceState(outState)
     }
 
@@ -263,8 +270,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             if (playerReady) openDefaultGamepadSettings()
         }
         val midiDefaults = button("MIDI").apply {
-            contentDescription = "Default MIDI SoundFont"
-            setOnClickListener { soundFontSettings(SoundFontStore.DEFAULT_ID, "MIDI games") }
+            contentDescription = "MIDI audio settings"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity).setTitle("MIDI audio")
+                    .setItems(arrayOf("General MIDI SoundFont", "MT-32 ROMs")) { _, which ->
+                        if (which == 0) soundFontSettings(SoundFontStore.DEFAULT_ID, "MIDI games")
+                        else mt32Settings()
+                    }.show()
+            }
         }
         header.addView(midiDefaults, LinearLayout.LayoutParams(dp(88), dp(48)).apply {
             setMargins(0, 0, dp(6), 0)
@@ -1096,6 +1109,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     val prepared = exoProvider.prepareToFile(
                         index, entry, soundFonts.get(entry.id) != null ||
                             soundFonts.get(SoundFontStore.DEFAULT_ID) != null, approve, progress, cancelled,
+                        mt32Roms.pair() != null,
                         { approveBuiltInAudio(entry.title, cancelled) }
                     )
                     ProviderPackage(prepared.file, prepared.configuration)
@@ -1118,6 +1132,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             try {
                 var lastUpdate = 0L
                 val candidateBank = soundFonts.get(entry.id) ?: soundFonts.get(SoundFontStore.DEFAULT_ID)
+                val mt32 = mt32Roms.pair()
                 val cancelled = { generation != hostedLoadGeneration || activityDestroyed }
                 val prepared = exoProvider.prepareToFile(
                     index, entry, candidateBank != null,
@@ -1132,21 +1147,22 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                                 }
                             }
                         }
-                    }, cancelled, { approveBuiltInAudio(entry.title, cancelled) }
+                    }, cancelled, mt32 != null, { approveBuiltInAudio(entry.title, cancelled) }
                 )
                 val bank = soundFonts.forConfiguration(entry.id, prepared.configuration)
                 val sessionBank = bank.takeUnless {
                     prepared.configuration.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE)
                 }
                 val staged = SessionBundleStaging(sessionDirectory).stage(
-                    prepared.file, prepared.configuration, "session-$generation.jsdos", sessionBank, cancelled
+                    prepared.file, prepared.configuration, "session-$generation.jsdos", sessionBank, cancelled, mt32
                 )
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != hostedLoadGeneration) return@runOnUiThread
                     try {
                         activityState.recordLaunch(entry.id)
                         launchStagedSession(ProviderSession(
-                            entry.id, entry.title, "eXoDOS · Internet Archive", staged, prepared.configuration, sessionBank != null
+                            entry.id, entry.title, "eXoDOS · Internet Archive", staged, prepared.configuration,
+                            sessionBank != null || mt32 != null && Mt32Configuration.requests(prepared.configuration)
                         ))
                     } catch (error: Exception) {
                         returnToLibrary()
@@ -1520,18 +1536,20 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     }, cancelled
                 )
                 val bank = soundFonts.forConfiguration("internet-archive:${release.identifier}", release.dosboxConf)
+                val mt32 = mt32Roms.pair().takeIf { Mt32Configuration.requests(release.dosboxConf) }
                 val staged = SessionBundleStaging(sessionDirectory).stage(
                     file,
                     release.dosboxConf,
                     "session-$generation.jsdos",
                     bank,
-                    cancelled
+                    cancelled,
+                    mt32
                 )
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
                         launchStagedSession(ProviderSession(
                             "internet-archive:${release.identifier}",
-                            entry.title, "Internet Archive", staged, release.dosboxConf, bank != null
+                            entry.title, "Internet Archive", staged, release.dosboxConf, bank != null || mt32 != null
                         ))
                     }
                 }
@@ -1586,11 +1604,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val embeddedBank = explicitBank == null && staging.hasEmbeddedSoundFont(file, configuration)
                 val bank = explicitBank ?: if (embeddedBank) null
                     else soundFonts.forConfiguration(id, configuration)
-                val url = if (bank != null) {
-                    val staged = staging.stageExisting(file, "session-$generation.jsdos", bank)
+                val mt32 = if (Mt32Configuration.requests(configuration)) mt32Roms.pair() else null
+                val url = if (bank != null || mt32 != null) {
+                    val staged = staging.stageExisting(file, "session-$generation.jsdos", bank, mt32)
                     "https://appassets.androidplatform.net/sessions/${Uri.encode(staged.name)}"
                 } else {
-                    SoundFontConfiguration.apply(configuration, false, embeddedBank)
+                    if (Mt32Configuration.requests(configuration)) Mt32Configuration.apply(configuration, false)
+                    else SoundFontConfiguration.apply(configuration, false, embeddedBank)
                     null
                 }
                 runOnUiThread {
@@ -2101,14 +2121,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 timing("archive-downloaded ${file.length()} bytes")
                 try {
                     val bank = soundFonts.forConfiguration("classicdosgames:${game.id}", launch.dosboxConf)
+                    val mt32 = mt32Roms.pair().takeIf { Mt32Configuration.requests(launch.dosboxConf) }
                     val staged = SessionBundleStaging(sessionDirectory).stage(
-                        file, launch.dosboxConf, "session-$generation.jsdos", bank, cancelled
+                        file, launch.dosboxConf, "session-$generation.jsdos", bank, cancelled, mt32
                     )
                     runOnUiThread {
                         if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
                             launchStagedSession(ProviderSession(
                                 "classicdosgames:${game.id}", game.title, "RGB Classic Games",
-                                staged, launch.dosboxConf, bank != null
+                                staged, launch.dosboxConf, bank != null || mt32 != null
                             ))
                         }
                     }
@@ -2448,6 +2469,42 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         startActivityForResult(intent, REQUEST_IMPORT)
     }
 
+    private fun mt32Settings() {
+        if (soundFontImportBusy()) return
+        val control = if (mt32Roms.has(Mt32RomStore.Kind.CONTROL)) "selected" else "not selected"
+        val pcm = if (mt32Roms.has(Mt32RomStore.Kind.PCM)) "selected" else "not selected"
+        AlertDialog.Builder(this).setTitle("MT-32 ROMs")
+            .setItems(arrayOf("Choose control ROM ($control)", "Choose PCM ROM ($pcm)",
+                "Remove control ROM", "Remove PCM ROM")) { _, which ->
+                val kind = if (which == 0 || which == 2) Mt32RomStore.Kind.CONTROL else Mt32RomStore.Kind.PCM
+                if (which < 2) {
+                    mt32PickerKind = kind
+                    try {
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }, REQUEST_MT32_ROM)
+                    } catch (error: ActivityNotFoundException) {
+                        mt32PickerKind = null
+                        showError("Could not open document picker", error)
+                    }
+                } else {
+                    try { mt32Roms.remove(kind) } catch (error: IOException) {
+                        showError("Could not remove MT-32 ROM", error)
+                    }
+                }
+            }
+            .setNeutralButton("Info") { _, _ ->
+                AlertDialog.Builder(this).setMessage(
+                    "Experimental: choose your own compatible full MT-32 control and PCM ROMs. " +
+                        "No ROMs are included. Munt checks them when a game starts. " +
+                        "Audio output and device performance have not yet been verified."
+                ).setPositiveButton("OK", null).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun soundFontSettings(id: String, title: String) {
         if (soundFontImportBusy()) return
         val bank = try {
@@ -2489,6 +2546,35 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     @Deprecated("Handled for the Android document picker")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_MT32_ROM) {
+            val kind = mt32PickerKind
+            mt32PickerKind = null
+            val uri = data?.data
+            if (resultCode == RESULT_OK && kind != null && uri != null) {
+                soundFontImportInProgress = true
+                Thread({
+                    try {
+                        val input = contentResolver.openInputStream(uri)
+                            ?: throw IOException("Could not open the selected file.")
+                        mt32Roms.select(kind, input)
+                        runOnUiThread {
+                            soundFontImportInProgress = false
+                            if (!isFinishing && !isDestroyed) {
+                                AlertDialog.Builder(this).setMessage(
+                                    "ROM selected. Munt will check its identity and compatibility when a game starts."
+                                ).setPositiveButton("OK", null).show()
+                            }
+                        }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            soundFontImportInProgress = false
+                            if (!isFinishing && !isDestroyed) showError("Could not select MT-32 ROM", error)
+                        }
+                    }
+                }, "dos4all-mt32-rom").start()
+            }
+            return
+        }
         if (requestCode == REQUEST_SOUNDFONT) {
             val id = soundFontPickerGameId
             soundFontPickerGameId = null
@@ -2525,7 +2611,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun soundFontImportBusy(): Boolean {
         if (!soundFontImportInProgress) return false
-        AlertDialog.Builder(this).setMessage("The selected SoundFont is still being copied. Please wait.")
+        AlertDialog.Builder(this).setMessage("The selected MIDI file is still being copied. Please wait.")
             .setPositiveButton("OK", null).show()
         return true
     }
@@ -2845,6 +2931,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
         private const val REQUEST_IMPORT = 41
         private const val REQUEST_SOUNDFONT = 42
+        private const val REQUEST_MT32_ROM = 43
         private const val ARCHIVE_PAGE_SIZE = 100
         private const val TIMING_TAG = "Dos4AllTiming"
         private const val PREFERENCES = "dos4all-online"

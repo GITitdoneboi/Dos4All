@@ -17,7 +17,8 @@ builds with the pinned js-dos 8.5.4 WebView runtime packaged locally.
 Use **Browse Online** for provider catalogues and **Local Installs** for
 downloaded games and imported bundles. Local launches do not fetch provider
 metadata. The header's **Gamepad** button opens default mappings. **MIDI** selects
-a user-supplied default SF2 for games requesting MIDI; game-specific selections
+a user-supplied default SF2 or a full MT-32 control and PCM ROM pair;
+game-specific SoundFont selections
 take priority. Imported bundles with an explicit FluidSynth device and embedded
 SF2 can use that bank without overriding their configuration. Local cards
 keep **Play** prominent; **Manage** contains favorites and removal (which keeps
@@ -32,7 +33,11 @@ dialog action. Per-game SoundFont settings remain in library management, not lau
 eXoDOS single-track MODE1 CUE/ISO CD mounts retain their image-backed startup.
 Image paths, directory extents and startup batches are validated; unsupported
 disc layouts report an error rather than silently changing launch commands.
-For eXoDOS configurations selecting MT-32 or requesting an unavailable SF2,
+The experimental Munt MT-32 backend uses a user-supplied matching ROM pair;
+no ROMs are included. Unsupported MT-32 options are reported instead of
+silently changed. ROM identity is checked when launching; real ROM audio and
+device performance have not yet been verified.
+For eXoDOS configurations selecting MT-32 without a selected ROM pair, or requesting an unavailable SF2,
 an explicit **Use AdLib**
 warning selects an AdLib (OPL2) fallback and disables MIDI, retaining Sound Blaster
 and speaker audio. Select AdLib in the game's own setup where supported;

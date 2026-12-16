@@ -59,7 +59,7 @@ index 32d6347..6752014 100644
 @@ -872,0 +904 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +                this.persistSockdrivesReject = reject;
 diff --git a/targets/dosbox.cmake b/targets/dosbox.cmake
-index a8cd836..ad1bc85 100644
+index a8cd836..4d151d3 100644
 --- a/targets/dosbox.cmake
 +++ b/targets/dosbox.cmake
 @@ -23 +23 @@ set(SOURCES_CORE_CXX11
@@ -68,11 +68,16 @@ index a8cd836..ad1bc85 100644
 @@ -85 +85 @@ set(SOURCES_CORE_CXX03
 -        "${NATIVE_DIR}/dosbox/src/gui/midi.cpp"
 +        "${NATIVE_DIR}/jsdos/dosbox/dos4all-midi.cpp"
-@@ -185,0 +186,7 @@ if (${EMSCRIPTEN})
+@@ -185,0 +186,12 @@ if (${EMSCRIPTEN})
 +    if (NOT EXISTS "${DOS4ALL_FLUID_BUILD}/src/libfluidsynth.a")
 +        message(FATAL_ERROR "Build the pinned offline FluidSynth library first")
 +    endif()
++    if (NOT EXISTS "${DOS4ALL_MUNT_BUILD}/libmt32emu.a")
++        message(FATAL_ERROR "Build the pinned offline libmt32emu library first")
++    endif()
 +    target_include_directories(libdosbox-core PUBLIC
-+        "${DOS4ALL_FLUID_SOURCE}/include" "${DOS4ALL_FLUID_BUILD}/include")
++        "${DOS4ALL_FLUID_SOURCE}/include" "${DOS4ALL_FLUID_BUILD}/include"
++        "${DOS4ALL_MUNT_BUILD}/include")
 +    target_link_libraries(wdosbox "${DOS4ALL_FLUID_BUILD}/src/libfluidsynth.a")
++    target_link_libraries(wdosbox "${DOS4ALL_MUNT_BUILD}/libmt32emu.a")
 +

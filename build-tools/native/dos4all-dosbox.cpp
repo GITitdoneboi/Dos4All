@@ -28,7 +28,7 @@ void DOSBOX_Init(void) {
     control->GetSection("dosbox")->AddInitFunction(&DOS4All_Programs);
     Section_prop *section = static_cast<Section_prop *>(control->GetSection("midi"));
     const char *devices[] = {"default", "win32", "alsa", "oss", "coreaudio",
-                            "coremidi", "none", "fluidsynth", 0};
+                            "coremidi", "none", "fluidsynth", "mt32", 0};
     for (int i = 0; section->Get_prop(i); ++i) {
         if (section->Get_prop(i)->propname == "mididevice") {
             section->Get_prop(i)->Set_values(devices);

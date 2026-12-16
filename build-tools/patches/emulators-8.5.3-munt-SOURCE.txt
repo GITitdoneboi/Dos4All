@@ -1,0 +1,26 @@
+Dos4All MT-32 integration
+
+The DOSBox worker statically links Munt libmt32emu from official Munt tag
+munt_2_8_4, commit f5b968c4faf180c7e687346a4e0ad426eee5f2af:
+https://github.com/munt/munt
+The library identifies itself as version 2.8.6. Its source is distributed
+under LGPL-2.1-or-later; both LGPL and GPL license texts are included.
+For this GPL-2.0-or-later worker distribution, the LGPL-2.1 section 3
+option is exercised for libmt32emu, making the corresponding library source
+available under GPL-2.0 as well.
+The SHA-1 implementation by Micael Hildenborg has separate BSD terms;
+its copyright notice, conditions and disclaimer are included in
+Munt-SHA1-NOTICE.txt.
+
+The adapter, integration patch, and complete rebuild scripts are in:
+https://github.com/GITitdoneboi/Dos4Android
+build-tools/native/dos4all-mt32.cpp
+build-tools/native/dos4all-midi.cpp
+build-tools/native/dos4all-dosbox.cpp
+build-tools/patches/emulators-8.5.3-fluidsynth.patch
+build-tools/Build-Munt.ps1
+build-tools/Build-EmulatorsAudio.ps1
+build-tools/Build-JsDosRuntime.ps1
+
+Activate Emscripten 5.0.2 and run Build-JsDosRuntime.ps1 to rebuild and
+relink the worker. No MT-32 control ROM or PCM ROM is distributed.

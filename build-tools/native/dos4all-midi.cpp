@@ -106,3 +106,5 @@ public:
 };
 
 static MidiHandler_soundfont soundfont_handler;
+
+#include "dos4all-mt32.cpp"

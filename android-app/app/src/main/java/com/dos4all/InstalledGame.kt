@@ -260,8 +260,8 @@ internal class SessionBundleStaging(private val directory: File) {
         stageInput(ByteArrayInputStream(zip), dosboxConf, fileName, bank, 256L * 1024 * 1024)
 
     fun stage(zip: File, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank? = null,
-              isCancelled: () -> Boolean = { false }): File =
-        zip.inputStream().use { stageInput(it, dosboxConf, fileName, bank, 256L * 1024 * 1024, isCancelled) }
+              isCancelled: () -> Boolean = { false }, mt32: Mt32RomStore.Pair? = null): File =
+        zip.inputStream().use { stageInput(it, dosboxConf, fileName, bank, 256L * 1024 * 1024, isCancelled, mt32) }
 
     fun readConfiguration(source: File): String =
         ZipFile(source).use { zip ->
@@ -312,13 +312,13 @@ internal class SessionBundleStaging(private val directory: File) {
         }
     }
 
-    fun stageExisting(source: File, fileName: String, bank: SoundFontStore.Bank?): File {
+    fun stageExisting(source: File, fileName: String, bank: SoundFontStore.Bank?, mt32: Mt32RomStore.Pair? = null): File {
         val configuration = readConfiguration(source)
-        return stageInput(source.inputStream(), configuration, fileName, bank, 2L * 1024 * 1024 * 1024)
+        return stageInput(source.inputStream(), configuration, fileName, bank, 2L * 1024 * 1024 * 1024, mt32 = mt32)
     }
 
     private fun stageInput(source: java.io.InputStream, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank?, maxBytes: Long,
-                           isCancelled: () -> Boolean = { false }): File {
+                           isCancelled: () -> Boolean = { false }, mt32: Mt32RomStore.Pair? = null): File {
         if (!fileName.matches(Regex("^[a-z0-9-]{1,64}\\.jsdos$"))) {
             throw IOException("The session bundle name is invalid.")
         }
@@ -328,12 +328,17 @@ internal class SessionBundleStaging(private val directory: File) {
         val target = File(directory, fileName)
         val partial = File(directory, "$fileName.partial")
         partial.delete()
-        val selectedBank = bank.takeUnless { dosboxConf.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE) }
+        val requestsMt32 = Mt32Configuration.requests(dosboxConf)
+        val selectedBank = bank.takeUnless { requestsMt32 || dosboxConf.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE) }
+        val selectedMt32 = mt32.takeIf { requestsMt32 }
+        val configuration = if (requestsMt32) Mt32Configuration.apply(dosboxConf, selectedMt32 != null)
+            else SoundFontConfiguration.apply(dosboxConf, selectedBank != null)
         try {
             source.use { input ->
                 FileOutputStream(partial).use { output ->
-                    JsDosBundleWriter.write(input, SoundFontConfiguration.apply(dosboxConf, selectedBank != null), output, selectedBank,
-                        maxUncompressedBytes = maxBytes, preserveConfiguration = selectedBank != null, isCancelled = isCancelled)
+                    JsDosBundleWriter.write(input, configuration, output, selectedBank,
+                        maxUncompressedBytes = maxBytes, preserveConfiguration = selectedBank != null || selectedMt32 != null,
+                        isCancelled = isCancelled, mt32 = selectedMt32)
                     output.fd.sync()
                 }
             }

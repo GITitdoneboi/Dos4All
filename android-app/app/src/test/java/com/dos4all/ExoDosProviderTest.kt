@@ -427,6 +427,26 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun selectedMt32PreservesRequestedMidiAndRejectsUnsupportedSettings() {
+        val original = config.replace("[autoexec]",
+            "[midi]\nmididevice=mt32\nmpu401=intelligent\nfluid.soundfont=.\\mt32\\SoundCanvas.sf2\n" +
+                "mt32.romdir=.\\mt32\n[mt32]\nromdir=.\\mt32\n[autoexec]")
+        val prepared = ExoDosConfig.prepareAudio(original, selectedMt32 = true) {
+            throw AssertionError("Selected MT-32 ROMs requested AdLib fallback")
+        }
+        ZipFile(zip("GAME/RUN.EXE" to "synthetic")).use { input ->
+            val translated = ExoDosConfig.translate("GAME", prepared, input, selectedMt32 = true)
+            assertTrue(translated.contains("mididevice=mt32"))
+            assertTrue(translated.contains("mpu401=intelligent"))
+            assertTrue(translated.contains("# Inactive FluidSynth setting:"))
+            assertFalse(translated.contains("mididevice=none"))
+            assertTrue(translated.endsWith("cd \\GAME\nRUN\nexit\n"))
+        }
+        assertThrows(IOException::class.java) {
+            ExoDosConfig.prepareAudio(original.replace("[mt32]", "[mt32]\nreverb=off"), selectedMt32 = true) { true }
+        }
+    }
+
     @Test fun inactiveMt32RomSettingsDoNotRequireRomsOrChangeSelectedMidiDevice() {
         val original = config.replace("[autoexec]",
             "[midi]\nmididevice=fluidsynth\n[mt32]\nromdir=.\\mt32\n[autoexec]")

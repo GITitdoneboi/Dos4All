@@ -138,16 +138,17 @@ internal class ExoDosProvider(private val cacheDir: File) {
         approveLargeDownload: (HostedArchiveLoader.LargeDownloadWarning) -> Boolean,
         progress: (Long, Long) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false },
+        selectedMt32: Boolean = false,
         approveBuiltInAudio: () -> Boolean = { false }
     ): ExoDosPreparedFile {
         if (selected !in index.entries) throw IOException("The selected eXoDOS file is not in this index.")
         selected.unavailable?.let { throw IOException(it) }
         val config = findConfiguration(metadataZip(index.metadataArchive), selected.title)
-        val configuration = ExoDosConfig.prepareAudio(config.second, selectedSoundFont, approveBuiltInAudio)
+        val configuration = ExoDosConfig.prepareAudio(config.second, selectedSoundFont, selectedMt32, approveBuiltInAudio)
         val release = ArchiveRelease("exodos-full", selected.fileName, selected.sha1, "", SOURCE_URL,
             selected.size.takeIf { it > 0 })
         val file = ArchiveReleaseLoader(cacheDir).loadToFile(release, approveLargeDownload, progress, isCancelled)
-        val translated = ZipFile(file).use { translateConfig(config.first, configuration, it, selectedSoundFont) }.let {
+        val translated = ZipFile(file).use { ExoDosConfig.translate(config.first, configuration, it, selectedSoundFont, selectedMt32) }.let {
             if (configuration.startsWith(com.dos4all.SoundFontConfiguration.ADLIB_FALLBACK_NOTICE)) {
                 "${com.dos4all.SoundFontConfiguration.ADLIB_FALLBACK_NOTICE}\n$it"
             } else it

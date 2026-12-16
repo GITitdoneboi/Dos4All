@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$SourceDirectory = 'build\jsdos-8.5.4'
+    [string]$SourceDirectory = 'build\jsdos-8.5.4',
+    [string]$EmulatorsSourceDirectory = 'build\emulators-8.5.3'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -76,7 +77,7 @@ try {
     }
     New-Item -ItemType Directory -Force -Path $publicEmulators | Out-Null
     Copy-Item -Path (Join-Path $emulatorDistribution '*') -Destination $publicEmulators -Recurse -Force
-    & (Join-Path $PSScriptRoot 'Build-EmulatorsAudio.ps1')
+    & (Join-Path $PSScriptRoot 'Build-EmulatorsAudio.ps1') -SourceDirectory $EmulatorsSourceDirectory
     foreach ($asset in @('emulators.js', 'emulators.js.map', 'wdosbox.js', 'wdosbox.js.symbols', 'wdosbox.wasm')) {
         Copy-Item (Join-Path $patchedEmulators $asset) $publicEmulators -Force
     }
@@ -126,6 +127,14 @@ try {
         (Join-Path $licenses 'emulators-fluidsynth.patch') -Force
     Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-midi.cpp') $licenses -Force
     Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-dosbox.cpp') $licenses -Force
+    Copy-Item (Join-Path $repositoryRoot 'build\munt-2.8.4\mt32emu\COPYING.LESSER.txt') `
+        (Join-Path $licenses 'Munt-LGPL-2.1.txt') -Force
+    Copy-Item (Join-Path $repositoryRoot 'build\munt-2.8.4\mt32emu\COPYING.txt') `
+        (Join-Path $licenses 'Munt-GPL-2.0.txt') -Force
+    Copy-Item (Join-Path $repositoryRoot 'build\munt-2.8.4\mt32emu\src\sha1\sha1.cpp') `
+        (Join-Path $licenses 'Munt-SHA1-NOTICE.txt') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-munt-SOURCE.txt') $licenses -Force
+    Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-mt32.cpp') $licenses -Force
 }
 finally {
     Pop-Location
@@ -149,6 +158,11 @@ foreach ($required in @(
     'licenses\GCEM-Apache-2.0.txt',
     'licenses\emulators-fluidsynth-SOURCE.txt',
     'licenses\emulators-fluidsynth.patch',
+    'licenses\Munt-LGPL-2.1.txt',
+    'licenses\Munt-GPL-2.0.txt',
+    'licenses\Munt-SHA1-NOTICE.txt',
+    'licenses\emulators-8.5.3-munt-SOURCE.txt',
+    'licenses\dos4all-mt32.cpp',
     'licenses\dos4all-midi.cpp',
     'licenses\dos4all-dosbox.cpp'
 )) {

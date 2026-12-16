@@ -1,6 +1,7 @@
 package com.dos4all.providers
 
 import com.dos4all.SoundFontConfiguration
+import com.dos4all.Mt32Configuration
 import java.io.IOException
 import java.util.zip.ZipFile
 
@@ -27,6 +28,7 @@ internal object ExoDosConfig {
     fun prepareAudio(
         configuration: String,
         selectedSoundFont: Boolean = false,
+        selectedMt32: Boolean = false,
         approveBuiltInAudio: () -> Boolean
     ): String {
         var section = ""
@@ -59,7 +61,7 @@ internal object ExoDosConfig {
                 }
             }
         }
-        val fallback = requestsMt32 || (!selectedSoundFont && requestsBank &&
+        val fallback = (requestsMt32 && !selectedMt32) || (!selectedSoundFont && requestsBank &&
             midiDevice in setOf(null, "auto", "default", "fluidsynth"))
         if (fallback && !approveBuiltInAudio()) {
             throw IOException("Requested MIDI audio is unavailable. Built-in AdLib fallback was not approved.")
@@ -67,7 +69,8 @@ internal object ExoDosConfig {
         section = ""
         return buildString {
             if (fallback) append(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE).append('\n')
-            configuration.lineSequence().forEach { raw ->
+            val source = if (requestsMt32 && selectedMt32) Mt32Configuration.apply(configuration, true) else configuration
+            source.lineSequence().forEach { raw ->
                 val line = raw.trim()
                 val header = sectionName.matchEntire(line)
                 if (header != null) section = header.groupValues[1].lowercase()
@@ -113,8 +116,10 @@ internal object ExoDosConfig {
         }
     }
 
-    fun translate(directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false): String {
+    fun translate(directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false,
+                  selectedMt32: Boolean = false): String {
         fun unsupported(reason: String): Nothing = throw IOException("Unsupported eXoDOS configuration: $reason")
+        val mt32Mode = selectedMt32 && Mt32Configuration.requests(configuration)
         var sourceSection = ""
         var requestedBank: String? = null
         configuration.lineSequence().forEach { raw ->
@@ -162,6 +167,11 @@ internal object ExoDosConfig {
             val originalValue = line.substring(eq + 1).trim()
             val value = originalValue.lowercase()
             if (!seen.add("$section.$key")) unsupported("duplicate $section.$key")
+            if (mt32Mode && "$section.$key" in setOf("fluid.soundfont", "midi.fluid.soundfont")) {
+                if (!value.endsWith(".sf2")) unsupported("$section.$key=$value")
+                settings.getOrPut(section) { mutableListOf() } += "# Inactive FluidSynth setting: $key=$originalValue"
+                continue
+            }
             val output = when ("$section.$key") {
                 "sdl.fullscreen", "sdl.fulldouble", "sdl.usescancodes", "sdl.autolock" -> value in setOf("true", "false")
                 "sdl.fullresolution", "sdl.windowresolution" ->
@@ -191,17 +201,18 @@ internal object ExoDosConfig {
                 "mixer.rate", "sblaster.oplrate" -> value in sampleRates
                 "mixer.blocksize" -> value == "2048"
                 "midi.mididevice" -> {
-                    if (value in setOf("mt32", "mt-32")) unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                    if (value in setOf("mt32", "mt-32") && !mt32Mode) unsupported("MT-32 requires a selected control and PCM ROM pair")
                     if (value == "fluidsynth" && !selectedSoundFont) bankRequired()
-                    value == "none" || selectedSoundFont && value in setOf("fluidsynth", "default", "auto")
+                    value == "none" || mt32Mode && value == "mt32" ||
+                        selectedSoundFont && value in setOf("fluidsynth", "default", "auto")
                 }
                 "midi.mpu401" -> {
-                    if (!selectedSoundFont && value in setOf("intelligent", "uart")) bankRequired()
-                    value == "none" || selectedSoundFont && value in setOf("intelligent", "uart")
+                    if (!selectedSoundFont && !mt32Mode && value in setOf("intelligent", "uart")) bankRequired()
+                    value == "none" || (selectedSoundFont || mt32Mode) && value in setOf("intelligent", "uart")
                 }
                 "midi.midiconfig" -> {
                     if (!selectedSoundFont && value.endsWith(".sf2")) bankRequired()
-                    selectedSoundFont && (value.isEmpty() || value.endsWith(".sf2"))
+                    mt32Mode && value.isEmpty() || selectedSoundFont && (value.isEmpty() || value.endsWith(".sf2"))
                 }
                 "midi.mt32.romdir" -> unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
                 "fluid.soundfont", "midi.fluid.soundfont" -> {

@@ -6,7 +6,8 @@ $source = Join-Path $root 'build\fluidsynth-2.6.4'
 $build = Join-Path $root 'build\fluidsynth-wasm'
 $commit = '38a823746e55b19aa703efaecd5933e214bc2d6f'
 $gcemCommit = '012ae73c6d0a2cb09ffe86475f5c6fba3926e200'
-$version = (& emcc --version | Select-Object -First 1)
+$emccOutput = & emcc --version
+$version = $emccOutput | Select-Object -First 1
 if ($LASTEXITCODE -ne 0 -or $version -notmatch '\b5\.0\.2\b') {
     throw 'Activate the pinned Emscripten 5.0.2 toolchain first.'
 }

@@ -163,6 +163,18 @@ const overlayVisibility = createOverlayVisibility((visible) => {
 function updateOverlayVisibility() {
   overlayVisibility.setEnabled(firstPictureVisible && !paused &&
     document.getElementById("gamepad-menu").hidden);
+  const tapShortcuts = document.getElementById("dos4all-tap-shortcuts");
+  if (tapShortcuts) {
+    tapShortcuts.hidden = !firstPictureVisible || paused ||
+      !document.getElementBy("gamepad-menu").hidden;
+  }
+}
+
+function updateOverlayVisibility() {
+  const gamepadMenu = document.getElementById("gamepad-menu");
+  overlayVisibility.setEnabled(firstPictureVisible && !paused && gamepadMenu.hidden);
+  const tapShortcuts = document.getElementById("dos4all-tap-shortcuts");
+  if (tapShortcuts) tapShortcuts.hidden = !firstPictureVisible || paused || !gamepadMenu.hidden;
 }
 
 const speedSelect = document.getElementById("speed-select");
@@ -312,6 +324,31 @@ softKeyboardObserver.observe(document.getElementById("player") ?? document.body,
   subtree: true
 });
 renderBuiltInSoftKeyboard();
+
+function renderTapShortcuts() {
+  const container = document.getElementById("dos4all-tap-shortcuts");
+  if (!container || container.childElementCount > 0) return;
+  for (let digit = 0; digit <= 9; digit++) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "touch-key";
+    button.textContent = String(digit);
+    button.setAttribute("aria-label", `Key ${digit}`);
+    button.dataset.keyCode = String(48 + digit);
+    container.appendChild(button);
+  }
+  for (let functionKey = 1; functionKey <= 12; functionKey++) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "touch-key";
+    button.textContent = `F${functionKey}`;
+    button.setAttribute("aria-label", `Key F${functionKey}`);
+    button.dataset.keyCode = String(281 + functionKey);
+    container.appendChild(button);
+  }
+}
+
+renderTapShortcuts();
 
 function renderTouchControls(profile) {
   const container = document.getElementById("touch-fallback");

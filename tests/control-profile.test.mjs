@@ -69,3 +69,24 @@ test("built-in soft keyboard receives a compact visible shortcut strip", async (
   assert.match(source, /softKeyboard\.replaceChildren\(overlay\)/);
   assert.match(source, /for \(let functionKey = 1; functionKey <= 12; functionKey\+\+\)/);
 });
+
+test("tap-reveal controls contain their own single-row shortcut bar", async () => {
+  const html = await readFile(
+    new URL("../android-app/app/src/main/assets/player/player.html", import.meta.url),
+    "utf8"
+  );
+  const css = await readFile(
+    new URL("../android-app/app/src/main/assets/player/player.css", import.meta.url),
+    "utf8"
+  );
+  const source = await readFile(
+    new URL("../android-app/app/src/main/assets/player/player.js", import.meta.url),
+    "utf8"
+  );
+  assert.match(html, /id="dos4all-tap-shortcuts"/);
+  assert.match(css, /grid-template-columns: repeat\(22,/);
+  assert.match(css, /body\.overlay-idle #dos4all-tap-shortcuts/);
+  assert.match(source, /function renderTapShortcuts/);
+  assert.match(source, /for \(let digit = 0; digit <= 9; digit\+\+\)/);
+  assert.match(source, /for \(let functionKey = 1; functionKey <= 12; functionKey\+\+\)/);
+});

@@ -78,6 +78,42 @@ body.overlay-idle #player .emulator-control-select {
   visibility: hidden;
 }
 
+#dos4all-tap-shortcuts {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 45;
+  height: 54px;
+  display: grid;
+  grid-template-columns: repeat(22, minmax(38px, 1fr));
+  gap: 4px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid rgb(117 214 193 / 35%);
+  border-radius: 12px;
+  background: rgb(17 21 28 / 94%);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#dos4all-tap-shortcuts[hidden] {
+  display: none;
+}
+
+body.overlay-idle #dos4all-tap-shortcuts {
+  visibility: hidden;
+}
+
+#dos4all-tap-shortcuts .touch-key {
+  min-width: 38px;
+  min-height: 44px;
+  max-height: 44px;
+  border-radius: 8px;
+  font-size: 12px;
+  padding: 2px;
+}
+
 #speed-notice:not([hidden]) {
   position: absolute;
   z-index: 20;
@@ -231,7 +267,7 @@ body.overlay-idle #player .emulator-control-select {
   position: absolute !important;
   left: 72px !important;
   right: 72px !important;
-  bottom: 8px !important;
+  bottom: 68px !important;
   width: auto !important;
   max-height: 42vh !important;
   padding: 8px !important;

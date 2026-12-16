@@ -1001,6 +1001,19 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun permitsHelperOnlyBatchWhenItCallsARealBatch() {
+        val batch = "CONFIG -set \"sbtype=gb\"\nCALL START2\nexit"
+        val game = zip("GAME/START.BAT" to batch, "GAME/START2.BAT" to "echo Safe")
+        try {
+            ZipFile(game).use { input ->
+                val actual = ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@call START"), input)
+                assertTrue(actual.contains("cd \\GAME\ncall START\nexit\n"))
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun preservesSafeMiamiViceCallToNamedBatch() {
         val batch = "CALL START2\nRUN.EXE"
         val game = zip("GAME/START.BAT" to batch, "GAME/START2.BAT" to "echo Safe",

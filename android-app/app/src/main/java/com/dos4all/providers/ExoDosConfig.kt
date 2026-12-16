@@ -387,6 +387,7 @@ internal object ExoDosConfig {
         val targets = mutableSetOf<String>()
         var executableCount = 0
         var lastExecutable = -1
+        var hasSafeBatchAction = false
         var currentDirectory = directory.lowercase()
         var changesDirectory = false
         val label = Regex("^:([A-Za-z0-9_]{1,64})$")
@@ -440,6 +441,7 @@ internal object ExoDosConfig {
                         copyArguments.any { it.contains("..") || it.contains(':') || it.any { c -> c in "<>|&^%" } }) {
                         unsupported("unsafe copy command")
                     }
+                    hasSafeBatchAction = true
                 }
                 tandySetting.matches(line) || midiSetting.matches(line) || soundBlasterSetting.matches(line) -> {
                     if (executableCandidates(currentDirectory, executable).any(paths::contains)) {
@@ -453,6 +455,7 @@ internal object ExoDosConfig {
                     if (called == null || !called.endsWith(".bat", true)) {
                         unsupported("CALL target '$target' is missing or resolves to another batch")
                     }
+                    hasSafeBatchAction = true
                 }
                 executable.equals("cd", true) && arguments.size == 2 -> {
                     val requested = arguments[1].replace('\\', '/')
@@ -494,6 +497,6 @@ internal object ExoDosConfig {
         if (changesDirectory && targets.any { labels.getValue(it) <= lastExecutable }) {
             unsupported("directory changes with nonterminal branches")
         }
-        if (executableCount == 0) unsupported("no executable")
+        if (executableCount == 0 && !hasSafeBatchAction) unsupported("no executable")
     }
 }

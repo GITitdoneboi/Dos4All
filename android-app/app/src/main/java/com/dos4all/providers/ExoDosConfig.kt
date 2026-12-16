@@ -157,7 +157,16 @@ internal object ExoDosConfig {
             if (header != null) {
                 section = header.groupValues[1].lowercase()
                 if (!seen.add("[$section]")) unsupported("duplicate section $section")
-                if (section == "mt32") unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                if (section == "mt32") {
+                    if (mt32Mode && selectedMt32) {
+                        continue
+                    }
+                    if (!approveMcbCompatibility()) {
+                        unsupported("MT-32 ROM/settings require an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                    }
+                    stagingCompatibility = true
+                    continue
+                }
                 if (section !in setOf("sdl", "dosbox", "render", "cpu", "mixer", "midi", "fluid",
                         "sblaster", "gus", "speaker", "joystick", "serial", "dos", "ipx", "pci",
                         "composite", "voodoo", "mouse", "reelmagic", "imfc", "innovation",
@@ -166,6 +175,7 @@ internal object ExoDosConfig {
                 }
                 continue
             }
+            if (section == "mt32" && !mt32Mode) continue
             if (section == "autoexec") {
                 commands += line.removePrefix("@").trim()
                 continue
@@ -257,7 +267,8 @@ internal object ExoDosConfig {
                 "mixer.rate", "sblaster.oplrate" -> value in sampleRates
                 "mixer.blocksize" -> value == "2048"
                 "composite.composite", "composite.era", "composite.hue",
-                    "composite.saturation", "composite.contrast", "composite.convergence" -> {
+                    "composite.saturation", "composite.contrast", "composite.brightness",
+                    "composite.convergence" -> {
                         if (!approveMcbCompatibility()) unsupported("$section.$key=$value requires Staging composite compatibility")
                         stagingCompatibility = true
                         continue
@@ -306,6 +317,13 @@ internal object ExoDosConfig {
                     if (!selectedSoundFont) bankRequired()
                     value.endsWith(".sf2")
                 }
+                "fluidsynth.soundfont" -> {
+                    if (value.isNotEmpty() && value.endsWith(".sf2") && approveMcbCompatibility()) {
+                        stagingCompatibility = true
+                        continue
+                    }
+                    unsupported("fluidsynth.soundfont=$value requires Staging FluidSynth compatibility")
+                }
                 "fluidsynth.gain" -> {
                     if (value.toDoubleOrNull() == null || !approveMcbCompatibility()) {
                         unsupported("fluidsynth.gain=$value requires Staging/FluidSynth compatibility")
@@ -320,6 +338,11 @@ internal object ExoDosConfig {
                 "sblaster.sbmixer" -> value in setOf("true", "false")
                 "sblaster.oplmode" -> value in setOf("auto", "cms", "opl2", "dualopl2", "opl3", "opl3gold", "none")
                 "sblaster.oplemu" -> value in setOf("default", "compat", "fast", "mame")
+                "sblaster.cms" -> {
+                    if (!approveMcbCompatibility()) unsupported("sblaster.cms=$value requires Staging CMS compatibility")
+                    stagingCompatibility = true
+                    continue
+                }
                 "gus.gus" -> value in setOf("true", "false")
                 "gus.gusrate" -> value in sampleRates
                 "gus.gusbase" -> value in setOf("240", "220", "260", "280", "2a0", "2c0", "2e0", "300")
@@ -437,6 +460,10 @@ internal object ExoDosConfig {
                     drive = true
                     discDrive = lower == "d:"
                 }
+                lower == "cls" || lower == "echo off" || lower == "echo." ||
+                    lower.startsWith("echo ") || lower == "pause" ||
+                    Regex("^set\\s+[A-Za-z_][A-Za-z0-9_]*=[^%&|<>^]*$", RegexOption.IGNORE_CASE).matches(command) ->
+                    Unit
                 !drive -> unsupported("startup command $command")
                 program == null && lower.startsWith("cd ") -> {
                     val path = command.substring(3).trim().replace('\\', '/')

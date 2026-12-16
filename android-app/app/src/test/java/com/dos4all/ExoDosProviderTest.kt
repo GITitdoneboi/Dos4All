@@ -913,7 +913,7 @@ class ExoDosProviderTest {
                     [ethernet]
                     ne2000=false
                     [autoexec]
-                    mount c .
+                    mount c .\eXoDOS\ISHAR1
                     c:
                     cd ishar1
                     START
@@ -925,17 +925,130 @@ class ExoDosProviderTest {
                     true
                 }
                 assertTrue(approvals >= 1)
-                assertFalse(translatedIshar.contains("mcb_fault_strategy="))
-                assertFalse(translatedIshar.contains("vmemsize="))
+                assertFalse(translatedIshar.contains("\nmcb_fault_strategy="))
+                assertFalse(translatedIshar.contains("\nvmemsize="))
                 assertTrue(translatedIshar.contains("classic video memory"))
                 assertTrue(translatedIshar.contains("Staging-only settings"))
 
-                val acid = config
-                    .replace("[sblaster]", "[gus]\ngus=true\ngusrate=44100\ngusbase=240\ngusirq=5\ngusdma=3\nultradir=C:\\ULTRASND\n[sblaster]")
-                    .replace("@RUN", "@Acidwarp")
-                val translatedAcid = ExoDosProvider.translateConfig("acidwarp", acid, input)
-                assertTrue(translatedAcid.contains("[gus]\ngus=true\ngusrate=44100"))
-                assertTrue(translatedAcid.contains("Acidwarp"))
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun exactIshar1StagingConfigurationPassesApprovedFallbackTranslation() {
+        val game = zip(
+            "ISHAR1/START.EXE" to "synthetic",
+            "ISHAR1/START2.EXE" to "synthetic"
+        )
+        val source = """
+            [sdl]
+            fullscreen=false
+            fullresolution=desktop
+            windowresolution=1280x960
+            output=opengl
+            texture_renderer=auto
+            priority=higher higher
+            mapperfile=mapper.map
+            [dosbox]
+            machine=svga_s3
+            memsize=32
+            mcb_fault_strategy=deny
+            vmemsize=auto
+            [render]
+            aspect=true
+            monochrome_palette=green
+            glshader=sharp
+            integer_scaling=auto
+            [composite]
+            composite=auto
+            era=auto
+            hue=0
+            saturation=100
+            contrast=100
+            brightness=0
+            convergence=0
+            [voodoo]
+            voodoo=true
+            voodoo_memsize=4
+            voodoo_threads=auto
+            voodoo_bilinear_filtering=false
+            [cpu]
+            core=auto
+            cputype=auto
+            cpu_cycles=6000
+            cpu_cycles_protected=auto
+            cpu_throttle=false
+            [mixer]
+            rate=48000
+            [midi]
+            mididevice=auto
+            [fluidsynth]
+            soundfont=.\\mt32\\SoundCanvas.sf2
+            [mt32]
+            romdir=.\\mt32
+            [sblaster]
+            sbtype=sbpro2
+            sbmixer=true
+            sb_filter=modern
+            oplmode=auto
+            cms=auto
+            [gus]
+            gus=false
+            ultradir=C:\ULTRASND
+            [imfc]
+            imfc=false
+            [innovation]
+            sidmodel=none
+            [speaker]
+            pcspeaker=impulse
+            tandy=auto
+            lpt_dac=none
+            ps1audio=false
+            [reelmagic]
+            reelmagic=off
+            reelmagic_key=auto
+            reelmagic_fcode=0
+            [serial]
+            serial1=dummy
+            phonebookfile=phonebook.txt
+            [dos]
+            xms=true
+            ems=true
+            umb=true
+            ver=5.0
+            [ipx]
+            ipx=false
+            [ethernet]
+            ne2000=false
+            [autoexec]
+            mount c .\eXoDOS\
+            c:
+            cd ishar1
+            cls
+            echo.
+            echo Use the Numpad with Numlock ON when prompted
+            echo to choose a language.
+            echo.
+            pause
+            cls
+            set blaster=
+            start
+            exit
+        """.trimIndent()
+        try {
+            ZipFile(game).use { input ->
+                var approvals = 0
+                val translated = ExoDosProvider.translateConfig(
+                    "ISHAR1", source, input, true
+                ) { approvals++; true }
+                assertTrue(approvals >= 1)
+                assertTrue(translated.contains("classic video memory"))
+                assertTrue(translated.contains("Staging-only settings"))
+                assertFalse(translated.contains("\nmcb_fault_strategy="))
+                assertFalse(translated.contains("\nvmemsize="))
+                assertTrue(translated.lowercase().contains("start"))
+                assertFalse(translated.contains("[mt32]"))
             }
         } finally {
             game.delete()

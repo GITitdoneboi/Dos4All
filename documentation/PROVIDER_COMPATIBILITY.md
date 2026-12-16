@@ -76,7 +76,11 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   unsupported audio settings, dynamic CPU cores, network startup, disk
   images and unavailable helpers. Actual sampled startup observations are
   recorded in `PROGRESS.md`.
-- `dosbox.mcb_fault_strategy` remains unsupported, including `deny`.
+- `dosbox.mcb_fault_strategy=deny` may be replaced with the classic core's
+  existing checks only after the user approves a warning. A saved game retains
+  that choice in its generated configuration; the provider's original
+  configuration is not changed. The warning explains that behavior differs
+  and crashes are possible. Other MCB policies remain unsupported.
   [DOSBox Staging 0.81.1](https://raw.githubusercontent.com/dosbox-staging/dosbox-staging/v0.81.1/src/dos/dos_memory.cpp)
   triages conventional and upper-memory MCB corruption according to this
   policy. The pinned DOSBox has different fixed checks: for example,
@@ -84,7 +88,9 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   Staging validates the block and exits under `deny`. Its coalescing
   validation also occurs at different points. Dropping the setting would
   not implement the requested policy; no repair/report/allow behavior is
-  invented or silently substituted.
+  invented or silently substituted. Other unsupported settings remain errors:
+  the published Ishar 1 configuration still stops at `dosbox.vmemsize=auto`
+  after approval, so this option alone does not make that game playable.
 - The classic worker includes optional offline FluidSynth 2.6.4 synthesis.
   Open the game's **SoundFont settings**, explicitly choose a local SF2
   (maximum 128 MiB), and configure the DOS game's own setup for General MIDI

@@ -799,6 +799,56 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun mcbDenyCompatibilityRequiresApprovalAndKeepsOtherChecks() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        val sessions = File(game.parentFile, "${game.name}-mcb-sessions")
+        val source = config.replace("memsize=16", "memsize=16\nmcb_fault_strategy=deny")
+        try {
+            ZipFile(game).use { input ->
+                var approvals = 0
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", source, input, false) { approvals++; false }
+                }
+                assertEquals(1, approvals)
+                val translated = ExoDosProvider.translateConfig("GAME", source, input, false) {
+                    approvals++
+                    true
+                }
+                assertEquals(2, approvals)
+                assertTrue(translated.contains("# Dos4All: user approved classic memory checks instead of dosbox.mcb_fault_strategy=deny\n"))
+                assertTrue(translated.contains("[dosbox]\nmachine=svga_s3\nmemsize=16\n"))
+                assertFalse(translated.contains("\nmcb_fault_strategy="))
+                assertTrue(source.contains("\nmcb_fault_strategy=deny"))
+                val staged = SessionBundleStaging(sessions).stage(game.readBytes(), translated, "session-1.jsdos")
+                assertTrue(SessionBundleStaging(sessions).readConfiguration(staged)
+                    .contains("# Dos4All: user approved classic memory checks instead of dosbox.mcb_fault_strategy=deny"))
+                for (policy in listOf("repair", "report", "allow", "unknown")) {
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", source.replace("=deny", "=$policy"), input, false) {
+                            throw AssertionError("Approval requested for $policy")
+                        }
+                    }
+                }
+                for (invalid in listOf(
+                    source.replace("memsize=16", "memsize=999"),
+                    source.replace("mcb_fault_strategy=deny", "mcb_fault_strategy=deny\nmcb_fault_strategy=deny"),
+                    source.replace("mcb_fault_strategy=deny", "mcb_fault_strategy=deny\nvmemsize=auto"),
+                    source.replace("@RUN", "@missing")
+                )) {
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", invalid, input, false) { true }
+                    }
+                }
+                ExoDosProvider.translateConfig("GAME", config, input, false) {
+                    throw AssertionError("Approval requested for a configuration without deny")
+                }
+            }
+        } finally {
+            game.delete()
+            sessions.deleteRecursively()
+        }
+    }
+
     @Test fun preservesSupportedMachineAndMemorySettingsAndHandlesDesktopOnlyPreferences() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         try {

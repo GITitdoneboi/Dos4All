@@ -139,7 +139,8 @@ internal class ExoDosProvider(private val cacheDir: File) {
         progress: (Long, Long) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false },
         selectedMt32: Boolean = false,
-        approveBuiltInAudio: () -> Boolean = { false }
+        approveBuiltInAudio: () -> Boolean = { false },
+        approveMcbCompatibility: () -> Boolean = { false }
     ): ExoDosPreparedFile {
         if (selected !in index.entries) throw IOException("The selected eXoDOS file is not in this index.")
         selected.unavailable?.let { throw IOException(it) }
@@ -148,7 +149,9 @@ internal class ExoDosProvider(private val cacheDir: File) {
         val release = ArchiveRelease("exodos-full", selected.fileName, selected.sha1, "", SOURCE_URL,
             selected.size.takeIf { it > 0 })
         val file = ArchiveReleaseLoader(cacheDir).loadToFile(release, approveLargeDownload, progress, isCancelled)
-        val translated = ZipFile(file).use { ExoDosConfig.translate(config.first, configuration, it, selectedSoundFont, selectedMt32) }.let {
+        val translated = ZipFile(file).use {
+            ExoDosConfig.translate(config.first, configuration, it, selectedSoundFont, selectedMt32, approveMcbCompatibility)
+        }.let {
             if (configuration.startsWith(com.dos4all.SoundFontConfiguration.ADLIB_FALLBACK_NOTICE)) {
                 "${com.dos4all.SoundFontConfiguration.ADLIB_FALLBACK_NOTICE}\n$it"
             } else it
@@ -474,8 +477,21 @@ internal class ExoDosProvider(private val cacheDir: File) {
         private fun sha1(bytes: ByteArray): String = MessageDigest.getInstance("SHA-1")
             .digest(bytes).joinToString("") { "%02x".format(it) }
 
-        fun translateConfig(directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false): String {
-            return ExoDosConfig.translate(directory, configuration, zip, selectedSoundFont)
+        fun translateConfig(
+            directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false,
+            approveMcbCompatibility: () -> Boolean
+        ): String = ExoDosConfig.translate(
+            directory, configuration, zip, selectedSoundFont, false, approveMcbCompatibility
+        )
+
+        fun translateConfig(
+            directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false,
+            selectedMt32: Boolean = false,
+            approveMcbCompatibility: () -> Boolean = { false }
+        ): String {
+            return ExoDosConfig.translate(
+                directory, configuration, zip, selectedSoundFont, selectedMt32, approveMcbCompatibility
+            )
         }
     }
 }

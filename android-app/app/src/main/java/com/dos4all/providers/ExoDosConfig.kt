@@ -116,8 +116,11 @@ internal object ExoDosConfig {
         }
     }
 
-    fun translate(directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false,
-                  selectedMt32: Boolean = false): String {
+    fun translate(
+        directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false,
+        selectedMt32: Boolean = false,
+        approveMcbCompatibility: () -> Boolean = { false }
+    ): String {
         fun unsupported(reason: String): Nothing = throw IOException("Unsupported eXoDOS configuration: $reason")
         val mt32Mode = selectedMt32 && Mt32Configuration.requests(configuration)
         var sourceSection = ""
@@ -142,6 +145,7 @@ internal object ExoDosConfig {
         val settings = linkedMapOf<String, MutableList<String>>()
         val commands = mutableListOf<String>()
         var section = ""
+        var mcbCompatibility = false
         val seen = mutableSetOf<String>()
         for (raw in configuration.lineSequence()) {
             val line = raw.trim()
@@ -186,10 +190,16 @@ internal object ExoDosConfig {
                 "sdl.mapperfile" -> value == "mapper.map"
                 "dosbox.machine" -> value in machines
                 "dosbox.memsize" -> value.toIntOrNull()?.let { it in 1..64 } == true
-                "dosbox.mcb_fault_strategy" -> unsupported(
-                    "dosbox.mcb_fault_strategy=$value requires a DOSBox Staging memory-fault policy; " +
-                        "the packaged backend has different fixed checks"
-                )
+                "dosbox.mcb_fault_strategy" -> {
+                    if (value != "deny" || !approveMcbCompatibility()) {
+                        unsupported(
+                            "dosbox.mcb_fault_strategy=$value requires a DOSBox Staging memory-fault policy; " +
+                                "the packaged backend has different fixed checks"
+                        )
+                    }
+                    mcbCompatibility = true
+                    continue
+                }
                 "render.aspect" -> value in setOf("true", "false")
                 "render.scaler" -> value == "normal2x"
                 "cpu.core" -> value in setOf("auto", "normal", "simple")
@@ -358,6 +368,9 @@ internal object ExoDosConfig {
             }
         }
         return buildString {
+            if (mcbCompatibility) {
+                append("# Dos4All: user approved classic memory checks instead of dosbox.mcb_fault_strategy=deny\n")
+            }
             settings.forEach { (key, values) ->
                 append("[$key]\n")
                 values.forEach { append(it).append('\n') }

@@ -1111,7 +1111,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     val prepared = exoProvider.prepareToFile(
                         index, entry, true, approve, progress, cancelled,
                         mt32Roms.pair() != null,
-                        { approveBuiltInAudio(entry.title, cancelled) }
+                        { approveBuiltInAudio(entry.title, cancelled) },
+                        { approveMcbCompatibility(entry.title, cancelled) }
                     )
                     ProviderPackage(prepared.file, prepared.configuration)
                 }
@@ -1147,7 +1148,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                                 }
                             }
                         }
-                    }, cancelled, mt32 != null, { approveBuiltInAudio(entry.title, cancelled) }
+                    }, cancelled, mt32 != null, { approveBuiltInAudio(entry.title, cancelled) },
+                    { approveMcbCompatibility(entry.title, cancelled) }
                 )
                 val bank = soundFonts.forConfiguration(entry.id, prepared.configuration)
                 val sessionBank = bank.takeUnless {
@@ -1386,6 +1388,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         if (approved) sessionAdlibFallbackApproved = true
         return approved
     }
+
+    private fun approveMcbCompatibility(title: String, isCancelled: () -> Boolean): Boolean =
+        approveWorkerAction("Memory compatibility: $title",
+            "This game requests DOSBox Staging's mcb_fault_strategy=deny. " +
+                "The current emulator uses different memory corruption checks, so behavior may differ " +
+                "and the game may crash. Continue with the current emulator's checks instead? " +
+                "If you save this game, this choice applies to the saved copy.",
+            "Use current checks", isCancelled)
 
     private fun approveWorkerAction(
         title: String,

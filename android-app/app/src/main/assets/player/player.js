@@ -249,6 +249,70 @@ async function loadTouchProfile() {
   return touchProfile;
 }
 
+function renderBuiltInSoftKeyboard() {
+  const softKeyboard = document.querySelector("#player .soft-keyboard");
+  if (!softKeyboard || softKeyboard.dataset.dos4allCompact === "true") return;
+  softKeyboard.dataset.dos4allCompact = "true";
+
+  const overlay = document.createElement("div");
+  overlay.className = "dos4all-soft-overlay";
+
+  const shortcuts = document.createElement("div");
+  shortcuts.className = "dos4all-soft-shortcuts";
+  const addKey = (parent, label, keyCode, wide = false) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "touch-key dos4all-soft-key";
+    button.textContent = label;
+    button.setAttribute("aria-label", label);
+    button.dataset.keyCode = String(keyCode);
+    if (wide) button.classList.add("dos4all-soft-key-wide");
+    parent.appendChild(button);
+  };
+  for (let digit = 0; digit <= 9; digit++) addKey(shortcuts, String(digit), 48 + digit);
+  for (let functionKey = 1; functionKey <= 12; functionKey++) {
+    addKey(shortcuts, `F${functionKey}`, 281 + functionKey);
+  }
+
+  const keyboard = document.createElement("div");
+  keyboard.className = "dos4all-soft-keyboard";
+  const rows = [
+    [["Esc", 27], ["`", 96], ["1", 49], ["2", 50], ["3", 51], ["4", 52],
+      ["5", 53], ["6", 54], ["7", 55], ["8", 56], ["9", 57], ["0", 48],
+      ["-", 45], ["=", 61], ["Bksp", 8]],
+    [["Tab", 9], ["Q", 113], ["W", 119], ["E", 101], ["R", 114], ["T", 116],
+      ["Y", 121], ["U", 117], ["I", 105], ["O", 111], ["P", 112],
+      ["[", 91], ["]", 93], ["\\", 92]],
+    [["Caps", 1073741881], ["A", 97], ["S", 115], ["D", 100], ["F", 102],
+      ["G", 103], ["H", 104], ["J", 106], ["K", 107], ["L", 108],
+      [";", 59], ["'", 39], ["Enter", 257]],
+    [["Shift", 1073742049], ["Z", 122], ["X", 120], ["C", 99], ["V", 118],
+      ["B", 98], ["N", 110], ["M", 109], [",", 44], [".", 46], ["/", 47],
+      ["Shift", 1073742053]],
+    [["Ctrl", 1073742048], ["Alt", 1073742050], ["Space", 32],
+      ["Alt", 1073742050], ["Ctrl", 1073742048], ["←", 263], ["↓", 264],
+      ["↑", 265], ["→", 262]]
+  ];
+  for (const rowKeys of rows) {
+    const row = document.createElement("div");
+    row.className = "dos4all-soft-row";
+    row.style.gridTemplateColumns = `repeat(${rowKeys.length}, minmax(34px, 1fr))`;
+    for (const [label, keyCode] of rowKeys) {
+      addKey(row, label, keyCode, label === "Enter" || label === "Shift" || label === "Bksp");
+    }
+    keyboard.appendChild(row);
+  }
+  overlay.append(shortcuts, keyboard);
+  softKeyboard.replaceChildren(overlay);
+}
+
+const softKeyboardObserver = new MutationObserver(renderBuiltInSoftKeyboard);
+softKeyboardObserver.observe(document.getElementById("player") ?? document.body, {
+  childList: true,
+  subtree: true
+});
+renderBuiltInSoftKeyboard();
+
 function renderTouchControls(profile) {
   const container = document.getElementById("touch-fallback");
   if (container.childElementCount > 0) return;

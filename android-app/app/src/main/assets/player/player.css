@@ -227,6 +227,56 @@ body.overlay-idle #player .emulator-control-select {
   font-size: 16px;
 }
 
+#player .soft-keyboard {
+  position: absolute !important;
+  left: 72px !important;
+  right: 72px !important;
+  bottom: 8px !important;
+  width: auto !important;
+  max-height: 42vh !important;
+  padding: 8px !important;
+  overflow: hidden !important;
+  background: rgb(17 21 28 / 96%) !important;
+  border: 1px solid rgb(117 214 193 / 35%);
+  border-radius: 14px;
+  z-index: 40;
+}
+
+.dos4all-soft-overlay,
+.dos4all-soft-keyboard {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.dos4all-soft-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(22, minmax(38px, 1fr));
+  gap: 4px;
+  width: 100%;
+}
+
+.dos4all-soft-row {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+
+.dos4all-soft-key {
+  min-width: 34px;
+  min-height: 38px;
+  max-height: 38px;
+  border-radius: 7px;
+  font-size: 12px;
+  padding: 2px;
+}
+
+.dos4all-soft-key-wide {
+  font-weight: 800;
+}
+
 @media (max-height: 480px) {
   #touch-dpad,
   #touch-actions {

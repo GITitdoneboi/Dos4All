@@ -58,3 +58,14 @@ test("touch overlay includes 0-9, F1-F12 and a full keyboard without numpad", as
     assert.match(source, new RegExp(`\\["${label}"`));
   }
 });
+
+test("built-in soft keyboard receives a compact visible shortcut strip", async () => {
+  const source = await readFile(
+    new URL("../android-app/app/src/main/assets/player/player.js", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /renderBuiltInSoftKeyboard/);
+  assert.match(source, /dos4all-soft-shortcuts/);
+  assert.match(source, /softKeyboard\.replaceChildren\(overlay\)/);
+  assert.match(source, /for \(let functionKey = 1; functionKey <= 12; functionKey\+\+\)/);
+});

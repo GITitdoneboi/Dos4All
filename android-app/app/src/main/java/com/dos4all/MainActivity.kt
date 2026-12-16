@@ -1873,7 +1873,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun launcherColumnCount(): Int =
-        ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 150).coerceIn(2, 6)
+        ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 200).coerceIn(2, 4)
 
     private fun loadInstalledArtwork(game: InstalledGame, target: ImageView, fallback: View) {
         if ((target.tag as? PendingInstalledArtwork)?.game != game) return

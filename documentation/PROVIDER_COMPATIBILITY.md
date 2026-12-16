@@ -67,6 +67,12 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   `CALL`, `CONFIG` and existing mouse/helper branches are retained when their
   targets and arguments pass validation. Unknown batch executables and
   shell/environment expansion remain rejected.
+  Direct isolated-emulator startup evidence: checksum-verified Ishar 1
+  reached the real "Ishar 1" title frame. The same harness reached a real
+  frame for checksum-verified Acid Warp with `gus=true`; GUS patch audio was
+  not claimed. Ishar remains unclaimed for sustained gameplay, audio or
+  compatibility with every Staging-only setting. These observations use the
+  isolated emulator, not the physical Retroid.
   fullscreen, input-lock/scancode and priority preferences are omitted:
   Android/js-dos manages those desktop concerns. Empty `[pci]` markers
   require no translation; actual Voodoo settings are still rejected.
@@ -120,6 +126,10 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   700 MCB profiles and numeric values `8` and `1` appeared in the remaining
   profiles. Real gameplay remains unverified except for separately recorded
   emulator startup observations.
+  A later live public metadata scan found 7,745 primary `dosbox.conf`
+  entries. It also confirmed 660 GUS-enabled configurations. Named-file lookup
+  is not remeasured for this 7,745-entry live sample, so it must not be
+  substituted for the recorded 3,783/7,666 structural count.
 - The classic worker includes optional offline FluidSynth 2.6.4 synthesis.
   Open the game's **SoundFont settings**, explicitly choose a local SF2
   (maximum 128 MiB), and configure the DOS game's own setup for General MIDI

@@ -89,8 +89,11 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   validation also occurs at different points. Dropping the setting would
   not implement the requested policy; no repair/report/allow behavior is
   invented or silently substituted. Other unsupported settings remain errors:
-  the published Ishar 1 configuration still stops at `dosbox.vmemsize=auto`
-  after approval, so this option alone does not make that game playable.
+  `dosbox.vmemsize=auto` may be replaced with the pinned backend's classic
+  fixed video-memory behavior only after explicit approval. This is not
+  a claim that the Staging video-memory value is reproduced. Numeric and
+  unknown `vmemsize` values remain unsupported. Ishar 1 still requires
+  real compatibility evidence beyond this setting; it is not claimed playable.
 - The classic worker includes optional offline FluidSynth 2.6.4 synthesis.
   Open the game's **SoundFont settings**, explicitly choose a local SF2
   (maximum 128 MiB), and configure the DOS game's own setup for General MIDI

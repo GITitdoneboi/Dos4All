@@ -146,6 +146,7 @@ internal object ExoDosConfig {
         val commands = mutableListOf<String>()
         var section = ""
         var mcbCompatibility = false
+        var videoMemoryCompatibility = false
         val seen = mutableSetOf<String>()
         for (raw in configuration.lineSequence()) {
             val line = raw.trim()
@@ -190,6 +191,16 @@ internal object ExoDosConfig {
                 "sdl.mapperfile" -> value == "mapper.map"
                 "dosbox.machine" -> value in machines
                 "dosbox.memsize" -> value.toIntOrNull()?.let { it in 1..64 } == true
+                "dosbox.vmemsize" -> {
+                    if (value != "auto" || !approveMcbCompatibility()) {
+                        unsupported(
+                            "dosbox.vmemsize=$value requires DOSBox Staging video-memory settings; " +
+                                "the packaged backend uses classic fixed video memory"
+                        )
+                    }
+                    videoMemoryCompatibility = true
+                    continue
+                }
                 "dosbox.mcb_fault_strategy" -> {
                     if (value != "deny" || !approveMcbCompatibility()) {
                         unsupported(
@@ -370,6 +381,9 @@ internal object ExoDosConfig {
         return buildString {
             if (mcbCompatibility) {
                 append("# Dos4All: user approved classic memory checks instead of dosbox.mcb_fault_strategy=deny\n")
+            }
+            if (videoMemoryCompatibility) {
+                append("# Dos4All: user approved classic video memory instead of dosbox.vmemsize=auto\n")
             }
             settings.forEach { (key, values) ->
                 append("[$key]\n")

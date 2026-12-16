@@ -832,7 +832,6 @@ class ExoDosProviderTest {
                 for (invalid in listOf(
                     source.replace("memsize=16", "memsize=999"),
                     source.replace("mcb_fault_strategy=deny", "mcb_fault_strategy=deny\nmcb_fault_strategy=deny"),
-                    source.replace("mcb_fault_strategy=deny", "mcb_fault_strategy=deny\nvmemsize=auto"),
                     source.replace("@RUN", "@missing")
                 )) {
                     assertThrows(IOException::class.java) {
@@ -846,6 +845,39 @@ class ExoDosProviderTest {
         } finally {
             game.delete()
             sessions.deleteRecursively()
+        }
+    }
+
+    @Test fun vmemsizeAutoRequiresApprovalAndPreservesSourceConfig() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        val source = config.replace("memsize=16", "memsize=16\nvmemsize=auto")
+        try {
+            ZipFile(game).use { input ->
+                var approvals = 0
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", source, input, false) {
+                        approvals++
+                        false
+                    }
+                }
+                assertEquals(1, approvals)
+                val translated = ExoDosProvider.translateConfig("GAME", source, input, false) {
+                    approvals++
+                    true
+                }
+                assertTrue(translated.contains("# Dos4All: user approved classic video memory instead of dosbox.vmemsize=auto"))
+                assertFalse(translated.contains("\nvmemsize="))
+                assertTrue(source.contains("\nvmemsize=auto"))
+                for (value in listOf("0", "1", "8", "unknown", "-1")) {
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig(
+                            "GAME", source.replace("vmemsize=auto", "vmemsize=$value"), input, false
+                        ) { throw AssertionError("Approval requested for unsupported $value") }
+                    }
+                }
+            }
+        } finally {
+            game.delete()
         }
     }
 

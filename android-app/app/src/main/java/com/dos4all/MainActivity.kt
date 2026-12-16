@@ -1391,7 +1391,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun approveMcbCompatibility(title: String, isCancelled: () -> Boolean): Boolean =
         approveWorkerAction("Memory compatibility: $title",
-            "This game requests DOSBox Staging's mcb_fault_strategy=deny. " +
+            "This game requests DOSBox Staging memory settings such as mcb_fault_strategy=deny or vmemsize=auto. " +
                 "The current emulator uses different memory corruption checks, so behavior may differ " +
                 "and the game may crash. Continue with the current emulator's checks instead? " +
                 "If you save this game, this choice applies to the saved copy.",

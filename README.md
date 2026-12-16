@@ -29,6 +29,13 @@ dialog action. SoundFont settings remain in library management, not launch dialo
 eXoDOS single-track MODE1 CUE/ISO CD mounts retain their image-backed startup.
 Image paths, directory extents and startup batches are validated; unsupported
 disc layouts report an error rather than silently changing launch commands.
+For eXoDOS configurations selecting MT-32, an explicit **Use AdLib**
+warning selects an AdLib (OPL2) fallback and disables MIDI, retaining Sound Blaster
+and speaker audio. Select AdLib in the game's own setup where supported;
+MT-32-only music is unavailable. This fallback is not MT-32 emulation and does
+not include proprietary ROMs or convert MT-32-only music. Saved fallback games
+retain that choice without reactivating a previously selected SoundFont.
+Unused MT-32 ROM settings do not block other MIDI devices.
 Selected tabs/filters and keyboard/controller focus have distinct highlights.
 RGB Classic Games and eXoDOS default to a stable shuffled tile order, with
 title sorting available. Results grow in batches of 100 as you scroll; the

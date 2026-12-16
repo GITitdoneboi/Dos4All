@@ -1,5 +1,6 @@
 package com.dos4all.providers
 
+import com.dos4all.SoundFontConfiguration
 import java.io.IOException
 import java.util.zip.ZipFile
 
@@ -8,13 +9,69 @@ internal object ExoDosConfig {
     private val sectionName = Regex("^\\[([a-z0-9]+)]$", RegexOption.IGNORE_CASE)
     private val mount = Regex("^mount\\s+c\\s+\\.\\\\eXoDOS(?:\\\\([A-Za-z0-9_+\\$~-]{1,8}))?\\\\?$", RegexOption.IGNORE_CASE)
     private val imageMount = Regex(
-        """^imgmount\s+d\s+\.\\eXoDOS\\([A-Za-z0-9_+$~.\\/-]+)\s+-t\s+cdrom$""",
+        """^imgmount\s+d\s+("[^"]+"|\S+)\s+-t\s+cdrom$""",
         RegexOption.IGNORE_CASE
     )
+    private val imageFilename = Regex("[A-Za-z0-9_+\\$~ .-]{1,251}\\.(?:cue|iso)", RegexOption.IGNORE_CASE)
     private val call = Regex("^call\\s+([A-Za-z0-9_+\\$~-]{1,8}(?:\\.(?:bat|exe|com))?)$", RegexOption.IGNORE_CASE)
     private val machines = setOf("svga_s3", "cga", "tandy", "pcjr", "ega", "hercules",
         "svga_et3000", "svga_et4000", "svga_paradise", "vesa_nolfb", "vesa_oldvbe", "vgaonly")
     private val sampleRates = setOf("8000", "11025", "16000", "22050", "32000", "44100", "48000", "49716")
+
+    fun prepareAudio(configuration: String, approveBuiltInAudio: () -> Boolean): String {
+        var section = ""
+        var requestsMt32 = false
+        val seen = mutableSetOf<String>()
+        configuration.lineSequence().forEach { raw ->
+            val line = raw.trim()
+            val header = sectionName.matchEntire(line)
+            if (header != null) {
+                section = header.groupValues[1].lowercase()
+                if (!seen.add("[$section]")) throw IOException("Unsupported eXoDOS configuration: duplicate section $section")
+            } else if (section != "autoexec" && '=' in line && !line.startsWith("#") && !line.startsWith(";") &&
+                !seen.add("$section.${line.substringBefore('=').trim().lowercase()}")) {
+                throw IOException("Unsupported eXoDOS configuration: duplicate setting in $section")
+            }
+            if (header == null && section == "midi" && !line.startsWith("#") && !line.startsWith(";") &&
+                line.substringBefore('=').trim().equals("mididevice", true) &&
+                line.substringAfter('=').trim().lowercase() in setOf("mt32", "mt-32")) {
+                requestsMt32 = true
+            }
+        }
+        if (requestsMt32 && !approveBuiltInAudio()) {
+            throw IOException("MT-32 emulation is unavailable. Built-in audio fallback was not approved.")
+        }
+        section = ""
+        return buildString {
+            if (requestsMt32) append(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE).append('\n')
+            configuration.lineSequence().forEach { raw ->
+                val line = raw.trim()
+                val header = sectionName.matchEntire(line)
+                if (header != null) section = header.groupValues[1].lowercase()
+                if (section == "mt32" || (requestsMt32 && section == "fluid")) return@forEach
+                if (header != null) {
+                    if (requestsMt32 && section == "autoexec" && "[sblaster]" !in seen) {
+                        append("[sblaster]\nsbtype=sb16\noplmode=opl2\n")
+                    }
+                    append(raw).append('\n')
+                    if (requestsMt32 && section == "midi") append("mpu401=none\n")
+                    if (requestsMt32 && section == "sblaster") append("sbtype=sb16\noplmode=opl2\n")
+                } else {
+                    val key = line.substringBefore('=').trim().lowercase()
+                    val setting = '=' in line && !line.startsWith("#") && !line.startsWith(";")
+                    when {
+                        setting && section == "midi" && key.startsWith("mt32.") -> Unit
+                        requestsMt32 && setting && section == "midi" &&
+                            key in setOf("mpu401", "midiconfig", "fluid.soundfont") -> Unit
+                        requestsMt32 && setting && section == "midi" && key == "mididevice" ->
+                            append("mididevice=none\n")
+                        requestsMt32 && setting && section == "sblaster" && key in setOf("sbtype", "oplmode") -> Unit
+                        else -> append(raw).append('\n')
+                    }
+                }
+            }
+        }
+    }
 
     fun translate(directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false): String {
         fun unsupported(reason: String): Nothing = throw IOException("Unsupported eXoDOS configuration: $reason")
@@ -96,11 +153,11 @@ internal object ExoDosConfig {
                 "midi.mididevice" -> {
                     if (value in setOf("mt32", "mt-32")) unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
                     if (value == "fluidsynth" && !selectedSoundFont) bankRequired()
-                    selectedSoundFont && value in setOf("fluidsynth", "default")
+                    value == "none" || selectedSoundFont && value in setOf("fluidsynth", "default")
                 }
                 "midi.mpu401" -> {
                     if (!selectedSoundFont && value in setOf("intelligent", "uart")) bankRequired()
-                    selectedSoundFont && value in setOf("intelligent", "uart")
+                    value == "none" || selectedSoundFont && value in setOf("intelligent", "uart")
                 }
                 "midi.midiconfig" -> {
                     if (!selectedSoundFont && value.endsWith(".sf2")) bankRequired()
@@ -156,8 +213,12 @@ internal object ExoDosConfig {
                     mounted = true
                 }
                 mounted && !drive && disc == null && imagePath != null -> {
-                    val path = imagePath.groupValues[1].replace('\\', '/')
-                    if (path.split('/').any { !name.matches(it) } ||
+                    val mountedImage = imagePath.groupValues[1].removeSurrounding("\"").replace('\\', '/')
+                    if (!mountedImage.startsWith("./eXoDOS/", true)) unsupported("image mount path")
+                    val path = mountedImage.substring("./eXoDOS/".length)
+                    val components = path.split('/')
+                    if (components.dropLast(1).any { !name.matches(it) } ||
+                        !imageFilename.matches(components.last()) ||
                         !path.substringBefore('/').equals(directory, true)) unsupported("image mount path")
                     disc = ExoDosDisc.inspect(zip, path)
                 }

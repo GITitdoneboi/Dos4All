@@ -112,6 +112,8 @@ internal class SoundFontStore(private val directory: File) {
 }
 
 internal object SoundFontConfiguration {
+    const val ADLIB_FALLBACK_NOTICE = "# Dos4All: user-approved AdLib fallback; MIDI disabled (not MT-32 emulation)"
+
     fun apply(configuration: String, selected: Boolean): String {
         val lines = configuration.lines()
         var section = ""

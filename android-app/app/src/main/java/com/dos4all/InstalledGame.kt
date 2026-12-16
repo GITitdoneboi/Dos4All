@@ -290,11 +290,12 @@ internal class SessionBundleStaging(private val directory: File) {
         val target = File(directory, fileName)
         val partial = File(directory, "$fileName.partial")
         partial.delete()
+        val selectedBank = bank.takeUnless { dosboxConf.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE) }
         try {
             source.use { input ->
                 FileOutputStream(partial).use { output ->
-                    JsDosBundleWriter.write(input, SoundFontConfiguration.apply(dosboxConf, bank != null), output, bank,
-                        maxUncompressedBytes = maxBytes, preserveConfiguration = bank != null, isCancelled = isCancelled)
+                    JsDosBundleWriter.write(input, SoundFontConfiguration.apply(dosboxConf, selectedBank != null), output, selectedBank,
+                        maxUncompressedBytes = maxBytes, preserveConfiguration = selectedBank != null, isCancelled = isCancelled)
                     output.fd.sync()
                 }
             }

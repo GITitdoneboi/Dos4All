@@ -3,6 +3,7 @@ package com.dos4all
 import com.dos4all.providers.ExoDosProvider
 import com.dos4all.providers.ExoDosArtwork
 import com.dos4all.providers.ExoDosEntry
+import com.dos4all.providers.ExoDosConfig
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -241,7 +242,7 @@ class ExoDosProviderTest {
     }
 
     private fun discZip(raw: Boolean, batch: String = "@RUN +S", cueName: String = "DISC.IMG",
-        corrupt: Boolean = false): File {
+        corrupt: Boolean = false, imageName: String = "DISC"): File {
         val image = ByteArray(24 * 2048)
         fun record(name: ByteArray, block: Int, size: Int, directory: Boolean = false): ByteArray {
             val length = 33 + name.size + if (name.size % 2 == 0) 1 else 0
@@ -275,10 +276,10 @@ class ExoDosProviderTest {
         val file = folder.newFile()
         ZipOutputStream(file.outputStream()).use { output ->
             for ((path, bytes) in listOf(
-                "GAME/CD/DISC.CUE" to """FILE "$cueName" BINARY
+                "GAME/CD/$imageName.CUE" to """FILE "$cueName" BINARY
                     TRACK 1 MODE1/${if (raw) 2352 else 2048}
                     INDEX 1 00:00:00""".trimIndent().toByteArray(),
-                "GAME/CD/DISC.IMG" to payload,
+                "GAME/CD/$imageName.IMG" to payload,
                 "GAME/CD/DISC.ISO" to image,
                 "GAME/RUN.EXE" to "synthetic".toByteArray(),
                 "GAME/START.BAT" to "MISSING".toByteArray()
@@ -336,6 +337,24 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun acceptsSafeLongImageNamesWithoutAllowingHostPathsOrTraversal() {
+        for (filename in listOf("Bible_Adventures", "Bible Adventures")) {
+            ZipFile(discZip(true, cueName = "$filename.IMG", imageName = filename)).use { input ->
+                val source = discConfig.replace(".\\eXoDOS\\GAME\\CD\\DISC.CUE",
+                    "\".\\eXoDOS\\GAME\\CD\\$filename.CUE\"")
+                assertTrue(ExoDosProvider.translateConfig("GAME", source, input)
+                    .contains("imgmount d \"GAME/CD/$filename.CUE\" -t cdrom"))
+                for (unsafe in listOf("C:\\GAME\\CD\\$filename.CUE", ".\\eXoDOS\\GAME\\..\\$filename.CUE",
+                    ".\\eXoDOS\\GAME\\CD\\..\\$filename.CUE")) {
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME",
+                            source.replace(".\\eXoDOS\\GAME\\CD\\$filename.CUE", unsafe), input)
+                    }
+                }
+            }
+        }
+    }
+
     private val config = """
         # Config file for Dosbox-ECE r4230
         [sdl]
@@ -367,6 +386,57 @@ class ExoDosProviderTest {
         @RUN
         exit
     """.trimIndent()
+
+    @Test fun mt32FallbackRequiresApprovalAndPreservesBuiltInSoundAndStartup() {
+        val original = config.replace("[autoexec]", """
+            [midi]
+            mididevice=mt32
+            mpu401=intelligent
+            fluid.soundfont=.\mt32\SoundCanvas.sf2
+            mt32.romdir=.\mt32
+            [mt32]
+            romdir=.\mt32
+            [sblaster]
+            sbtype=sb16
+            irq=7
+            [autoexec]
+        """.trimIndent())
+        assertThrows(IOException::class.java) { ExoDosConfig.prepareAudio(original) { false } }
+        assertThrows(IOException::class.java) {
+            ExoDosConfig.prepareAudio(original.replace("mpu401=intelligent",
+                "mpu401=intelligent\nmpu401=uart")) { true }
+        }
+        var approvals = 0
+        val fallback = ExoDosConfig.prepareAudio(original) { approvals++; true }
+        assertEquals(1, approvals)
+        ZipFile(zip("GAME/RUN.EXE" to "synthetic")).use { input ->
+            val actual = ExoDosProvider.translateConfig("GAME", fallback, input)
+            assertTrue(actual.contains("[midi]\nmpu401=none\nmididevice=none\n"))
+            assertTrue(actual.contains("[sblaster]\nsbtype=sb16\noplmode=opl2\nirq=7\n"))
+            assertTrue(actual.endsWith("cd \\GAME\nRUN\nexit\n"))
+            assertFalse(actual.contains("romdir"))
+            assertFalse(actual.contains("soundfont"))
+            assertThrows(IOException::class.java) {
+                ExoDosProvider.translateConfig("GAME", fallback.replace("memsize=16", "memsize=999"), input)
+            }
+            val absentCard = original.substringBefore("[sblaster]") + original.substringAfter("[sblaster]")
+                .substringAfter("[autoexec]").let { "[autoexec]$it" }
+            assertTrue(ExoDosProvider.translateConfig("GAME",
+                ExoDosConfig.prepareAudio(absentCard) { true }, input)
+                .contains("[sblaster]\nsbtype=sb16\noplmode=opl2\n"))
+        }
+    }
+
+    @Test fun inactiveMt32RomSettingsDoNotRequireRomsOrChangeSelectedMidiDevice() {
+        val original = config.replace("[autoexec]",
+            "[midi]\nmididevice=fluidsynth\n[mt32]\nromdir=.\\mt32\n[autoexec]")
+        val prepared = ExoDosConfig.prepareAudio(original) { throw AssertionError("Inactive MT-32 requested approval") }
+        assertFalse(prepared.contains("[mt32]"))
+        ZipFile(zip("GAME/RUN.EXE" to "synthetic")).use { input ->
+            assertTrue(ExoDosProvider.translateConfig("GAME", prepared, input, true)
+                .contains("mididevice=fluidsynth"))
+        }
+    }
 
     @Test fun soundFontMidiRequiresExplicitSelectionAndNeverAcceptsMt32OrUnknownAudio() {
         val game = zip("GAME/RUN.EXE" to "synthetic")

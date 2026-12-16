@@ -111,6 +111,31 @@ class SoundFontTest {
         }
     }
 
+    @Test fun approvedAdlibFallbackPersistsWithoutReactivatingAPreviouslySelectedBank() {
+        val store = SoundFontStore(folder.newFolder("adlib-banks"))
+        store.select("game", "Previous.sf2", ByteArrayInputStream(bank()))
+        val configuration = SoundFontConfiguration.ADLIB_FALLBACK_NOTICE +
+            "\n[midi]\nmididevice=none\nmpu401=none\n[sblaster]\nsbtype=sb16\noplmode=opl2\n[autoexec]\ngame.exe"
+        val archive = ByteArrayOutputStream()
+        ZipOutputStream(archive).use { zip ->
+            zip.putNextEntry(ZipEntry("game.exe"))
+            zip.write("synthetic".toByteArray())
+            zip.closeEntry()
+        }
+        val stage = SessionBundleStaging(folder.newFolder("adlib-session"))
+        val first = stage.stage(archive.toByteArray(), configuration, "session-1.jsdos", store.get("game"))
+        val installed = File(folder.root, "adlib-installed.jsdos").apply { writeBytes(first.readBytes()) }
+        val relaunched = stage.stageExisting(installed, "session-2.jsdos", store.get("game"))
+        ZipFile(relaunched).use { zip ->
+            val actual = zip.getInputStream(zip.getEntry(".jsdos/dosbox.conf")).reader().readText()
+            assertTrue(actual.contains("mididevice=none"))
+            assertTrue(actual.contains("oplmode=opl2"))
+            assertFalse(actual.contains("mididevice=fluidsynth"))
+            assertNull(zip.getEntry(SoundFontStore.SESSION_PATH))
+        }
+        assertNotNull(store.get("game"))
+    }
+
     @Test fun exodosMidiSoundfontPathIsNotAnMt32DeviceAndIsRemovedOnlyForOverride() {
         val source = "[midi]\nmpu401=intelligent\nfluid.soundfont=.\\mt32\\soundcanvas.sf2\n" +
             "midiconfig=.\\mt32\\soundcanvas.sf2\n[autoexec]\ngame"

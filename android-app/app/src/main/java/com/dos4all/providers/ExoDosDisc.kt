@@ -38,7 +38,7 @@ internal data class ExoDosDisc(
                     bytes.toString(Charsets.ISO_8859_1)
                 }
                 val cue = Regex(
-                    """\s*FILE "([A-Za-z0-9_+$~-]{1,8}\.(?:img|bin|iso))" BINARY\s+TRACK 0?1 MODE1/(2048|2352)\s+INDEX 0?1 00:00:00\s*""",
+                    """\s*FILE "([A-Za-z0-9_+$~ .-]{1,251}\.(?:img|bin|iso))" BINARY\s+TRACK 0?1 MODE1/(2048|2352)\s+INDEX 0?1 00:00:00\s*""",
                     RegexOption.IGNORE_CASE
                 ).matchEntire(text) ?: unsupported("only a single MODE1 data track is supported")
                 image = member(listOf(source.name.substringBeforeLast('/', ""), cue.groupValues[1])

@@ -1087,7 +1087,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .setNeutralButton("Save to device") { _, _ ->
                 installProviderGame(entry.id, entry.title, "eXoDOS · Internet Archive") { progress, cancelled, approve ->
                     val prepared = exoProvider.prepareToFile(
-                        index, entry, soundFonts.get(entry.id) != null, approve, progress, cancelled
+                        index, entry, soundFonts.get(entry.id) != null, approve, progress, cancelled,
+                        { approveBuiltInAudio(entry.title, cancelled) }
                     )
                     ProviderPackage(prepared.file, prepared.configuration)
                 }
@@ -1123,17 +1124,20 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                                 }
                             }
                         }
-                    }, cancelled
+                    }, cancelled, { approveBuiltInAudio(entry.title, cancelled) }
                 )
+                val sessionBank = bank.takeUnless {
+                    prepared.configuration.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE)
+                }
                 val staged = SessionBundleStaging(sessionDirectory).stage(
-                    prepared.file, prepared.configuration, "session-$generation.jsdos", bank, cancelled
+                    prepared.file, prepared.configuration, "session-$generation.jsdos", sessionBank, cancelled
                 )
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != hostedLoadGeneration) return@runOnUiThread
                     try {
                         activityState.recordLaunch(entry.id)
                         launchStagedSession(ProviderSession(
-                            entry.id, entry.title, "eXoDOS · Internet Archive", staged, prepared.configuration, bank != null
+                            entry.id, entry.title, "eXoDOS · Internet Archive", staged, prepared.configuration, sessionBank != null
                         ))
                     } catch (error: Exception) {
                         returnToLibrary()
@@ -1337,6 +1341,28 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         warning: HostedArchiveLoader.LargeDownloadWarning,
         isCancelled: () -> Boolean
     ): Boolean {
+        val size = warning.expectedBytes?.let(::formatBytes) ?: "unknown"
+        val message = "This download exceeds 64 MiB (reported size: $size; " +
+            "downloaded so far: ${formatBytes(warning.downloadedBytes)}). " +
+            "It may use significant storage and data. Downloads above 512 MiB and archives " +
+            "expanding beyond 256 MiB cannot be used. Continue?"
+        return approveWorkerAction("Large download: $title", message, "Download", isCancelled)
+    }
+
+    private fun approveBuiltInAudio(title: String, isCancelled: () -> Boolean): Boolean =
+        approveWorkerAction("MT-32 unavailable: $title",
+            "The packaged emulator does not emulate MT-32 or include its proprietary ROMs. " +
+                "Continue with AdLib (OPL2) enabled and MIDI disabled? " +
+                "Select AdLib in the game's setup where supported. Sound Blaster and speaker audio remain available. " +
+                "MT-32 music will be missing. This is not MT-32 emulation.",
+            "Use AdLib", isCancelled)
+
+    private fun approveWorkerAction(
+        title: String,
+        message: String,
+        positiveLabel: String,
+        isCancelled: () -> Boolean
+    ): Boolean {
         val abandoned = AtomicBoolean(false)
         val dialog = AtomicReference<AlertDialog?>()
         val cancelled = { isCancelled() || !activityResumed || activityDestroyed }
@@ -1346,15 +1372,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     resolve(false)
                     return@runOnUiThread
                 }
-                val size = warning.expectedBytes?.let(::formatBytes) ?: "unknown"
-                val message = "This download exceeds 64 MiB (reported size: $size; " +
-                    "downloaded so far: ${formatBytes(warning.downloadedBytes)}). " +
-                    "It may use significant storage and data. Downloads above 512 MiB and archives " +
-                    "expanding beyond 256 MiB cannot be used. Continue?"
                 dialog.set(AlertDialog.Builder(this)
-                    .setTitle("Large download: $title")
+                    .setTitle(title)
                     .setMessage(message)
-                    .setPositiveButton("Download") { _, _ -> resolve(true) }
+                    .setPositiveButton(positiveLabel) { _, _ -> resolve(true) }
                     .setNegativeButton("Cancel") { _, _ -> resolve(false) }
                     .setOnDismissListener { resolve(false) }
                     .show())

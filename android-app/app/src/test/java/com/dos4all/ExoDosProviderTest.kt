@@ -973,6 +973,20 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun preservesMiamiViceGameBlasterConfigCommand() {
+        val batch = "CONFIG -set \"sbtype=gb\"\nRUN.EXE"
+        val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val actual = ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@call START"), input)
+                assertTrue(actual.contains("cd \\GAME\ncall START\nexit\n"))
+                assertEquals(batch, input.getInputStream(input.getEntry("GAME/START.BAT")).reader().readText())
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun preservesMiamiViceSoundBlasterCopyCommand() {
         val batch = "copy \\sb16\\*.* \\\ncopy \\soundblaster\\*.* .\nRUN.EXE"
         val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic")

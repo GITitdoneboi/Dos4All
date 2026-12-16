@@ -135,6 +135,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var activeHostedGame = false
     private var pendingHostedGame = false
     @Volatile private var hostedLoadGeneration = 0
+    @Volatile private var sessionAdlibFallbackApproved = false
     private lateinit var classicQuery: EditText
     private lateinit var classicStatus: TextView
     private lateinit var classicGrid: GridLayout
@@ -1373,14 +1374,18 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         return approveWorkerAction("Large download: $title", message, "Download", isCancelled)
     }
 
-    private fun approveBuiltInAudio(title: String, isCancelled: () -> Boolean): Boolean =
-        approveWorkerAction("Requested MIDI audio unavailable: $title",
+    private fun approveBuiltInAudio(title: String, isCancelled: () -> Boolean): Boolean {
+        if (sessionAdlibFallbackApproved) return true
+        val approved = approveWorkerAction("Requested MIDI audio unavailable: $title",
             "The requested MIDI audio cannot be used without its required SoundFont or MT-32 support. " +
                 "The packaged emulator does not emulate MT-32 or include its proprietary ROMs. " +
                 "Continue with AdLib (OPL2) enabled and MIDI disabled? " +
                 "Select AdLib in the game's setup where supported. Sound Blaster and speaker audio remain available. " +
                 "MIDI-only music will be missing. This does not reproduce the requested SoundFont or emulate MT-32.",
             "Use AdLib", isCancelled)
+        if (approved) sessionAdlibFallbackApproved = true
+        return approved
+    }
 
     private fun approveWorkerAction(
         title: String,

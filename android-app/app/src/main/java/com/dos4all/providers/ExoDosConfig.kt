@@ -398,6 +398,10 @@ internal object ExoDosConfig {
             "^config(?:\\.com)?\\s+-set\\s+\"(?:midi\\.)?(?:mididevice=(?:default|auto|fluidsynth|none|mt32)|mpu401=(?:intelligent|uart|none))\"$",
             RegexOption.IGNORE_CASE
         )
+        val soundBlasterSetting = Regex(
+            "^config(?:\\.com)?\\s+-set\\s+\"(?:sbtype|sblaster\\.sbtype)=(?:none|sb1|sb2|sbpro1|sbpro2|sb16|gb)\"$",
+            RegexOption.IGNORE_CASE
+        )
         val lines = text.trimEnd('\u001a').lineSequence().map { raw ->
             if (raw.any { it.code < 32 && it != '\t' }) unsupported("unsafe control character")
             val line = raw.trim().removePrefix("@").trim()
@@ -437,7 +441,7 @@ internal object ExoDosConfig {
                         unsupported("unsafe copy command")
                     }
                 }
-                tandySetting.matches(line) || midiSetting.matches(line) -> {
+                tandySetting.matches(line) || midiSetting.matches(line) || soundBlasterSetting.matches(line) -> {
                     if (executableCandidates(currentDirectory, executable).any(paths::contains)) {
                         unsupported("CONFIG is shadowed by a local executable")
                     }

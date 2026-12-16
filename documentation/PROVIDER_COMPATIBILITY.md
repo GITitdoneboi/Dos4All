@@ -97,8 +97,22 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   `render.monochrome_palette=white|amber|green|gray|grey` is preserved in the
   provider source and translated with an explicit generated comment. It is not
   silently mapped to a classic-core setting; Hercules F11 hue control remains
-  the backend-supported mechanism where available. Unknown values and the
+  the backend-supported mechanism where available. For `green`, this is a
+  warned compatibility approximation, not evidence of a pixel-identical
+  DOSBox-Staging palette. Unknown values and the
   misspelled `monochrome_pallet` key remain unsupported.
+
+  **Recorded 7,666-config structural coverage:** The acquired snapshot
+  audit reached named-file lookup for 3,783 configurations. Leading first
+  blockers were external Fluid/SoundFont requirements (740 configurations,
+  1,492 source occurrences), Staging MCB `deny` (700 first blockers, 705
+  occurrences), MT-32 (655 first blockers, 694 occurrences), and GUS in later
+  ranked audits (357/369 source occurrences depending on profile mode). These
+  counts overlap and are not working-game counts. The audit used empty game
+  archives and structural lookup only. `vmemsize=auto` appeared in 697 of the
+  700 MCB profiles and numeric values `8` and `1` appeared in the remaining
+  profiles. Real gameplay remains unverified except for separately recorded
+  emulator startup observations.
 - The classic worker includes optional offline FluidSynth 2.6.4 synthesis.
   Open the game's **SoundFont settings**, explicitly choose a local SF2
   (maximum 128 MiB), and configure the DOS game's own setup for General MIDI

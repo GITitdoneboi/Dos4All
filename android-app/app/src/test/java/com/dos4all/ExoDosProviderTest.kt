@@ -848,6 +848,43 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun representativeStagingMemoryAndPaletteConfigsRemainHonest() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val policeQuest = config
+                    .replace("memsize=16", "memsize=16\nvmemsize=auto")
+                    .replace("[render]", "[render]\nmonochrome_palette=green")
+                var approvals = 0
+                val police = ExoDosProvider.translateConfig("GAME", policeQuest, input, false) {
+                    approvals++
+                    true
+                }
+                assertEquals(1, approvals)
+                assertTrue(police.contains("dosbox.vmemsize=auto"))
+                assertTrue(police.contains("render.monochrome_palette=green"))
+                assertFalse(police.contains("\nvmemsize="))
+                assertTrue(police.contains("classic Hercules"))
+
+                val ishar = config
+                    .replace("memsize=16", "memsize=16\nmcb_fault_strategy=deny\nvmemsize=auto")
+                    .replace("[render]", "[render]\nmonochrome_palette=green")
+                approvals = 0
+                val approvedIshar = ExoDosProvider.translateConfig("GAME", ishar, input, false) {
+                    approvals++
+                    true
+                }
+                assertEquals(2, approvals)
+                assertTrue(approvedIshar.contains("mcb_fault_strategy=deny"))
+                assertTrue(approvedIshar.contains("dosbox.vmemsize=auto"))
+                assertTrue(ishar.contains("mcb_fault_strategy=deny"))
+                assertTrue(ishar.contains("vmemsize=auto"))
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun monochromePaletteUsesExplicitCompatibilityNoteAndRejectsUnknownValues() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         try {

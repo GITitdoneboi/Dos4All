@@ -36,6 +36,9 @@ MT-32-only music is unavailable. This fallback is not MT-32 emulation and does
 not include proprietary ROMs or convert MT-32-only music. Saved fallback games
 retain that choice without reactivating a previously selected SoundFont.
 Unused MT-32 ROM settings do not block other MIDI devices.
+Validated eXoDOS batches retain literal executable switches and standalone
+positional arguments (`%1` through `%9`) for COM/EXE commands. Environment
+expansion, chaining, redirection and nested batches remain unsupported.
 Selected tabs/filters and keyboard/controller focus have distinct highlights.
 RGB Classic Games and eXoDOS default to a stable shuffled tile order, with
 title sorting available. Results grow in batches of 100 as you scroll; the

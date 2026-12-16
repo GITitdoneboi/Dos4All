@@ -933,6 +933,32 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun preservesIceBoxStylePositionalArgumentsSwitchesAndErrorExitBatch() {
+        val batch = "@echo off\nIB.COM %1 %2 /Normal_PC /Sound_Blaster /Right_Mouse\n" +
+            "if errorlevel 1 goto error_exit\nif errorlevel 0 goto ok_exit\n:error_exit\npause\n:ok_exit\ncd .."
+        val startup = config.replace("@RUN", "@call INTRO")
+        val game = zip("GAME/INTRO.BAT" to batch, "GAME/IB.COM" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val actual = ExoDosProvider.translateConfig("GAME", startup, input)
+                assertTrue(actual.endsWith("cd \\GAME\ncall INTRO\nexit\n"))
+                assertEquals(batch, input.getInputStream(input.getEntry("GAME/INTRO.BAT")).reader().readText())
+            }
+        } finally { game.delete() }
+        for (command in listOf("IB.COM %PATH%", "IB.COM %1%2", "IB.COM %*", "IB.COM %0",
+            "IB.COM %1 & del SAVE.DAT", "IB.COM %1 > SAVE.DAT", "IB.COM /Sound_Blaster|other",
+            "OTHER.BAT %1", "IB.COM %1 /../OTHER", "pause > SAVE.DAT")) {
+            val unsafe = zip("GAME/INTRO.BAT" to command, "GAME/IB.COM" to "synthetic")
+            try {
+                ZipFile(unsafe).use { input ->
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", startup, input)
+                    }
+                }
+            } finally { unsafe.delete() }
+        }
+    }
+
     @Test fun rejectsMissingAmbiguousUnsafeAndUnsupportedConfigurations() {
         val ambiguous = zip(
             "eXo/eXoDOS/!dos/GAME/Example (1993).bat" to "",

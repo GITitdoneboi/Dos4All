@@ -13,6 +13,8 @@ internal object ExoDosConfig {
         RegexOption.IGNORE_CASE
     )
     private val imageFilename = Regex("[A-Za-z0-9_+\\$~ .-]{1,251}\\.(?:cue|iso)", RegexOption.IGNORE_CASE)
+    private val batchSwitch = Regex("/[A-Za-z0-9_+\\$~-]{1,64}")
+    private val positionalArgument = Regex("%[1-9]")
     private val call = Regex("^call\\s+([A-Za-z0-9_+\\$~-]{1,8}(?:\\.(?:bat|exe|com))?)$", RegexOption.IGNORE_CASE)
     private val machines = setOf("svga_s3", "cga", "tandy", "pcjr", "ega", "hercules",
         "svga_et3000", "svga_et4000", "svga_paradise", "vesa_nolfb", "vesa_oldvbe", "vgaonly")
@@ -324,15 +326,24 @@ internal object ExoDosConfig {
         var lastExecutable = -1
         var currentDirectory = directory.lowercase()
         var changesDirectory = false
-        val label = Regex("^:([A-Za-z0-9_]{1,8})$")
-        val jump = Regex("^(?:if\\s+errorlevel\\s*=?\\s*[1-9][0-9]*\\s+)?goto\\s+([A-Za-z0-9_]{1,8})$", RegexOption.IGNORE_CASE)
+        val label = Regex("^:([A-Za-z0-9_]{1,64})$")
+        val jump = Regex("^(?:if\\s+errorlevel\\s*=?\\s*(?:0|[1-9][0-9]*)\\s+)?goto\\s+([A-Za-z0-9_]{1,64})$", RegexOption.IGNORE_CASE)
         val choice = Regex("^choice\\s+/c:[A-Za-z0-9]{1,36}\\s+/n(?:\\s+[A-Za-z0-9 .,!?':;-]+)?$", RegexOption.IGNORE_CASE)
-        val mouseGuard = Regex("^if\\s+errorlevel\\s*=?\\s*1\\s+goto\\s+[A-Za-z0-9_]{1,8}$", RegexOption.IGNORE_CASE)
+        val mouseGuard = Regex("^if\\s+errorlevel\\s*=?\\s*1\\s+goto\\s+[A-Za-z0-9_]{1,64}$", RegexOption.IGNORE_CASE)
         val tandySetting = Regex("^config(?:\\.com)?\\s+-set\\s+\"tandy=(?:on|off|auto)\"$", RegexOption.IGNORE_CASE)
         val lines = text.trimEnd('\u001a').lineSequence().map { raw ->
             if (raw.any { it.code < 32 && it != '\t' }) unsupported("unsafe control character")
             val line = raw.trim().removePrefix("@").trim()
-            if (line.any { it in "&|<>%^" || it.code < 32 }) unsupported("unsafe command")
+            if (line.any { it in "&|<>^" || it.code < 32 }) unsupported("unsafe command")
+            if ('%' in line) {
+                val tokens = line.split(Regex("\\s+"))
+                val executable = tokens.first()
+                if (!name.matches(executable) ||
+                    executable.substringAfterLast('.').lowercase() !in setOf("com", "exe") ||
+                    tokens.drop(1).any { !name.matches(it) && !batchSwitch.matches(it) && !positionalArgument.matches(it) }) {
+                    unsupported("unsafe parameter expansion")
+                }
+            }
             line
         }.filter(String::isNotEmpty).toList()
         for ((position, line) in lines.withIndex()) {
@@ -351,6 +362,7 @@ internal object ExoDosConfig {
                     if (position != lines.lastIndex) unsupported("EXIT must be the final batch command")
                 }
                 choice.matches(line) -> Unit
+                line.equals("pause", true) -> Unit
                 tandySetting.matches(line) -> {
                     if (executableCandidates(currentDirectory, executable).any(paths::contains)) {
                         unsupported("CONFIG is shadowed by a local executable")
@@ -374,7 +386,9 @@ internal object ExoDosConfig {
                     if (target in directories) currentDirectory = target
                     changesDirectory = true
                 }
-                arguments.all(name::matches) -> {
+                name.matches(executable) && arguments.drop(1).all {
+                    name.matches(it) || batchSwitch.matches(it) || positionalArgument.matches(it)
+                } -> {
                     val candidates = executableCandidates(currentDirectory, executable).filter(paths::contains)
                     // The pinned DOS shell searches COM, EXE, then BAT in this directory.
                     val selected = candidates.firstOrNull()

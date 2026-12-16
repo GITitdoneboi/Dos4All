@@ -438,6 +438,58 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun unavailableSoundFontFallbackRequiresApprovalAndPreservesExplicitBank() {
+        val original = config.replace("[autoexec]",
+            "[midi]\nfluid.soundfont=.\\mt32\\SoundCanvas.sf2\nmt32.romdir=.\\mt32\n[autoexec]")
+        assertThrows(IOException::class.java) { ExoDosConfig.prepareAudio(original) { false } }
+        var approvals = 0
+        val prepared = ExoDosConfig.prepareAudio(original) { approvals++; true }
+        assertEquals(1, approvals)
+        assertTrue(prepared.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE))
+        ZipFile(zip("GAME/RUN.EXE" to "synthetic")).use { input ->
+            val translated = ExoDosProvider.translateConfig("GAME", prepared, input)
+            assertTrue(translated.contains("mpu401=none\nmididevice=none"))
+            assertTrue(translated.contains("sbtype=sb16\noplmode=opl2"))
+            assertFalse(translated.contains("soundfont"))
+            assertTrue(translated.endsWith("cd \\GAME\nRUN\nexit\n"))
+            val absentMidi = ExoDosConfig.prepareAudio(original.replace(
+                "[midi]\nfluid.soundfont", "[fluid]\nsoundfont")
+                .replace("mt32.romdir=.\\mt32\n", "")) { true }
+            assertTrue(ExoDosProvider.translateConfig("GAME", absentMidi, input)
+                .contains("[midi]\nmididevice=none\nmpu401=none"))
+            val selected = ExoDosConfig.prepareAudio(original, true) {
+                throw AssertionError("Selected SoundFont requested fallback")
+            }
+            assertTrue(ExoDosProvider.translateConfig("GAME", selected, input, true)
+                .contains("fluid.soundfont=.\\mt32\\SoundCanvas.sf2"))
+            for (extra in listOf("mpu401=unknown", "midiconfig=unsafe", "fluid.unknown=value")) {
+                assertThrows(IOException::class.java) {
+                    val unsafe = ExoDosConfig.prepareAudio(original.replace("[midi]", "[midi]\n$extra")) { true }
+                    ExoDosProvider.translateConfig("GAME", unsafe, input)
+                }
+            }
+        }
+    }
+
+    @Test fun directoryCdMountRetainsSafeExistingGameDirectory() {
+        val original = config.replace("c:\n", "mount d .\\eXoDOS\\GAME\\CD\\ -t cdrom\nc:\n")
+        ZipFile(zip("GAME/RUN.EXE" to "synthetic", "GAME/CD/DATA.DAT" to "synthetic")).use { input ->
+            val translated = ExoDosProvider.translateConfig("GAME", original, input)
+            assertTrue(translated.contains("mount d \"GAME\\CD\" -t cdrom"))
+            assertTrue(translated.endsWith("cd \\GAME\nRUN\nexit\n"))
+            for (path in listOf("GAME\\..\\CD", "OTHER\\CD", "GAME\\MISSING", "GAME\\CD\\..", "GAME\\CD\\\\BAD")) {
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME",
+                        original.replace("GAME\\CD\\", path), input)
+                }
+            }
+            assertThrows(IOException::class.java) {
+                ExoDosProvider.translateConfig("GAME",
+                    original.replace("c:\n", "mount d .\\eXoDOS\\GAME\\CD\\ -t cdrom\nc:\n"), input)
+            }
+        }
+    }
+
     @Test fun soundFontMidiRequiresExplicitSelectionAndNeverAcceptsMt32OrUnknownAudio() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         try {

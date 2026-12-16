@@ -29,13 +29,18 @@ dialog action. SoundFont settings remain in library management, not launch dialo
 eXoDOS single-track MODE1 CUE/ISO CD mounts retain their image-backed startup.
 Image paths, directory extents and startup batches are validated; unsupported
 disc layouts report an error rather than silently changing launch commands.
-For eXoDOS configurations selecting MT-32, an explicit **Use AdLib**
+For eXoDOS configurations selecting MT-32 or requesting an unavailable SF2,
+an explicit **Use AdLib**
 warning selects an AdLib (OPL2) fallback and disables MIDI, retaining Sound Blaster
 and speaker audio. Select AdLib in the game's own setup where supported;
-MT-32-only music is unavailable. This fallback is not MT-32 emulation and does
-not include proprietary ROMs or convert MT-32-only music. Saved fallback games
+MIDI-only music is unavailable. This fallback is not MT-32 emulation and does
+not include proprietary ROMs, reproduce the requested bank, or convert MIDI music.
+Saved fallback games
 retain that choice without reactivating a previously selected SoundFont.
 Unused MT-32 ROM settings do not block other MIDI devices.
+An explicitly selected local SF2 is retained instead of requesting the fallback.
+Directory-backed eXoDOS CD mounts are supported when their safe path stays inside
+the selected game's archive and the directory exists.
 Validated eXoDOS batches retain literal executable switches and standalone
 positional arguments (`%1` through `%9`) for COM/EXE commands. Environment
 expansion, chaining, redirection and nested batches remain unsupported.

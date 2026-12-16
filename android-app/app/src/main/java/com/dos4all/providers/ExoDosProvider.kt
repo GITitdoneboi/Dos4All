@@ -143,7 +143,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
         if (selected !in index.entries) throw IOException("The selected eXoDOS file is not in this index.")
         selected.unavailable?.let { throw IOException(it) }
         val config = findConfiguration(metadataZip(index.metadataArchive), selected.title)
-        val configuration = ExoDosConfig.prepareAudio(config.second, approveBuiltInAudio)
+        val configuration = ExoDosConfig.prepareAudio(config.second, selectedSoundFont, approveBuiltInAudio)
         val release = ArchiveRelease("exodos-full", selected.fileName, selected.sha1, "", SOURCE_URL,
             selected.size.takeIf { it > 0 })
         val file = ArchiveReleaseLoader(cacheDir).loadToFile(release, approveLargeDownload, progress, isCancelled)

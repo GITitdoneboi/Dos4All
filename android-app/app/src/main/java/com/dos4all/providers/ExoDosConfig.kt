@@ -12,6 +12,10 @@ internal object ExoDosConfig {
         """^imgmount\s+d\s+("[^"]+"|\S+)\s+-t\s+cdrom$""",
         RegexOption.IGNORE_CASE
     )
+    private val directoryMount = Regex(
+        """^mount\s+d\s+("[^"]+"|\S+)\s+-t\s+cdrom$""",
+        RegexOption.IGNORE_CASE
+    )
     private val imageFilename = Regex("[A-Za-z0-9_+\\$~ .-]{1,251}\\.(?:cue|iso)", RegexOption.IGNORE_CASE)
     private val batchSwitch = Regex("/[A-Za-z0-9_+\\$~-]{1,64}")
     private val positionalArgument = Regex("%[1-9]")
@@ -20,9 +24,15 @@ internal object ExoDosConfig {
         "svga_et3000", "svga_et4000", "svga_paradise", "vesa_nolfb", "vesa_oldvbe", "vgaonly")
     private val sampleRates = setOf("8000", "11025", "16000", "22050", "32000", "44100", "48000", "49716")
 
-    fun prepareAudio(configuration: String, approveBuiltInAudio: () -> Boolean): String {
+    fun prepareAudio(
+        configuration: String,
+        selectedSoundFont: Boolean = false,
+        approveBuiltInAudio: () -> Boolean
+    ): String {
         var section = ""
         var requestsMt32 = false
+        var requestsBank = false
+        var midiDevice: String? = null
         val seen = mutableSetOf<String>()
         configuration.lineSequence().forEach { raw ->
             val line = raw.trim()
@@ -39,35 +49,63 @@ internal object ExoDosConfig {
                 line.substringAfter('=').trim().lowercase() in setOf("mt32", "mt-32")) {
                 requestsMt32 = true
             }
+            if (header == null && !line.startsWith("#") && !line.startsWith(";") && '=' in line) {
+                val key = line.substringBefore('=').trim().lowercase()
+                val value = line.substringAfter('=').trim().lowercase()
+                if (section == "midi" && key == "mididevice") midiDevice = value
+                if ((section == "fluid" && key == "soundfont") ||
+                    (section == "midi" && key in setOf("fluid.soundfont", "midiconfig"))) {
+                    if (value.endsWith(".sf2")) requestsBank = true
+                }
+            }
         }
-        if (requestsMt32 && !approveBuiltInAudio()) {
-            throw IOException("MT-32 emulation is unavailable. Built-in audio fallback was not approved.")
+        val fallback = requestsMt32 || (!selectedSoundFont && requestsBank &&
+            midiDevice in setOf(null, "auto", "default", "fluidsynth"))
+        if (fallback && !approveBuiltInAudio()) {
+            throw IOException("Requested MIDI audio is unavailable. Built-in AdLib fallback was not approved.")
         }
         section = ""
         return buildString {
-            if (requestsMt32) append(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE).append('\n')
+            if (fallback) append(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE).append('\n')
             configuration.lineSequence().forEach { raw ->
                 val line = raw.trim()
                 val header = sectionName.matchEntire(line)
                 if (header != null) section = header.groupValues[1].lowercase()
-                if (section == "mt32" || (requestsMt32 && section == "fluid")) return@forEach
+                if (section == "mt32") return@forEach
                 if (header != null) {
-                    if (requestsMt32 && section == "autoexec" && "[sblaster]" !in seen) {
+                    if (fallback && section == "autoexec" && "[midi]" !in seen) {
+                        append("[midi]\nmididevice=none\nmpu401=none\n")
+                    }
+                    if (fallback && section == "autoexec" && "[sblaster]" !in seen) {
                         append("[sblaster]\nsbtype=sb16\noplmode=opl2\n")
                     }
                     append(raw).append('\n')
-                    if (requestsMt32 && section == "midi") append("mpu401=none\n")
-                    if (requestsMt32 && section == "sblaster") append("sbtype=sb16\noplmode=opl2\n")
+                    if (fallback && section == "midi") {
+                        append("mpu401=none\n")
+                        if (midiDevice == null) append("mididevice=none\n")
+                    }
+                    if (fallback && section == "sblaster") append("sbtype=sb16\noplmode=opl2\n")
                 } else {
                     val key = line.substringBefore('=').trim().lowercase()
                     val setting = '=' in line && !line.startsWith("#") && !line.startsWith(";")
+                    if (fallback && setting) {
+                        val value = line.substringAfter('=').trim().lowercase()
+                        val supported = when ("$section.$key") {
+                            "midi.mpu401" -> value in setOf("none", "intelligent", "uart")
+                            "midi.midiconfig" -> value.isEmpty() || value.endsWith(".sf2")
+                            "fluid.soundfont", "midi.fluid.soundfont" -> value.endsWith(".sf2")
+                            else -> true
+                        }
+                        if (!supported) throw IOException("Unsupported eXoDOS configuration: $section.$key=$value")
+                    }
                     when {
                         setting && section == "midi" && key.startsWith("mt32.") -> Unit
-                        requestsMt32 && setting && section == "midi" &&
+                        fallback && setting && section == "fluid" && key == "soundfont" -> Unit
+                        fallback && setting && section == "midi" &&
                             key in setOf("mpu401", "midiconfig", "fluid.soundfont") -> Unit
-                        requestsMt32 && setting && section == "midi" && key == "mididevice" ->
+                        fallback && setting && section == "midi" && key == "mididevice" ->
                             append("mididevice=none\n")
-                        requestsMt32 && setting && section == "sblaster" && key in setOf("sbtype", "oplmode") -> Unit
+                        fallback && setting && section == "sblaster" && key in setOf("sbtype", "oplmode") -> Unit
                         else -> append(raw).append('\n')
                     }
                 }
@@ -197,6 +235,7 @@ internal object ExoDosConfig {
         var workingDirectory = ""
         var program: String? = null
         var disc: ExoDosDisc? = null
+        var cdDirectory: String? = null
         var discDrive = false
         for ((index, raw) in commands.withIndex()) {
             val command = raw.trim()
@@ -204,6 +243,7 @@ internal object ExoDosConfig {
             val lower = command.lowercase()
             val mountedPath = mount.matchEntire(command)
             val imagePath = imageMount.matchEntire(command)
+            val directoryPath = directoryMount.matchEntire(command)
             when {
                 program == null && lower in setOf("cls", "echo off", "echo.") -> Unit
                 !mounted && lower == "cd .." -> Unit
@@ -214,7 +254,15 @@ internal object ExoDosConfig {
                     }
                     mounted = true
                 }
-                mounted && !drive && disc == null && imagePath != null -> {
+                mounted && !drive && disc == null && cdDirectory == null && directoryPath != null -> {
+                    val mountedCd = directoryPath.groupValues[1].removeSurrounding("\"").replace('\\', '/')
+                    if (!mountedCd.startsWith("./eXoDOS/", true)) unsupported("CD directory mount path")
+                    val path = mountedCd.substring("./eXoDOS/".length).trimEnd('/')
+                    if (path.split('/').any { !name.matches(it) } ||
+                        !path.substringBefore('/').equals(directory, true)) unsupported("CD directory mount path")
+                    cdDirectory = path
+                }
+                mounted && !drive && disc == null && cdDirectory == null && imagePath != null -> {
                     val mountedImage = imagePath.groupValues[1].removeSurrounding("\"").replace('\\', '/')
                     if (!mountedImage.startsWith("./eXoDOS/", true)) unsupported("image mount path")
                     val path = mountedImage.substring("./eXoDOS/".length)
@@ -256,6 +304,9 @@ internal object ExoDosConfig {
             val lower = entry.name.lowercase()
             if (!paths.add(lower)) unsupported("case-colliding archive entries")
             if (lower == ".jsdos/dosbox.conf") unsupported("bundle already has its own startup configuration")
+        }
+        cdDirectory?.let {
+            if (it.lowercase() !in archiveDirectories) unsupported("CD directory '$it' is missing")
         }
         val requested = call.matchEntire(program)?.groupValues?.get(1) ?: program
         val directories = linkedSetOf(workingDirectory)
@@ -304,6 +355,7 @@ internal object ExoDosConfig {
             append(if (discDrive && mountedDirectory.isNotEmpty()) mountedDirectory else ".")
             append("\nc:\n")
             disc?.let { append("imgmount d \"").append(it.path).append("\" -t cdrom\n") }
+            cdDirectory?.let { append("mount d \"").append(it.replace('/', '\\')).append("\" -t cdrom\n") }
             if (discDrive) append("d:\n")
             if (workingDirectory.isNotEmpty()) append("cd \\").append(workingDirectory.replace('/', '\\')).append('\n')
             append(program).append('\n')

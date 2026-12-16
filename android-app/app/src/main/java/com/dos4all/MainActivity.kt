@@ -1350,11 +1350,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun approveBuiltInAudio(title: String, isCancelled: () -> Boolean): Boolean =
-        approveWorkerAction("MT-32 unavailable: $title",
-            "The packaged emulator does not emulate MT-32 or include its proprietary ROMs. " +
+        approveWorkerAction("Requested MIDI audio unavailable: $title",
+            "The requested MIDI audio cannot be used without its required SoundFont or MT-32 support. " +
+                "The packaged emulator does not emulate MT-32 or include its proprietary ROMs. " +
                 "Continue with AdLib (OPL2) enabled and MIDI disabled? " +
                 "Select AdLib in the game's setup where supported. Sound Blaster and speaker audio remain available. " +
-                "MT-32 music will be missing. This is not MT-32 emulation.",
+                "MIDI-only music will be missing. This does not reproduce the requested SoundFont or emulate MT-32.",
             "Use AdLib", isCancelled)
 
     private fun approveWorkerAction(

@@ -23,6 +23,24 @@ class ExoDosProviderTest {
     private fun metadata(files: String, extra: String = ""): String =
         """{"metadata":{"identifier":"exodos-full"$extra},"files":[$configFile,$files]}"""
 
+    @Test fun artworkMembersUseOnlyPublishedScreenshotPathsIncludingPngAndGif() {
+        val prefix = "//archive.org/download/exodos-full/eXoDOS/Content/XODOSMetadata.zip/"
+        val html = """
+            <a href="${prefix}Images%2FMS-DOS%2FScreenshot%20-%20Game%20Title%2FExample-01.png">image</a>
+            <a href="${prefix}Images%2FMS-DOS%2FScreenshot%20-%20Game%20Title%2FExample-01.jpg">image</a>
+            <a href="${prefix}Images%2FMS-DOS%2FScreenshot%20-%20Game%20Title%2FOther-01.gif">image</a>
+            <a href="${prefix}Images%2FMS-DOS%2FScreenshot%20-%20Game%20Title%2FOther-02.jpg">image</a>
+            <a href="${prefix}Images%2FMS-DOS%2FBox%20-%20Front%2FNot%20a%20screenshot-01.jpg">image</a>
+            <a href="${prefix}Images%2FMS-DOS%2FScreenshot%20-%20Game%20Title%2F..%2FUnsafe-01.png">image</a>
+            <a href="https://other.example/Example-01.png">image</a>
+        """.trimIndent()
+        assertEquals(mapOf(
+            "example" to "Images/MS-DOS/Screenshot - Game Title/Example-01.png",
+            "other" to "Images/MS-DOS/Screenshot - Game Title/Other-01.gif"
+        ), ExoDosArtwork.members(html))
+        assertTrue(ExoDosArtwork.members("<html>No screenshots</html>").isEmpty())
+    }
+
     @Test fun readsOnlyExplicitUnambiguousReleaseYearsFromArchiveNames() {
         fun year(title: String) = ExoDosProvider.parseIndex(
             metadata(gameFile.replace("Example (1993)", title))

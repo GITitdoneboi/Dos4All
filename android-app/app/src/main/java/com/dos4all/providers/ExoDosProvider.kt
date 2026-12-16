@@ -58,6 +58,9 @@ internal class ExoDosProvider(private val cacheDir: File) {
     @Volatile private var cachedArtworkExpiry = 0L
     private var cachedArtworkArchiveSha1: String? = null
     private val artworkLock = Any()
+    private var cachedArtworkMembers: Map<String, String>? = null
+    private var cachedArtworkMembersExpiry = 0L
+    private var cachedArtworkMembersSha1: String? = null
 
     @Synchronized
     fun index(
@@ -151,12 +154,47 @@ internal class ExoDosProvider(private val cacheDir: File) {
         val entry = index.entries.singleOrNull { it.id == id } ?: return null
         val archive = index.artworkArchive ?: return null
         val title = artworkTitles(archive)[entry.title.lowercase()] ?: return null
-        for (extension in listOf("jpg", "png")) {
-            val name = "Images/MS-DOS/Screenshot - Game Title/$title-01.$extension"
-            val result = fetchArtworkMember(memberUrl(archive, name))
-            if (result != null) return result
+        val member = artworkMembers(archive)[title.lowercase()] ?: return null
+        return fetchArtworkMember(memberUrl(archive, member))
+    }
+
+    private fun artworkMembers(archive: ArchiveRelease): Map<String, String> = synchronized(artworkLock) {
+        val now = System.currentTimeMillis()
+        if (cachedArtworkMembersExpiry > now && cachedArtworkMembersSha1 == archive.sha1) {
+            cachedArtworkMembers?.let { return@synchronized it }
         }
-        return null
+        val file = File(cacheDir, "exodos-art-members-${archive.sha1}.json")
+        val cache = if (file.isFile) try {
+            JSONObject(file.readText())
+        } catch (error: org.json.JSONException) {
+            throw IOException("Could not read cached eXoDOS artwork members.", error)
+        } else null
+        val cached = cache?.optJSONObject("members")
+        if (cache != null && cached != null && cache.optLong("expiresAt") > now) {
+            val members = cached.keys().asSequence().associateWith { cached.getString(it) }
+            cachedArtworkMembers = members
+            cachedArtworkMembersExpiry = cache.getLong("expiresAt")
+            cachedArtworkMembersSha1 = archive.sha1
+            return@synchronized members
+        }
+        val listing = fetchArtworkMember(archive.downloadUrl + "/", 16 * 1024 * 1024)
+            ?: throw IOException("The eXoDOS artwork member listing is missing.")
+        val members = ExoDosArtwork.members(listing.bytes.toString(Charsets.UTF_8))
+        if (members.isEmpty()) throw IOException("The eXoDOS artwork listing contains no title screenshots.")
+        listing.expiresAt?.takeIf { it > now }?.let { expiresAt ->
+            val temporary = File.createTempFile("exodos-art-members-", ".part", cacheDir)
+            try {
+                temporary.writeText(JSONObject().put("expiresAt", expiresAt)
+                    .put("members", JSONObject(members)).toString())
+                moveIntoPlace(temporary, file)
+            } finally {
+                if (temporary.exists() && !temporary.delete()) throw IOException("Could not remove temporary artwork listing.")
+            }
+            cachedArtworkMembers = members
+            cachedArtworkMembersExpiry = expiresAt
+            cachedArtworkMembersSha1 = archive.sha1
+        }
+        members
     }
 
     private fun artworkTitles(archive: ArchiveRelease): Map<String, String> = synchronized(artworkLock) {

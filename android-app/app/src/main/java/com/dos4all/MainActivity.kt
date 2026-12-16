@@ -1038,7 +1038,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 setOnClickListener { confirmExoDos(entry, index) }
             }
             val artwork = FrameLayout(this).apply { setBackgroundColor(0xFF27343E.toInt()) }
-            val fallback = text("Artwork unavailable", 12f, 0xFF9CA8B7.toInt()).apply {
+            val fallback = text("Loading artwork…", 12f, 0xFF9CA8B7.toInt()).apply {
                 gravity = Gravity.CENTER
             }
             val image = ImageView(this).apply {
@@ -1929,7 +1929,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                             url.startsWith("exodos-art:") ->
                                 exoProvider.fetchArtwork(url.removePrefix("exodos-art:"))
                             else -> classicCatalog.fetchThumbnail(url)
-                        } ?: return@execute
+                        } ?: run {
+                            runOnUiThread {
+                                if (target.tag == url) (fallback as? TextView)?.text = "Artwork unavailable"
+                            }
+                            return@execute
+                        }
                         val decoded = decodeThumbnail(download.bytes, targetWidth)
                             ?: throw IOException("Provider thumbnail is not a supported image")
                         val remaining = download.expiresAt?.minus(System.currentTimeMillis()) ?: 0
@@ -1944,6 +1949,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     }
                 } catch (error: IOException) {
                     Log.w("Dos4All", "Could not load provider thumbnail", error)
+                    runOnUiThread {
+                        if (target.tag == url) (fallback as? TextView)?.text = "Artwork temporarily unavailable"
+                    }
                     if (retriesRemaining > 0) target.postDelayed({
                         if (target.isAttachedToWindow && target.tag == url) {
                             target.tag = PendingThumbnail(url, retriesRemaining - 1)

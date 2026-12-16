@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStreamReader
 import java.nio.charset.CodingErrorAction
+import java.net.URLDecoder
 import javax.xml.parsers.SAXParserFactory
 import javax.xml.parsers.ParserConfigurationException
 import org.xml.sax.Attributes
@@ -12,6 +13,29 @@ import org.xml.sax.SAXException
 import org.xml.sax.helpers.DefaultHandler
 
 internal object ExoDosArtwork {
+    fun members(html: String): Map<String, String> {
+        val prefix = "//archive.org/download/exodos-full/eXoDOS/Content/XODOSMetadata.zip/"
+        val screenshots = mutableMapOf<String, MutableList<String>>()
+        for (match in Regex("href=\"([^\"]+)\"").findAll(html)) {
+            val href = match.groupValues[1]
+            if (!href.startsWith(prefix)) continue
+            val name = try {
+                URLDecoder.decode(href.removePrefix(prefix), "UTF-8")
+            } catch (error: IllegalArgumentException) {
+                throw IOException("Invalid eXoDOS artwork member URL.", error)
+            }
+            val filename = name.removePrefix("Images/MS-DOS/Screenshot - Game Title/")
+            if (filename == name || '/' in filename || '\\' in filename || filename.any { it.code < 32 }) continue
+            val image = Regex("^(.+)-01\\.(jpg|png|gif)$", RegexOption.IGNORE_CASE).matchEntire(filename) ?: continue
+            screenshots.getOrPut(image.groupValues[1].lowercase()) { mutableListOf() }.add(name)
+        }
+        return screenshots.mapValues { (_, names) ->
+            names.distinct().sortedWith(compareBy<String>({
+                when (it.substringAfterLast('.').lowercase()) { "png" -> 0; "jpg" -> 1; else -> 2 }
+            }, { it })).first()
+        }
+    }
+
     fun titles(xml: ByteArray): Map<String, String> {
         val doctype = "<!DOCTYPE".toByteArray(Charsets.US_ASCII)
         if ((0..xml.size - doctype.size).any { offset ->

@@ -32,7 +32,9 @@ The **eXoDOS** source browses the public `exodos-full` item as individual
 game ZIPs, with title search. It downloads the shared
 configuration index and only the selected game, not the full collection.
 Title screenshots are looked up in the public eXoDOS metadata archive when
-an unambiguous match exists; otherwise a placeholder is shown. Some games
+an unambiguous match exists. A cached public ZIP member listing selects the
+actual JPG, PNG or GIF screenshot rather than guessing its filename. Online
+browsing does not require installing a game; missing artwork shows a placeholder. Some games
 require unsupported configurations, multiple drives or scripts and are
 reported as unsupported rather than converted silently.
 Public availability is not a license.

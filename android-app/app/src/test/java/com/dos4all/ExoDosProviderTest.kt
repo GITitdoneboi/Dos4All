@@ -848,6 +848,100 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun exactIsharAndAcidWarpCompatibilityFamiliesRemainHonest() {
+        val game = zip("ISHAR1/START.EXE" to "synthetic", "acidwarp/Acidwarp.exe" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val ishar = """
+                    [dosbox]
+                    machine=svga_s3
+                    memsize=32
+                    mcb_fault_strategy=deny
+                    vmemsize=auto
+                    [render]
+                    aspect=true
+                    monochrome_palette=green
+                    glshader=sharp
+                    integer_scaling=auto
+                    [composite]
+                    composite=auto
+                    era=auto
+                    [voodoo]
+                    voodoo=true
+                    voodoo_memsize=4
+                    voodoo_threads=auto
+                    voodoo_bilinear_filtering=false
+                    [cpu]
+                    core=auto
+                    cputype=auto
+                    cpu_cycles=6000
+                    cpu_cycles_protected=auto
+                    cpu_throttle=false
+                    [mixer]
+                    rate=48000
+                    [midi]
+                    mididevice=auto
+                    [sblaster]
+                    sbtype=sbpro2
+                    oplmode=auto
+                    sb_filter=modern
+                    cms=auto
+                    [gus]
+                    gus=false
+                    ultradir=C:\ULTRASND
+                    [mouse]
+                    mouse_capture=onclick
+                    mouse_middle_release=true
+                    mouse_sensitivity=100
+                    [speaker]
+                    pcspeaker=impulse
+                    tandy=auto
+                    ps1audio=false
+                    lpt_dac=none
+                    [reelmagic]
+                    reelmagic=off
+                    [serial]
+                    serial1=dummy
+                    phonebookfile=phonebook.txt
+                    [dos]
+                    xms=true
+                    ems=true
+                    umb=true
+                    ver=5.0
+                    [ipx]
+                    ipx=false
+                    [ethernet]
+                    ne2000=false
+                    [autoexec]
+                    mount c .
+                    c:
+                    cd ishar1
+                    START
+                    exit
+                """.trimIndent()
+                var approvals = 0
+                val translatedIshar = ExoDosProvider.translateConfig("ISHAR1", ishar, input, true) {
+                    approvals++
+                    true
+                }
+                assertTrue(approvals >= 1)
+                assertFalse(translatedIshar.contains("mcb_fault_strategy="))
+                assertFalse(translatedIshar.contains("vmemsize="))
+                assertTrue(translatedIshar.contains("classic video memory"))
+                assertTrue(translatedIshar.contains("Staging-only settings"))
+
+                val acid = config
+                    .replace("[sblaster]", "[gus]\ngus=true\ngusrate=44100\ngusbase=240\ngusirq=5\ngusdma=3\nultradir=C:\\ULTRASND\n[sblaster]")
+                    .replace("@RUN", "@Acidwarp")
+                val translatedAcid = ExoDosProvider.translateConfig("acidwarp", acid, input)
+                assertTrue(translatedAcid.contains("[gus]\ngus=true\ngusrate=44100"))
+                assertTrue(translatedAcid.contains("Acidwarp"))
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun representativeStagingMemoryAndPaletteConfigsRemainHonest() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         try {

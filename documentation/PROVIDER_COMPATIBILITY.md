@@ -72,7 +72,10 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   frame for checksum-verified Acid Warp with `gus=true`; GUS patch audio was
   not claimed. Ishar remains unclaimed for sustained gameplay, audio or
   compatibility with every Staging-only setting. These observations use the
-  isolated emulator, not the physical Retroid.
+  isolated emulator, not the physical Retroid. The direct harness used
+  manually staged compatibility configs, not the app's end-to-end eXoDOS
+  provider translation; therefore they do not prove provider approval UI or
+  MCB/VMEM/monochrome end-to-end behavior.
   fullscreen, input-lock/scancode and priority preferences are omitted:
   Android/js-dos manages those desktop concerns. Empty `[pci]` markers
   require no translation; actual Voodoo settings are still rejected.

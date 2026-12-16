@@ -136,6 +136,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var pendingHostedGame = false
     @Volatile private var hostedLoadGeneration = 0
     @Volatile private var sessionAdlibFallbackApproved = false
+    @Volatile private var sessionCompatibilityFallbackApproved = false
     private lateinit var classicQuery: EditText
     private lateinit var classicStatus: TextView
     private lateinit var classicGrid: GridLayout
@@ -1389,13 +1390,18 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         return approved
     }
 
-    private fun approveMcbCompatibility(title: String, isCancelled: () -> Boolean): Boolean =
-        approveWorkerAction("Memory compatibility: $title",
+    private fun approveMcbCompatibility(title: String, isCancelled: () -> Boolean): Boolean {
+        if (sessionCompatibilityFallbackApproved) return true
+        val approved = approveWorkerAction("Memory compatibility: $title",
             "This game requests DOSBox Staging memory settings such as mcb_fault_strategy=deny or vmemsize=auto. " +
-                "The current emulator uses different memory corruption checks, so behavior may differ " +
-                "and the game may crash. Continue with the current emulator's checks instead? " +
+                "It may also include Staging-only composite, Voodoo, mouse, shader, CPU, video, audio or serial settings. " +
+                "The current emulator uses classic fixed checks and does not reproduce every Staging setting. " +
+                "Behavior may differ and the game may crash. Continue with classic compatibility fallbacks for this app session? " +
                 "If you save this game, this choice applies to the saved copy.",
             "Use current checks", isCancelled)
+        if (approved) sessionCompatibilityFallbackApproved = true
+        return approved
+    }
 
     private fun approveWorkerAction(
         title: String,

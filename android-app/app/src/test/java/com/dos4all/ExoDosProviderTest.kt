@@ -848,6 +848,32 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun monochromePaletteUsesExplicitCompatibilityNoteAndRejectsUnknownValues() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                for (palette in listOf("green", "amber", "white", "gray", "grey")) {
+                    val source = config.replace("[render]", "[render]\nmonochrome_palette=$palette")
+                    val translated = ExoDosProvider.translateConfig("GAME", source, input)
+                    assertTrue(translated.contains("render.monochrome_palette=$palette"))
+                    assertTrue(source.contains("monochrome_palette=$palette"))
+                }
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig(
+                        "GAME", config.replace("[render]", "[render]\nmonochrome_palette=blue"), input
+                    )
+                }
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig(
+                        "GAME", config.replace("[render]", "[render]\nmonochrome_pallet=green"), input
+                    )
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun vmemsizeAutoRequiresApprovalAndPreservesSourceConfig() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         val source = config.replace("memsize=16", "memsize=16\nvmemsize=auto")

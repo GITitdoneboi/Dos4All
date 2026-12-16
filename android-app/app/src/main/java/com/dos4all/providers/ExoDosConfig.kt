@@ -147,6 +147,7 @@ internal object ExoDosConfig {
         var section = ""
         var mcbCompatibility = false
         var videoMemoryCompatibility = false
+        var monochromeCompatibility: String? = null
         val seen = mutableSetOf<String>()
         for (raw in configuration.lineSequence()) {
             val line = raw.trim()
@@ -212,6 +213,13 @@ internal object ExoDosConfig {
                     continue
                 }
                 "render.aspect" -> value in setOf("true", "false")
+                "render.monochrome_palette" -> {
+                    if (value !in setOf("white", "amber", "green", "gray", "grey")) {
+                        unsupported("render.monochrome_palette=$value is unsupported")
+                    }
+                    monochromeCompatibility = value
+                    continue
+                }
                 "render.scaler" -> value == "normal2x"
                 "cpu.core" -> value in setOf("auto", "normal", "simple")
                 "cpu.cputype" -> value in setOf("auto", "386", "386_slow", "486_slow", "pentium_slow", "386_prefetch")
@@ -384,6 +392,10 @@ internal object ExoDosConfig {
             }
             if (videoMemoryCompatibility) {
                 append("# Dos4All: user approved classic video memory instead of dosbox.vmemsize=auto\n")
+            }
+            monochromeCompatibility?.let { palette ->
+                append("# Dos4All: Staging render.monochrome_palette=$palette is not a classic-core setting; ")
+                append("classic Hercules can use F11 for white, amber or green where supported\n")
             }
             settings.forEach { (key, values) ->
                 append("[$key]\n")

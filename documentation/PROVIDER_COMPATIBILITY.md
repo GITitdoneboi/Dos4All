@@ -94,6 +94,11 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   a claim that the Staging video-memory value is reproduced. Numeric and
   unknown `vmemsize` values remain unsupported. Ishar 1 still requires
   real compatibility evidence beyond this setting; it is not claimed playable.
+  `render.monochrome_palette=white|amber|green|gray|grey` is preserved in the
+  provider source and translated with an explicit generated comment. It is not
+  silently mapped to a classic-core setting; Hercules F11 hue control remains
+  the backend-supported mechanism where available. Unknown values and the
+  misspelled `monochrome_pallet` key remain unsupported.
 - The classic worker includes optional offline FluidSynth 2.6.4 synthesis.
   Open the game's **SoundFont settings**, explicitly choose a local SF2
   (maximum 128 MiB), and configure the DOS game's own setup for General MIDI

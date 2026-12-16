@@ -160,7 +160,7 @@ const overlayVisibility = createOverlayVisibility((visible) => {
   document.body.classList.toggle("overlay-idle", !visible);
 });
 
-function updateOverlayVisibility() {
+function updateOverlayVisibilityLegacy() {
   overlayVisibility.setEnabled(firstPictureVisible && !paused &&
     document.getElementById("gamepad-menu").hidden);
   const tapShortcuts = document.getElementById("dos4all-tap-shortcuts");

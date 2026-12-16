@@ -60,6 +60,13 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   44100 or 48000. The packaged js-dos mixer uses fixed 2048-frame blocks:
   only a matching `mixer.blocksize=2048` is accepted, not unused desktop
   device block sizes. Recognized desktop SDL resolution, renderer,
+  Native GUS enable, sample rate, base, IRQ, DMA and `ultradir` settings are
+  preserved where the value is in the pinned core allow-list. Patch files at
+  `ultradir` are not inferred or bundled; missing GUS patches remain a real
+  game limitation. Safe batch `SET`, `REM`, `IF EXIST/NOT EXIST GOTO`, `COPY`,
+  `CALL`, `CONFIG` and existing mouse/helper branches are retained when their
+  targets and arguments pass validation. Unknown batch executables and
+  shell/environment expansion remain rejected.
   fullscreen, input-lock/scancode and priority preferences are omitted:
   Android/js-dos manages those desktop concerns. Empty `[pci]` markers
   require no translation; actual Voodoo settings are still rejected.

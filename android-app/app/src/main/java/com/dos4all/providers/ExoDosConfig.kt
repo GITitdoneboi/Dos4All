@@ -255,6 +255,14 @@ internal object ExoDosConfig {
                 "sblaster.sbmixer" -> value in setOf("true", "false")
                 "sblaster.oplmode" -> value in setOf("auto", "cms", "opl2", "dualopl2", "opl3", "opl3gold", "none")
                 "sblaster.oplemu" -> value in setOf("default", "compat", "fast", "mame")
+                "gus.gus" -> value in setOf("true", "false")
+                "gus.gusrate" -> value in sampleRates
+                "gus.gusbase" -> value in setOf("240", "220", "260", "280", "2a0", "2c0", "2e0", "300")
+                "gus.gusirq" -> value in setOf("5", "3", "7", "9", "10", "11", "12")
+                "gus.gusdma" -> value in setOf("3", "0", "1", "5", "6", "7")
+                "gus.ultradir" -> value.isNotBlank() && value.none { it in "<>|&^%" }
+                "speaker.pcspeaker", "speaker.disney" -> value in setOf("true", "false")
+                "speaker.tandy" -> value in setOf("on", "off", "auto")
                 "joystick.timed" -> value in setOf("true", "false")
                 "dos.xms", "dos.ems", "dos.umb" -> value in setOf("true", "false")
                 else -> false
@@ -433,6 +441,8 @@ internal object ExoDosConfig {
         val jump = Regex("^(?:if\\s+errorlevel\\s*=?\\s*(?:0|[1-9][0-9]*)\\s+)?goto\\s+([A-Za-z0-9_]{1,64})$", RegexOption.IGNORE_CASE)
         val choice = Regex("^choice\\s+/c:[A-Za-z0-9]{1,36}\\s+/n(?:\\s+[A-Za-z0-9 .,!?':;-]+)?$", RegexOption.IGNORE_CASE)
         val mouseGuard = Regex("^if\\s+errorlevel\\s*=?\\s*1\\s+goto\\s+[A-Za-z0-9_]{1,64}$", RegexOption.IGNORE_CASE)
+        val setSetting = Regex("^set\\s+[A-Za-z_][A-Za-z0-9_]*=[^&|<>^%]*$", RegexOption.IGNORE_CASE)
+        val existsBranch = Regex("^if\\s+(not\\s+)?exist\\s+([A-Za-z0-9_.\\\\-]{1,128})\\s+goto\\s+([A-Za-z0-9_]{1,64})$", RegexOption.IGNORE_CASE)
         val tandySetting = Regex("^config(?:\\.com)?\\s+-set\\s+\"tandy=(?:on|off|auto)\"$", RegexOption.IGNORE_CASE)
         val midiSetting = Regex(
             "^config(?:\\.com)?\\s+-set\\s+\"(?:midi\\.)?(?:mididevice=(?:default|auto|fluidsynth|none|mt32)|mpu401=(?:intelligent|uart|none))\"$",
@@ -460,6 +470,7 @@ internal object ExoDosConfig {
         for ((position, line) in lines.withIndex()) {
             val marker = label.matchEntire(line)
             val branch = jump.matchEntire(line)
+            val existsMatch = existsBranch.matchEntire(line)
             val arguments = line.split(Regex("\\s+"))
             val executable = arguments.first()
             when {
@@ -467,8 +478,21 @@ internal object ExoDosConfig {
                     if (labels.put(marker.groupValues[1].lowercase(), position) != null) unsupported("duplicate label")
                 }
                 branch != null -> targets += branch.groupValues[1].lowercase()
+                existsMatch != null -> {
+                    val notExists = existsMatch.groupValues[1].isNotBlank()
+                    val filename = existsMatch.groupValues[2].replace('\\', '/').lowercase()
+                    val resolved = listOf(currentDirectory, filename).filter(String::isNotEmpty).joinToString("/")
+                    val exists = filename.split('/').let { parts ->
+                        val relative = (parts.takeIf { it.size > 1 }?.joinToString("/") ?: filename)
+                        paths.any { it.equals(relative, true) || it.equals(resolved, true) }
+                    }
+                    if (!notExists && !exists) unsupported("IF EXIST target '$filename' is missing")
+                    targets += existsMatch.groupValues[3].lowercase()
+                }
                 line.equals("cls", true) || line.equals("echo off", true) ||
                     line.equals("echo.", true) || line.startsWith("echo ", true) -> Unit
+                line.equals("rem", true) || line.startsWith("rem ", true) -> Unit
+                setSetting.matches(line) -> Unit
                 line.equals("exit", true) -> {
                     if (position != lines.lastIndex) unsupported("EXIT must be the final batch command")
                 }

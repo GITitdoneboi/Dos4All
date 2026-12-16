@@ -885,6 +885,49 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun supportsNativeGusAndSpeakerSettingsWithoutUnknownSubstitutions() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val source = config
+                    .replace("[joystick]\ntimed=false", "[gus]\ngus=true\ngusrate=49716\ngusbase=240\ngusirq=5\ngusdma=3\nultradir=C:\\ULTRASND\n[joystick]\ntimed=false")
+                    .replace("[autoexec]", "[speaker]\npcspeaker=true\ntandy=off\ndisney=false\n[autoexec]")
+                val translated = ExoDosProvider.translateConfig("GAME", source, input)
+                assertTrue(translated.contains("[gus]\ngus=true\ngusrate=49716\ngusbase=240\ngusirq=5\ngusdma=3\nultradir=c:\\ultrasnd"))
+                assertTrue(translated.contains("tandy=off"))
+                assertTrue(translated.contains("disney=false"))
+                for (unsupported in listOf(
+                    source.replace("gus=true", "gus=auto"),
+                    source.replace("gusrate=49716", "gusrate=12345"),
+                    source.replace("gusbase=240", "gusbase=999"),
+                    source.replace("gusdma=3", "gusdma=2")
+                )) {
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", unsupported, input)
+                    }
+                }
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun preservesSafeSetRemAndExistBatchBranches() {
+        val batch = "@echo off\nREM startup setup\nSET DOS4ALL=1\nIF EXIST RUN.EXE GOTO run\n:missing\necho missing\n:run\nRUN.EXE"
+        val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val translated = ExoDosProvider.translateConfig(
+                    "GAME", config.replace("@RUN", "@call START"), input
+                )
+                assertTrue(translated.contains("call START"))
+                assertEquals(batch, input.getInputStream(input.getEntry("GAME/START.BAT")).reader().readText())
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun monochromePaletteUsesExplicitCompatibilityNoteAndRejectsUnknownValues() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         try {

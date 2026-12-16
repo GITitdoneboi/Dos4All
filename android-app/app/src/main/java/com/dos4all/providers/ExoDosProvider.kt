@@ -16,6 +16,9 @@ import java.security.MessageDigest
 import java.util.zip.ZipFile
 import org.json.JSONObject
 
+private val releaseYearSuffix = Regex("(?:\\([^()]*\\))+\\s*$")
+private val releaseYearGroup = Regex("\\((19\\d{2}|20\\d{2})\\)")
+
 internal data class ExoDosEntry(
     val title: String,
     val fileName: String,
@@ -23,6 +26,15 @@ internal data class ExoDosEntry(
     val size: Long,
     val unavailable: String? = null
 ) {
+    val year: Int? = releaseYearSuffix.find(title)?.value?.let { suffix ->
+        releaseYearGroup.findAll(suffix).map { it.groupValues[1].toInt() }.toList()
+            .singleOrNull()
+    }
+
+    fun matchesYearRange(minimum: Int?, maximum: Int?): Boolean =
+        if (minimum == null && maximum == null) true
+        else year?.let { (minimum == null || it >= minimum) && (maximum == null || it <= maximum) } == true
+
     val id: String = "exodos:" + MessageDigest.getInstance("SHA-256")
         .digest(fileName.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 }

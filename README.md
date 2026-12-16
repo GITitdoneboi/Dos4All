@@ -41,10 +41,13 @@ Downloads over 64 MiB require explicit approval; the 512 MiB download and
 Internet Archive browse defaults to the Software Library: MS-DOS Games collection,
 in a seeded random page-and-tile order. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.
-The **Year filter · Archive** button is visible on every online catalogue and
+The **Year filter** button is visible on every online catalogue and
 opens labeled minimum/maximum sliders in a scrollable dialog. Applying a range
-switches to Archive; RGB and eXoDOS do not provide reliable year fields.
-The sliders filter Archive metadata; undated items are excluded when a
+filters the current Archive or eXoDOS catalogue. For RGB, it switches to Archive
+because RGB does not supply release years. eXoDOS uses explicit, unambiguous
+release years in provider archive names, including publisher suffixes; unknown
+or ambiguous years remain visible without a range and are excluded with a range.
+Archive uses its year metadata; undated items are excluded when a
 range is selected. An optional exact-year field overrides the sliders and
 accepts years outside their range. RGB and eXoDOS indexes do not supply a year for filtering.
 Archive's random order shuffles identifier-sorted pages and the entries within

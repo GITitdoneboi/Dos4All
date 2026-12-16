@@ -2,6 +2,7 @@ package com.dos4all
 
 import com.dos4all.providers.ExoDosProvider
 import com.dos4all.providers.ExoDosArtwork
+import com.dos4all.providers.ExoDosEntry
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -21,6 +22,33 @@ class ExoDosProviderTest {
 
     private fun metadata(files: String, extra: String = ""): String =
         """{"metadata":{"identifier":"exodos-full"$extra},"files":[$configFile,$files]}"""
+
+    @Test fun readsOnlyExplicitUnambiguousReleaseYearsFromArchiveNames() {
+        fun year(title: String) = ExoDosProvider.parseIndex(
+            metadata(gameFile.replace("Example (1993)", title))
+        ).entries.single().year
+        assertEquals(1993, year("Example (1993)"))
+        assertEquals(1996, year("Aliens (1996)(Christoph Roschter)"))
+        assertEquals(1984, year("Blackjack (IBM)(1984)"))
+        assertEquals(1991, year("'Nam 1965-1975 (1991)"))
+        assertNull(year("Bangalore (198x)"))
+        assertNull(year("Game 1993"))
+        assertNull(year("Game (1993) sequel"))
+        assertNull(year("Game (1993)(1994)"))
+    }
+
+    @Test fun yearFilterIncludesBoundariesAndDoesNotGuessUnknownYears() {
+        val entries = listOf("Before (1979)", "First (1980)", "Last (1990)", "After (1991)",
+            "Unknown (198x)", "No date").map { ExoDosEntry(it, "$it.zip", hash, 100) }
+        assertEquals(listOf("First (1980)", "Last (1990)"),
+            entries.filter { it.matchesYearRange(1980, 1990) }.map { it.title })
+        assertEquals(6, entries.count { it.matchesYearRange(null, null) })
+        assertEquals(3, entries.count { it.matchesYearRange(1980, null) })
+        assertEquals(3, entries.count { it.matchesYearRange(null, 1990) })
+        assertEquals(listOf("Last (1990)"),
+            entries.filter { it.matchesYearRange(1990, 1990) }.map { it.title })
+        assertTrue(entries.none { it.matchesYearRange(1990, 1980) })
+    }
 
     @Test fun cachesFileIndexAcrossProviderRestartsWithoutAnotherDownload() {
         val directory = folder.newFolder("index")

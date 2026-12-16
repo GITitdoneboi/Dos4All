@@ -299,6 +299,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val classicTab = button("RGB").apply { contentDescription = "RGB Classic Games" }
         val archiveTab = button("Archive").apply { contentDescription = "Internet Archive" }
         val exoTab = button("eXoDOS").apply { contentDescription = "eXoDOS on Internet Archive" }
+        val yearFilterButton = button("Year filter · Archive").apply {
+            contentDescription = "Minimum and maximum year filter"
+        }
+        fun updateYearFilterLabel() {
+            val provider = if (exoTab.isSelected) "eXoDOS" else "Archive"
+            yearFilterButton.text = if (::archiveMinYear.isInitialized && ::archiveMaxYear.isInitialized) {
+                val min = if (archiveMinYear.progress == 0) "Any" else (1900 + archiveMinYear.progress).toString()
+                val max = if (archiveMaxYear.progress == 200) "Any" else (1900 + archiveMaxYear.progress).toString()
+                "Year filter · $provider: $min to $max"
+            } else "Year filter · $provider"
+        }
         classicTab.isSelected = true
         classicTab.setOnClickListener {
             classicSection.visibility = View.VISIBLE
@@ -307,6 +318,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             classicTab.isSelected = true
             archiveTab.isSelected = false
             exoTab.isSelected = false
+            updateYearFilterLabel()
             loadVisibleThumbnails()
         }
         archiveTab.setOnClickListener {
@@ -316,6 +328,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             classicTab.isSelected = false
             archiveTab.isSelected = true
             exoTab.isSelected = false
+            updateYearFilterLabel()
             loadVisibleThumbnails()
         }
         exoTab.setOnClickListener {
@@ -325,6 +338,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             classicTab.isSelected = false
             archiveTab.isSelected = false
             exoTab.isSelected = true
+            updateYearFilterLabel()
             if (exoIndex == null) searchExoDos() else showExoDosResults()
         }
         providerRow.addView(classicTab, LinearLayout.LayoutParams(0, dp(52), 1f))
@@ -335,9 +349,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setMargins(dp(6), 0, 0, 0)
         })
         onlineSection.addView(providerRow, margin(bottom = 12))
-        val yearFilterButton = button("Year filter · Archive").apply {
-            contentDescription = "Minimum and maximum year filter for Internet Archive"
-        }
         onlineSection.addView(yearFilterButton, margin(bottom = 8))
         onlineSection.addView(classicSection)
         onlineSection.addView(archiveSection)
@@ -477,7 +488,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             val max = if (archiveMaxYear.progress == 200) "Any" else (1900 + archiveMaxYear.progress).toString()
             minimumLabel.text = "Minimum year: $min"
             maximumLabel.text = "Maximum year: $max"
-            yearFilterButton.text = "Year filter · Archive: $min to $max"
+            updateYearFilterLabel()
         }
         archiveMinYear.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) = updateYears(true)
@@ -493,31 +504,36 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         yearControls.addView(archiveMinYear, LinearLayout.LayoutParams(-1, dp(48)))
         yearControls.addView(maximumLabel)
         yearControls.addView(archiveMaxYear, LinearLayout.LayoutParams(-1, dp(48)))
-        yearControls.addView(text(
-            "Filters Internet Archive year metadata. RGB and eXoDOS do not supply reliable year fields.",
-            12f, 0xFFAAB3C1.toInt()
-        ))
+        val yearHelp = text("", 12f, 0xFFAAB3C1.toInt())
+        yearControls.addView(yearHelp)
         yearFilterButton.setOnClickListener {
+            val useExoDos = exoTab.isSelected
+            val provider = if (useExoDos) "eXoDOS" else "Archive"
+            yearHelp.text = if (useExoDos) {
+                "Uses release years declared in eXoDOS archive names. Unknown or ambiguous years are excluded when a range is selected."
+            } else {
+                "Filters Internet Archive year metadata. Undated games are excluded when a range is selected. RGB does not supply release years."
+            }
+            fun applyYears() {
+                archiveExactYear.text.clear()
+                scroll.smoothScrollTo(0, 0)
+                if (useExoDos) searchExoDos() else {
+                    archiveTab.performClick()
+                    searchArchive(browse = true)
+                }
+            }
             (yearControls.parent as? ViewGroup)?.removeView(yearControls)
             AlertDialog.Builder(this)
-                .setTitle("Minimum and maximum year")
+                .setTitle("$provider: minimum and maximum year")
                 .setView(ScrollView(this).apply { addView(yearControls) })
                 .setNeutralButton("Any year") { _, _ ->
                     archiveMinYear.progress = 0
                     archiveMaxYear.progress = 200
-                    archiveExactYear.text.clear()
                     updateYears(true)
-                    archiveTab.performClick()
-                    scroll.smoothScrollTo(0, 0)
-                    searchArchive(browse = true)
+                    applyYears()
                 }
                 .setNegativeButton("Close", null)
-                .setPositiveButton("Apply to Archive") { _, _ ->
-                    archiveExactYear.text.clear()
-                    archiveTab.performClick()
-                    scroll.smoothScrollTo(0, 0)
-                    searchArchive(browse = true)
-                }
+                .setPositiveButton("Apply to $provider") { _, _ -> applyYears() }
                 .show()
         }
         archiveExactYear = EditText(this).apply {
@@ -976,14 +992,21 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun showExoDosResults() {
         val index = exoIndex ?: return
         val query = exoQuery.text.toString().trim()
+        val minimumYear = archiveMinYear.progress.takeIf { it > 0 }?.plus(1900)
+        val maximumYear = archiveMaxYear.progress.takeIf { it < 200 }?.plus(1900)
         exoMatches = orderCatalog(
-            index.entries.filter { it.title.contains(query, ignoreCase = true) },
+            index.entries.filter {
+                it.title.contains(query, ignoreCase = true) && it.matchesYearRange(minimumYear, maximumYear)
+            },
             exoOrder, catalogSeed, { it.title }, { it.id }
         )
         exoShown = 0
         exoResults.removeAllViews()
         exoResults.addView(text(
-            "${exoMatches.size} games · eXoDOS Full",
+            "${exoMatches.size} games · eXoDOS Full" +
+                if (minimumYear != null || maximumYear != null) {
+                    " · years ${minimumYear ?: "Any"}–${maximumYear ?: "Any"} · unknown years excluded"
+                } else "",
             12f, 0xFF8F9AAA.toInt()
         ), margin(bottom = 8))
         if (exoMatches.isEmpty()) {

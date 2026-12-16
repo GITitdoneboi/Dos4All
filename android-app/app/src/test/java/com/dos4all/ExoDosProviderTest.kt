@@ -885,6 +885,24 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun supportsNativeIpxJoystickAndSerialSettings() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val source = config
+                    .replace("[joystick]\ntimed=false", "[serial]\nserial1=dummy\n[joystick]\njoysticktype=2axis\ntimed=true\nautofire=false\nbuttonwrap=true\ncircularinput=false\ndeadzone=10\nuse_joy_calibration_hotkeys=false")
+                    .replace("[autoexec]", "[ipx]\nipx=false\n[autoexec]")
+                val translated = ExoDosProvider.translateConfig("GAME", source, input)
+                assertTrue(translated.contains("joysticktype=2axis"))
+                assertTrue(translated.contains("deadzone=10"))
+                assertTrue(translated.contains("serial1=dummy"))
+                assertTrue(translated.contains("ipx=false"))
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun supportsNativeGusAndSpeakerSettingsWithoutUnknownSubstitutions() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         try {

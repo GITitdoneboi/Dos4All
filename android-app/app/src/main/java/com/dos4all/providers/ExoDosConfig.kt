@@ -148,6 +148,7 @@ internal object ExoDosConfig {
         var mcbCompatibility = false
         var videoMemoryCompatibility = false
         var monochromeCompatibility: String? = null
+        var stagingCompatibility = false
         val seen = mutableSetOf<String>()
         for (raw in configuration.lineSequence()) {
             val line = raw.trim()
@@ -158,7 +159,9 @@ internal object ExoDosConfig {
                 if (!seen.add("[$section]")) unsupported("duplicate section $section")
                 if (section == "mt32") unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
                 if (section !in setOf("sdl", "dosbox", "render", "cpu", "mixer", "midi", "fluid",
-                        "sblaster", "gus", "speaker", "joystick", "serial", "dos", "ipx", "pci", "autoexec")) {
+                        "sblaster", "gus", "speaker", "joystick", "serial", "dos", "ipx", "pci",
+                        "composite", "voodoo", "mouse", "reelmagic", "imfc", "innovation",
+                        "ethernet", "fluidsynth", "autoexec")) {
                     unsupported("section $section")
                 }
                 continue
@@ -213,6 +216,18 @@ internal object ExoDosConfig {
                     continue
                 }
                 "render.aspect" -> value in setOf("true", "false")
+                "render.glshader" -> {
+                    if (!approveMcbCompatibility()) unsupported("render.glshader=$value requires a Staging shader; the classic backend uses fixed rendering")
+                    stagingCompatibility = true
+                    continue
+                }
+                "render.integer_scaling" -> {
+                    if (value !in setOf("auto", "true", "false") || !approveMcbCompatibility()) {
+                        unsupported("render.integer_scaling=$value requires Staging scaling compatibility")
+                    }
+                    stagingCompatibility = true
+                    continue
+                }
                 "render.monochrome_palette" -> {
                     if (value !in setOf("white", "amber", "green", "gray", "grey")) {
                         unsupported("render.monochrome_palette=$value is unsupported")
@@ -225,10 +240,45 @@ internal object ExoDosConfig {
                 "cpu.cputype" -> value in setOf("auto", "386", "386_slow", "486_slow", "pentium_slow", "386_prefetch")
                 "cpu.cycles" -> value in setOf("auto", "max") ||
                     value.toIntOrNull()?.let { it in 1..100000 } == true
+                "cpu.cpu_cycles" -> {
+                    val cycles = value.toIntOrNull()?.takeIf { it in 1..100000 }
+                    if (cycles == null) false else {
+                        settings.getOrPut("cpu") { mutableListOf() } += "cycles=$cycles"
+                        continue
+                    }
+                }
+                "cpu.cpu_cycles_protected", "cpu.cpu_throttle" -> {
+                    if (!approveMcbCompatibility()) unsupported("$section.$key=$value requires Staging CPU compatibility")
+                    stagingCompatibility = true
+                    continue
+                }
                 "cpu.cycleup", "cpu.cycledown" -> value.toIntOrNull()?.let { it in 1..100000 } == true
                 "mixer.prebuffer" -> value.toIntOrNull()?.let { it in 0..100 } == true
                 "mixer.rate", "sblaster.oplrate" -> value in sampleRates
                 "mixer.blocksize" -> value == "2048"
+                "composite.composite", "composite.era", "composite.hue",
+                    "composite.saturation", "composite.contrast", "composite.convergence" -> {
+                        if (!approveMcbCompatibility()) unsupported("$section.$key=$value requires Staging composite compatibility")
+                        stagingCompatibility = true
+                        continue
+                    }
+                "voodoo.voodoo", "voodoo.voodoo_memsize", "voodoo.voodoo_threads",
+                    "voodoo.voodoo_bilinear_filtering" -> {
+                        if (("$section.$key" == "voodoo.voodoo" && value == "false")) {
+                            stagingCompatibility = true
+                            continue
+                        }
+                        if (!approveMcbCompatibility()) unsupported("$section.$key=$value requires Staging Voodoo compatibility")
+                        stagingCompatibility = true
+                        continue
+                    }
+                "mouse.mouse_capture", "mouse.mouse_middle_release", "mouse.mouse_multi_display_aware",
+                    "mouse.mouse_sensitivity", "mouse.mouse_raw_input", "mouse.dos_mouse_driver",
+                    "mouse.dos_mouse_immediate", "mouse.ps2_mouse_model", "mouse.com_mouse_model" -> {
+                        if (!approveMcbCompatibility()) unsupported("$section.$key=$value requires Staging mouse compatibility")
+                        stagingCompatibility = true
+                        continue
+                    }
                 "midi.mididevice" -> {
                     if (value in setOf("mt32", "mt-32") && !mt32Mode) unsupported("MT-32 requires a selected control and PCM ROM pair")
                     if (value == "fluidsynth" && !selectedSoundFont) bankRequired()
@@ -244,9 +294,24 @@ internal object ExoDosConfig {
                     mt32Mode && value.isEmpty() || selectedSoundFont && (value.isEmpty() || value.endsWith(".sf2"))
                 }
                 "midi.mt32.romdir" -> unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                "sblaster.sb_filter" -> {
+                    if (value !in setOf("auto", "sb1", "sb2", "sbpro1", "sbpro2", "sb16", "modern", "off")) {
+                        unsupported("sblaster.sb_filter=$value is unsupported")
+                    }
+                    if (!approveMcbCompatibility()) unsupported("sblaster.sb_filter=$value requires Staging sound-filter compatibility")
+                    stagingCompatibility = true
+                    continue
+                }
                 "fluid.soundfont", "midi.fluid.soundfont" -> {
                     if (!selectedSoundFont) bankRequired()
                     value.endsWith(".sf2")
+                }
+                "fluidsynth.gain" -> {
+                    if (value.toDoubleOrNull() == null || !approveMcbCompatibility()) {
+                        unsupported("fluidsynth.gain=$value requires Staging/FluidSynth compatibility")
+                    }
+                    stagingCompatibility = true
+                    continue
                 }
                 "sblaster.irq" -> value in setOf("3", "5", "7", "9", "10", "11", "12")
                 "sblaster.sbtype" -> value in setOf("sb1", "sb2", "sbpro1", "sbpro2", "sb16", "gb", "none")
@@ -261,10 +326,58 @@ internal object ExoDosConfig {
                 "gus.gusirq" -> value in setOf("5", "3", "7", "9", "10", "11", "12")
                 "gus.gusdma" -> value in setOf("3", "0", "1", "5", "6", "7")
                 "gus.ultradir" -> value.isNotBlank() && value.none { it in "<>|&^%" }
-                "speaker.pcspeaker", "speaker.disney" -> value in setOf("true", "false")
+                "speaker.pcspeaker" -> {
+                    if (value in setOf("true", "false")) {
+                        true
+                    } else if (value in setOf("off", "none")) {
+                        settings.getOrPut("speaker") { mutableListOf() } += "pcspeaker=false"
+                        continue
+                    } else if (value in setOf("impulse", "discrete") && approveMcbCompatibility()) {
+                        stagingCompatibility = true
+                        continue
+                    } else {
+                        unsupported("speaker.pcspeaker=$value requires recognized classic PC-speaker behavior")
+                    }
+                }
+                "speaker.disney" -> value in setOf("true", "false")
                 "speaker.tandy" -> value in setOf("on", "off", "auto")
-                "joystick.timed" -> value in setOf("true", "false")
+                "speaker.ps1audio" -> value == "false"
+                "speaker.lpt_dac" -> {
+                    if (value in setOf("none", "off", "false")) true
+                    else {
+                        if (!approveMcbCompatibility()) unsupported("speaker.lpt_dac=$value requires Staging DAC compatibility")
+                        stagingCompatibility = true
+                        continue
+                    }
+                }
+                "joystick.joysticktype" -> value in setOf("auto", "2axis", "4axis", "4axis_2", "fcs", "ch", "none")
+                "joystick.timed", "joystick.autofire", "joystick.buttonwrap", "joystick.circularinput",
+                    "joystick.use_joy_calibration_hotkeys" -> value in setOf("true", "false")
+                "joystick.deadzone" -> value.toIntOrNull()?.let { it in 0..100 } == true
                 "dos.xms", "dos.ems", "dos.umb" -> value in setOf("true", "false")
+                "dos.ver" -> {
+                    if (value != "5.0" || !approveMcbCompatibility()) {
+                        unsupported("dos.ver=$value requires Staging DOS-version compatibility")
+                    }
+                    stagingCompatibility = true
+                    continue
+                }
+                "ipx.ipx" -> value in setOf("true", "false")
+                "serial.serial1" -> value == "dummy"
+                "serial.phonebookfile" -> {
+                    if (!approveMcbCompatibility()) unsupported("serial.phonebookfile requires Staging serial compatibility")
+                    stagingCompatibility = true
+                    continue
+                }
+                "imfc.imfc" -> value == "false"
+                "innovation.sidmodel" -> value == "none"
+                "reelmagic.reelmagic" -> value == "off"
+                "reelmagic.reelmagic_key", "reelmagic.reelmagic_fcode" -> {
+                    if (!approveMcbCompatibility()) unsupported("$section.$key=$value requires Staging ReelMagic compatibility")
+                    stagingCompatibility = true
+                    continue
+                }
+                "ethernet.ne2000" -> value == "false"
                 else -> false
             }
             if (!output) unsupported("$section.$key=$value")
@@ -400,6 +513,9 @@ internal object ExoDosConfig {
             }
             if (videoMemoryCompatibility) {
                 append("# Dos4All: user approved classic video memory instead of dosbox.vmemsize=auto\n")
+            }
+            if (stagingCompatibility) {
+                append("# Dos4All: user approved classic-core compatibility for Staging-only settings\n")
             }
             monochromeCompatibility?.let { palette ->
                 append("# Dos4All: Staging render.monochrome_palette=$palette is not a classic-core setting; ")

@@ -442,6 +442,14 @@ internal object ExoDosConfig {
                         unsupported("CONFIG is shadowed by a local executable")
                     }
                 }
+                executable.equals("call", true) && arguments.size == 2 &&
+                    (name.matches(arguments[1]) || name.matches(arguments[1] + ".bat")) -> {
+                    val target = if (arguments[1].contains('.')) arguments[1] else arguments[1] + ".bat"
+                    val called = executableCandidates(currentDirectory, target).filter(paths::contains).firstOrNull()
+                    if (called == null || !called.endsWith(".bat", true)) {
+                        unsupported("CALL target '$target' is missing or resolves to another batch")
+                    }
+                }
                 executable.equals("cd", true) && arguments.size == 2 -> {
                     val requested = arguments[1].replace('\\', '/')
                     val components = if (requested == "/") emptyList() else requested.trimStart('/').split('/')

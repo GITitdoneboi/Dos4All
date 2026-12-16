@@ -987,6 +987,21 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun preservesSafeMiamiViceCallToNamedBatch() {
+        val batch = "CALL START2\nRUN.EXE"
+        val game = zip("GAME/START.BAT" to batch, "GAME/START2.BAT" to "echo Safe",
+            "GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val actual = ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@call START"), input)
+                assertTrue(actual.contains("cd \\GAME\ncall START\nexit\n"))
+                assertEquals(batch, input.getInputStream(input.getEntry("GAME/START.BAT")).reader().readText())
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun rejectsOtherConfigCommandsLocalShadowingAndSettingOnlyBatches() {
         for ((batch, files) in listOf(
             "CONFIG -set \"cycles=max\"\nRUN" to emptyArray(),

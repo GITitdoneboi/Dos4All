@@ -16,7 +16,10 @@ Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally.
 Use **Browse Online** for provider catalogues and **Local Installs** for
 downloaded games and imported bundles. Local launches do not fetch provider
-metadata. The header's **Gamepad** button opens default mappings. Local cards
+metadata. The header's **Gamepad** button opens default mappings. **MIDI** selects
+a user-supplied default SF2 for games requesting MIDI; game-specific selections
+take priority. Imported bundles with an explicit FluidSynth device and embedded
+SF2 can use that bank without overriding their configuration. Local cards
 keep **Play** prominent; **Manage** contains favorites and removal (which keeps
 saves). The pause menu also offers **Add/Remove favorite** and **Save to library**,
 shows the current offline-install state, and saves an online game's already-loaded
@@ -25,7 +28,7 @@ settings separately, with bounded scrolling for small landscape screens.
 In menus, D-pad/stick up/down moves focus, left/right changes a selected value,
 A confirms and B returns; touch and keyboard navigation remain available.
 Online game launch dialogs initially focus **Play**; B activates the focused
-dialog action. SoundFont settings remain in library management, not launch dialogs.
+dialog action. Per-game SoundFont settings remain in library management, not launch dialogs.
 eXoDOS single-track MODE1 CUE/ISO CD mounts retain their image-backed startup.
 Image paths, directory extents and startup batches are validated; unsupported
 disc layouts report an error rather than silently changing launch commands.

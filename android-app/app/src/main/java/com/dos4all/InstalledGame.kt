@@ -274,6 +274,44 @@ internal class SessionBundleStaging(private val directory: File) {
             zip.getInputStream(entries.single()).bufferedReader(Charsets.UTF_8).use { it.readText() }
         }
 
+    fun hasEmbeddedSoundFont(source: File, configuration: String): Boolean {
+        var section = ""
+        var device: String? = null
+        var path: String? = null
+        var midiSections = 0
+        var otherSynthSettings = false
+        val keys = mutableSetOf<String>()
+        configuration.lineSequence().forEach { raw ->
+            val line = raw.trim()
+            if (line.startsWith("#") || line.startsWith(";")) return@forEach
+            if (line.startsWith("[") && line.endsWith("]")) {
+                section = line.substring(1, line.length - 1).trim().lowercase()
+                if (section == "midi") midiSections++
+            } else if ('=' in line) {
+                val key = line.substringBefore('=').trim().lowercase()
+                if (section == "fluid" || (section == "midi" && key.startsWith("fluid."))) {
+                    otherSynthSettings = true
+                }
+                if (section == "midi" && key in setOf("mididevice", "midiconfig")) {
+                    if (!keys.add(key)) throw IOException("Duplicate MIDI settings cannot be safely used.")
+                    val value = line.substringAfter('=').trim()
+                    if (key == "mididevice") device = value.lowercase() else path = value
+                }
+            }
+        }
+        if (midiSections > 1) throw IOException("Multiple MIDI sections cannot be safely used.")
+        if (device != "fluidsynth" || path.isNullOrEmpty() || otherSynthSettings) return false
+        val name = requireNotNull(path)
+        if (!name.endsWith(".sf2", true) || name.contains('\\') ||
+            name.split('/').any { it.isEmpty() || it == "." || it == ".." || ':' in it }) {
+            return false
+        }
+        return ZipFile(source).use { zip ->
+            val entries = zip.entries().asSequence().filter { !it.isDirectory && it.name == name }.toList()
+            entries.size == 1 && entries.single().size in 1..SoundFontStore.MAX_BYTES
+        }
+    }
+
     fun stageExisting(source: File, fileName: String, bank: SoundFontStore.Bank?): File {
         val configuration = readConfiguration(source)
         return stageInput(source.inputStream(), configuration, fileName, bank, 2L * 1024 * 1024 * 1024)

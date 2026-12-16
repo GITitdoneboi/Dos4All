@@ -132,7 +132,7 @@ internal object ExoDosConfig {
             }
         }
         fun bankRequired(): Nothing = unsupported(
-            "requested SoundFont '${requestedBank ?: "unspecified"}' is unavailable. Choose a local SF2 in this game's SoundFont settings; a different bank is an explicit override, not SoundCanvas"
+            "requested SoundFont '${requestedBank ?: "unspecified"}' is unavailable. Choose a local SF2 using MIDI on the library screen or this game's SoundFont settings; a different bank is an explicit override, not SoundCanvas"
         )
         val settings = linkedMapOf<String, MutableList<String>>()
         val commands = mutableListOf<String>()
@@ -193,7 +193,7 @@ internal object ExoDosConfig {
                 "midi.mididevice" -> {
                     if (value in setOf("mt32", "mt-32")) unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
                     if (value == "fluidsynth" && !selectedSoundFont) bankRequired()
-                    value == "none" || selectedSoundFont && value in setOf("fluidsynth", "default")
+                    value == "none" || selectedSoundFont && value in setOf("fluidsynth", "default", "auto")
                 }
                 "midi.mpu401" -> {
                     if (!selectedSoundFont && value in setOf("intelligent", "uart")) bankRequired()

@@ -462,6 +462,9 @@ class ExoDosProviderTest {
             }
             assertTrue(ExoDosProvider.translateConfig("GAME", selected, input, true)
                 .contains("fluid.soundfont=.\\mt32\\SoundCanvas.sf2"))
+            assertTrue(ExoDosProvider.translateConfig("GAME",
+                selected.replace("[midi]", "[midi]\nmididevice=auto"), input, true)
+                .contains("mididevice=auto"))
             for (extra in listOf("mpu401=unknown", "midiconfig=unsafe", "fluid.unknown=value")) {
                 assertThrows(IOException::class.java) {
                     val unsafe = ExoDosConfig.prepareAudio(original.replace("[midi]", "[midi]\n$extra")) { true }

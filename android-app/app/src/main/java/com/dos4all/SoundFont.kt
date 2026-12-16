@@ -16,6 +16,7 @@ internal class SoundFontStore(private val directory: File) {
     companion object {
         const val MAX_BYTES = 128L * 1024 * 1024
         const val SESSION_PATH = ".jsdos/dos4all-selected.sf2"
+        const val DEFAULT_ID = "dos4all:default-soundfont"
     }
 
     internal data class Bank(val name: String, val file: File) {
@@ -36,7 +37,11 @@ internal class SoundFontStore(private val directory: File) {
         } catch (e: IOException) {
             throw IOException("The selected SoundFont is unreadable. Remove it and select it again.", e)
         }
+
     }
+
+    fun forConfiguration(id: String, configuration: String): Bank? =
+        get(id) ?: if (SoundFontConfiguration.requestsMidiBank(configuration)) get(DEFAULT_ID) else null
 
     @Synchronized fun remove(id: String) {
         val file = file(id)
@@ -114,7 +119,33 @@ internal class SoundFontStore(private val directory: File) {
 internal object SoundFontConfiguration {
     const val ADLIB_FALLBACK_NOTICE = "# Dos4All: user-approved AdLib fallback; MIDI disabled (not MT-32 emulation)"
 
-    fun apply(configuration: String, selected: Boolean): String {
+    fun requestsMidiBank(configuration: String): Boolean {
+        if (configuration.startsWith(ADLIB_FALLBACK_NOTICE)) return false
+        var section = ""
+        var device: String? = null
+        var mpu = false
+        var bank = false
+        configuration.lineSequence().forEach { raw ->
+            val line = raw.trim()
+            if (line.startsWith("#") || line.startsWith(";")) return@forEach
+            if (line.startsWith("[") && line.endsWith("]")) {
+                section = line.substring(1, line.length - 1).trim().lowercase()
+            } else if ('=' in line) {
+                val key = line.substringBefore('=').trim().lowercase()
+                val value = line.substringAfter('=').trim().lowercase()
+                if (section == "midi" && key == "mididevice") device = value
+                if (section == "midi" && key == "mpu401" && value in setOf("uart", "intelligent")) mpu = true
+                if ((section == "fluid" && key == "soundfont") ||
+                    (section == "midi" && key in setOf("fluid.soundfont", "midiconfig"))) {
+                    if (value.endsWith(".sf2")) bank = true
+                }
+            }
+        }
+        if (device !in setOf(null, "default", "auto", "fluidsynth")) return false
+        return bank || device != null || mpu
+    }
+
+    fun apply(configuration: String, selected: Boolean, embeddedBank: Boolean = false): String {
         val lines = configuration.lines()
         var section = ""
         var midiSections = 0
@@ -174,8 +205,8 @@ internal object SoundFontConfiguration {
                 (section == "midi" && key == "fluid.soundfont" && value.isNotBlank()) ||
                 (section == "midi" && key == "midiconfig" &&
                     (value.contains("soundcanvas", true) || value.endsWith(".sf2", true)))
-            if (requiresBank && !selected) {
-                throw IOException("This game requests SoundFont '${requestedBank ?: value}'. Choose a local SF2 in SoundFont settings for this game, or use another source. A different bank is an explicit override, not SoundCanvas.")
+            if (requiresBank && !selected && !embeddedBank) {
+                throw IOException("This game requests SoundFont '${requestedBank ?: value}'. Choose a local SF2 using MIDI on the library screen or this game's SoundFont settings, or use another source. A different bank is an explicit override, not SoundCanvas.")
             }
         }
         if (!selected) return configuration

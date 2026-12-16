@@ -262,6 +262,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             player.visibility = View.VISIBLE
             if (playerReady) openDefaultGamepadSettings()
         }
+        val midiDefaults = button("MIDI").apply {
+            contentDescription = "Default MIDI SoundFont"
+            setOnClickListener { soundFontSettings(SoundFontStore.DEFAULT_ID, "MIDI games") }
+        }
+        header.addView(midiDefaults, LinearLayout.LayoutParams(dp(88), dp(48)).apply {
+            setMargins(0, 0, dp(6), 0)
+        })
         header.addView(gamepadDefaults, LinearLayout.LayoutParams(dp(108), dp(48)))
         column.addView(header, margin(bottom = 16))
 
@@ -1087,7 +1094,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .setNeutralButton("Save to device") { _, _ ->
                 installProviderGame(entry.id, entry.title, "eXoDOS · Internet Archive") { progress, cancelled, approve ->
                     val prepared = exoProvider.prepareToFile(
-                        index, entry, soundFonts.get(entry.id) != null, approve, progress, cancelled,
+                        index, entry, soundFonts.get(entry.id) != null ||
+                            soundFonts.get(SoundFontStore.DEFAULT_ID) != null, approve, progress, cancelled,
                         { approveBuiltInAudio(entry.title, cancelled) }
                     )
                     ProviderPackage(prepared.file, prepared.configuration)
@@ -1109,10 +1117,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         Thread({
             try {
                 var lastUpdate = 0L
-                val bank = soundFonts.get(entry.id)
+                val candidateBank = soundFonts.get(entry.id) ?: soundFonts.get(SoundFontStore.DEFAULT_ID)
                 val cancelled = { generation != hostedLoadGeneration || activityDestroyed }
                 val prepared = exoProvider.prepareToFile(
-                    index, entry, bank != null,
+                    index, entry, candidateBank != null,
                     { warning -> approveLargeDownload(entry.title, warning, cancelled) },
                     { loaded, total ->
                         val now = SystemClock.elapsedRealtime()
@@ -1126,6 +1134,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         }
                     }, cancelled, { approveBuiltInAudio(entry.title, cancelled) }
                 )
+                val bank = soundFonts.forConfiguration(entry.id, prepared.configuration)
                 val sessionBank = bank.takeUnless {
                     prepared.configuration.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE)
                 }
@@ -1510,7 +1519,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         }
                     }, cancelled
                 )
-                val bank = soundFonts.get("internet-archive:${release.identifier}")
+                val bank = soundFonts.forConfiguration("internet-archive:${release.identifier}", release.dosboxConf)
                 val staged = SessionBundleStaging(sessionDirectory).stage(
                     file,
                     release.dosboxConf,
@@ -1571,13 +1580,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         showPlayerLoading(title, "Preparing game…")
         Thread({
             try {
-                val bank = soundFonts.get(id)
                 val staging = SessionBundleStaging(sessionDirectory)
+                val configuration = staging.readConfiguration(file)
+                val explicitBank = soundFonts.get(id)
+                val embeddedBank = explicitBank == null && staging.hasEmbeddedSoundFont(file, configuration)
+                val bank = explicitBank ?: if (embeddedBank) null
+                    else soundFonts.forConfiguration(id, configuration)
                 val url = if (bank != null) {
                     val staged = staging.stageExisting(file, "session-$generation.jsdos", bank)
                     "https://appassets.androidplatform.net/sessions/${Uri.encode(staged.name)}"
                 } else {
-                    SoundFontConfiguration.apply(staging.readConfiguration(file), false)
+                    SoundFontConfiguration.apply(configuration, false, embeddedBank)
                     null
                 }
                 runOnUiThread {
@@ -2087,7 +2100,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 )
                 timing("archive-downloaded ${file.length()} bytes")
                 try {
-                    val bank = soundFonts.get("classicdosgames:${game.id}")
+                    val bank = soundFonts.forConfiguration("classicdosgames:${game.id}", launch.dosboxConf)
                     val staged = SessionBundleStaging(sessionDirectory).stage(
                         file, launch.dosboxConf, "session-$generation.jsdos", bank, cancelled
                     )
@@ -2449,6 +2462,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 "Selected: ${bank?.name ?: "None (default audio)"}\n\n" +
                     "Choose your own local SF2 for FluidSynth. A different bank is an explicit " +
                     "override, not an exact SoundCanvas match; SF2 does not emulate MT-32. " +
+                    (if (id == SoundFontStore.DEFAULT_ID) "This default is used only when a game requests MIDI; per-game selections take priority. " else "") +
                     "The bank is stored separately from game files and saves."
             )
             .setPositiveButton("Choose local SF2") { _, _ ->

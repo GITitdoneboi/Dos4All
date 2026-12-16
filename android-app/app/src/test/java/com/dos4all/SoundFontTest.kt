@@ -148,4 +148,76 @@ class SoundFontTest {
         assertFalse(staged.contains("fluid.soundfont"))
         assertFalse(staged.contains(".\\mt32\\soundcanvas.sf2"))
     }
+
+    @Test fun defaultBankOnlyAppliesToRequestedMidiAndPerGameBankTakesPriority() {
+        val store = SoundFontStore(folder.newFolder("default-banks"))
+        store.select(SoundFontStore.DEFAULT_ID, "Default.sf2", ByteArrayInputStream(bank()))
+        val midi = "[midi]\nmpu401=uart\nmididevice=default\n[autoexec]\ngame"
+        assertEquals("Default.sf2", store.forConfiguration("game", midi)!!.name)
+        assertEquals("Default.sf2", store.forConfiguration("game",
+            "[midi]\nmididevice=default\n[autoexec]\ngame")!!.name)
+        assertEquals("Default.sf2", store.forConfiguration("game",
+            "[midi]\nfluid.soundfont=SoundCanvas.sf2\n[autoexec]\ngame")!!.name)
+        for (configuration in listOf(
+            "[autoexec]\ngame",
+            "[midi]\nmpu401=none\nmididevice=none\n[autoexec]\ngame",
+            "[midi]\nmididevice=mt32\n[autoexec]\ngame",
+            SoundFontConfiguration.ADLIB_FALLBACK_NOTICE + "\n[midi]\nmpu401=uart"
+        )) assertNull(store.forConfiguration("game", configuration))
+        store.select("game", "Game.sf2", ByteArrayInputStream(bank()))
+        assertEquals("Game.sf2", store.forConfiguration("game", midi)!!.name)
+    }
+
+    @Test fun defaultBankStagesMidiWithoutChangingTheInstalledConfiguration() {
+        val store = SoundFontStore(folder.newFolder("shared-bank"))
+        store.select(SoundFontStore.DEFAULT_ID, "Default.sf2", ByteArrayInputStream(bank()))
+        val config = "[midi]\nmpu401=uart\nmididevice=fluidsynth\nmidiconfig=missing.sf2\n" +
+            "[sblaster]\nsbtype=sbpro2\n[autoexec]\ngame.exe"
+        val source = File(folder.root, "default-source.jsdos")
+        ZipOutputStream(source.outputStream()).use { zip ->
+            for ((path, bytes) in listOf(
+                ".jsdos/dosbox.conf" to config.toByteArray(),
+                "game.exe" to "synthetic".toByteArray()
+            )) {
+                zip.putNextEntry(ZipEntry(path))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        val staging = SessionBundleStaging(folder.newFolder("shared-session"))
+        assertFalse(staging.hasEmbeddedSoundFont(source, config))
+        val staged = staging.stageExisting(source, "session-1.jsdos", store.forConfiguration("game", config))
+        ZipFile(staged).use { zip ->
+            assertArrayEquals(bank(), zip.getInputStream(zip.getEntry(SoundFontStore.SESSION_PATH)).readBytes())
+            val stagedConfig = zip.getInputStream(zip.getEntry(".jsdos/dosbox.conf")).reader().readText()
+            assertTrue(stagedConfig.contains("mididevice=fluidsynth\nmidiconfig=${SoundFontStore.SESSION_PATH}"))
+            assertTrue(stagedConfig.contains("mpu401=uart"))
+            assertTrue(stagedConfig.contains("[sblaster]\nsbtype=sbpro2\n[autoexec]\ngame.exe"))
+        }
+        assertEquals(config, staging.readConfiguration(source))
+    }
+
+    @Test fun embeddedSoundFontPreservesOriginalConfigAndRejectsUnsafeOrMissingPaths() {
+        val config = "[midi]\nmididevice=fluidsynth\nmidiconfig=.jsdos/original.sf2\n[autoexec]\ngame"
+        val source = File(folder.root, "embedded.jsdos")
+        ZipOutputStream(source.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry(".jsdos/original.sf2"))
+            zip.write(bank())
+            zip.closeEntry()
+        }
+        val staging = SessionBundleStaging(folder.newFolder("embedded-session"))
+        assertTrue(staging.hasEmbeddedSoundFont(source, config))
+        assertEquals(config, SoundFontConfiguration.apply(config, false, true))
+        for (path in listOf("../original.sf2", "/original.sf2", ".jsdos\\original.sf2",
+            ".jsdos/missing.sf2", ".jsdos/original.sf2:bad")) {
+            assertFalse(staging.hasEmbeddedSoundFont(source, config.replace(".jsdos/original.sf2", path)))
+        }
+        assertThrows(IOException::class.java) {
+            staging.hasEmbeddedSoundFont(source, config.replace("mididevice=fluidsynth",
+                "mididevice=fluidsynth\nmididevice=none"))
+        }
+        assertThrows(IOException::class.java) {
+            SoundFontConfiguration.apply(config + "\n[mt32]\nromdir=roms", false, true)
+        }
+    }
 }

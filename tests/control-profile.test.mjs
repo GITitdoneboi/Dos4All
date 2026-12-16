@@ -85,6 +85,7 @@ test("tap-reveal controls contain their own single-row shortcut bar", async () =
   );
   assert.match(html, /id="dos4all-tap-shortcuts"/);
   assert.match(css, /grid-template-columns: repeat\(22,/);
+  assert.match(css, /repeat\(22, minmax\(0, 1fr\)\)/);
   assert.match(css, /body\.overlay-idle #dos4all-tap-shortcuts/);
   assert.match(source, /function renderTapShortcuts/);
   assert.match(source, /for \(let digit = 0; digit <= 9; digit\+\+\)/);

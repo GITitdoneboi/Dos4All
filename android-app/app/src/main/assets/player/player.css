@@ -86,9 +86,9 @@ body.overlay-idle #player .emulator-control-select {
   z-index: 45;
   height: 54px;
   display: grid;
-  grid-template-columns: repeat(22, minmax(38px, 1fr));
-  gap: 4px;
-  padding: 4px;
+  grid-template-columns: repeat(22, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
   overflow-x: auto;
   border: 1px solid rgb(117 214 193 / 35%);
   border-radius: 12px;
@@ -106,11 +106,11 @@ body.overlay-idle #dos4all-tap-shortcuts {
 }
 
 #dos4all-tap-shortcuts .touch-key {
-  min-width: 38px;
+  min-width: 0;
   min-height: 44px;
   max-height: 44px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 10px;
   padding: 2px;
 }
 

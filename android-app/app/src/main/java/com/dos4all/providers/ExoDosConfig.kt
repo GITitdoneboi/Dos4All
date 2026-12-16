@@ -7,6 +7,10 @@ internal object ExoDosConfig {
     private val name = Regex("[A-Za-z0-9_+\\$~-]{1,8}(?:\\.[A-Za-z0-9_+\\$~-]{1,3})?")
     private val sectionName = Regex("^\\[([a-z0-9]+)]$", RegexOption.IGNORE_CASE)
     private val mount = Regex("^mount\\s+c\\s+\\.\\\\eXoDOS(?:\\\\([A-Za-z0-9_+\\$~-]{1,8}))?\\\\?$", RegexOption.IGNORE_CASE)
+    private val imageMount = Regex(
+        """^imgmount\s+d\s+\.\\eXoDOS\\([A-Za-z0-9_+$~.\\/-]+)\s+-t\s+cdrom$""",
+        RegexOption.IGNORE_CASE
+    )
     private val call = Regex("^call\\s+([A-Za-z0-9_+\\$~-]{1,8}(?:\\.(?:bat|exe|com))?)$", RegexOption.IGNORE_CASE)
     private val machines = setOf("svga_s3", "cga", "tandy", "pcjr", "ega", "hercules",
         "svga_et3000", "svga_et4000", "svga_paradise", "vesa_nolfb", "vesa_oldvbe", "vgaonly")
@@ -133,11 +137,14 @@ internal object ExoDosConfig {
         var mountedDirectory = ""
         var workingDirectory = ""
         var program: String? = null
+        var disc: ExoDosDisc? = null
+        var discDrive = false
         for ((index, raw) in commands.withIndex()) {
             val command = raw.trim()
             if (command.isEmpty()) continue
             val lower = command.lowercase()
             val mountedPath = mount.matchEntire(command)
+            val imagePath = imageMount.matchEntire(command)
             when {
                 program == null && lower in setOf("cls", "echo off", "echo.") -> Unit
                 !mounted && lower == "cd .." -> Unit
@@ -148,7 +155,16 @@ internal object ExoDosConfig {
                     }
                     mounted = true
                 }
-                mounted && !drive && lower == "c:" -> drive = true
+                mounted && !drive && disc == null && imagePath != null -> {
+                    val path = imagePath.groupValues[1].replace('\\', '/')
+                    if (path.split('/').any { !name.matches(it) } ||
+                        !path.substringBefore('/').equals(directory, true)) unsupported("image mount path")
+                    disc = ExoDosDisc.inspect(zip, path)
+                }
+                mounted && !drive && (lower == "c:" || (lower == "d:" && disc != null)) -> {
+                    drive = true
+                    discDrive = lower == "d:"
+                }
                 !drive -> unsupported("startup command $command")
                 program == null && lower.startsWith("cd ") -> {
                     val path = command.substring(3).trim().replace('\\', '/')
@@ -180,11 +196,12 @@ internal object ExoDosConfig {
         }
         val requested = call.matchEntire(program)?.groupValues?.get(1) ?: program
         val directories = linkedSetOf(workingDirectory)
-        if (mountedDirectory.isNotEmpty()) {
+        if (!discDrive && mountedDirectory.isNotEmpty()) {
             directories += listOf(mountedDirectory, workingDirectory).filter(String::isNotEmpty).joinToString("/")
         }
+        val startupPaths = if (discDrive) requireNotNull(disc).files else paths
         val matches = directories.flatMap { candidate ->
-            executableCandidates(candidate, requested).filter(paths::contains).map { candidate to it }
+            executableCandidates(candidate, requested).filter(startupPaths::contains).map { candidate to it }
         }
         if (matches.size != 1) {
             val reason = if (matches.isEmpty()) "missing" else "ambiguous"
@@ -193,28 +210,38 @@ internal object ExoDosConfig {
         val (resolvedDirectory, executable) = matches.single()
         workingDirectory = resolvedDirectory
         if (executable.endsWith(".bat")) {
-            val entry = zip.entries().asSequence().single { it.name.equals(executable, ignoreCase = true) }
-            if (entry.size !in 1..65536) unsupported("batch size is invalid")
-            val data = zip.getInputStream(entry).use { input ->
-                val output = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(4096)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    if (count > 65536 - output.size()) unsupported("batch exceeds the size limit")
-                    output.write(buffer, 0, count)
+            if (discDrive) {
+                val mountedDisc = requireNotNull(disc)
+                validateBatch(mountedDisc.batches.getValue(executable), workingDirectory,
+                    mountedDisc.files, mountedDisc.directories)
+            } else {
+                val entry = zip.entries().asSequence().single { it.name.equals(executable, ignoreCase = true) }
+                if (entry.size !in 1..65536) unsupported("batch size is invalid")
+                val data = zip.getInputStream(entry).use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(4096)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        if (count > 65536 - output.size()) unsupported("batch exceeds the size limit")
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
                 }
-                output.toByteArray()
+                if (data.size.toLong() != entry.size) unsupported("batch size mismatch")
+                validateBatch(data.toString(Charsets.ISO_8859_1), workingDirectory, paths, archiveDirectories)
             }
-            if (data.size.toLong() != entry.size) unsupported("batch size mismatch")
-            validateBatch(data.toString(Charsets.ISO_8859_1), workingDirectory, paths, archiveDirectories)
         }
         return buildString {
             settings.forEach { (key, values) ->
                 append("[$key]\n")
                 values.forEach { append(it).append('\n') }
             }
-            append("[autoexec]\n@echo off\nmount c .\nc:\n")
+            append("[autoexec]\n@echo off\nmount c ")
+            append(if (discDrive && mountedDirectory.isNotEmpty()) mountedDirectory else ".")
+            append("\nc:\n")
+            disc?.let { append("imgmount d \"").append(it.path).append("\" -t cdrom\n") }
+            if (discDrive) append("d:\n")
             if (workingDirectory.isNotEmpty()) append("cd \\").append(workingDirectory.replace('/', '\\')).append('\n')
             append(program).append('\n')
             if (exited) append("exit\n")

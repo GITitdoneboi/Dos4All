@@ -1083,7 +1083,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     "Some games use unsupported settings or emulators and cannot be started. " +
                     "Artwork may be unavailable. DOS saves remain separate."
             )
-            .setView(soundFontButton(entry.id, entry.title))
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Save to device") { _, _ ->
                 installProviderGame(entry.id, entry.title, "eXoDOS · Internet Archive") { progress, cancelled, approve ->
@@ -1094,7 +1093,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             }
             .setPositiveButton("Play") { _, _ -> playExoDos(entry, index) }
-            .show()
+            .showGameLaunchDialog()
     }
 
     private fun playExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
@@ -1445,7 +1444,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     "and kept if you remove the installed copy. Emulator save states are not provided. " +
                     "Save to device to launch later without fetching this release again."
             )
-            .setView(soundFontButton("internet-archive:${release.identifier}", entry.title))
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Save to device") { _, _ ->
                 installProviderGame(
@@ -1460,7 +1458,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             }
             .setPositiveButton("Play") { _, _ -> playArchiveRelease(entry, release) }
-            .show()
+            .showGameLaunchDialog()
     }
 
     private fun playArchiveRelease(entry: CatalogEntry, release: ArchiveRelease) {
@@ -1999,7 +1997,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     "DOS save files stay on this device and are kept if you remove an installed copy. " +
                     "Emulator save states are not provided. Save to device to launch later without fetching the page again."
             )
-            .setView(soundFontButton("classicdosgames:${game.id}", game.title))
             .setNegativeButton("Cancel", null)
             .setNeutralButton("Save to device") { _, _ ->
                 preferences.edit().putBoolean(ONLINE_NOTICE_ACCEPTED, true).apply()
@@ -2009,7 +2006,27 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 preferences.edit().putBoolean(ONLINE_NOTICE_ACCEPTED, true).apply()
                 playClassicGame(game)
             }
-            .show()
+            .showGameLaunchDialog()
+    }
+
+    private fun AlertDialog.Builder.showGameLaunchDialog() {
+        val dialog = create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                isFocusableInTouchMode = true
+                requestFocus()
+            }
+        }
+        dialog.setOnKeyListener { _, keyCode, event ->
+            if (keyCode != KeyEvent.KEYCODE_BUTTON_B) return@setOnKeyListener false
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val action = dialog.currentFocus as? Button
+                    ?: dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                if (action.isEnabled) action.performClick()
+            }
+            true
+        }
+        dialog.show()
     }
 
     private fun playClassicGame(game: ClassicDosGame) {
@@ -2395,9 +2412,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         startActivityForResult(intent, REQUEST_IMPORT)
     }
-
-    private fun soundFontButton(id: String, title: String): View =
-        button("SoundFont settings").apply { setOnClickListener { soundFontSettings(id, title) } }
 
     private fun soundFontSettings(id: String, title: String) {
         if (soundFontImportBusy()) return

@@ -240,6 +240,102 @@ class ExoDosProviderTest {
         return file
     }
 
+    private fun discZip(raw: Boolean, batch: String = "@RUN +S", cueName: String = "DISC.IMG",
+        corrupt: Boolean = false): File {
+        val image = ByteArray(24 * 2048)
+        fun record(name: ByteArray, block: Int, size: Int, directory: Boolean = false): ByteArray {
+            val length = 33 + name.size + if (name.size % 2 == 0) 1 else 0
+            return ByteArray(length).apply {
+                this[0] = length.toByte()
+                for (index in 0..3) {
+                    this[2 + index] = (block ushr (index * 8)).toByte()
+                    this[10 + index] = (size ushr (index * 8)).toByte()
+                }
+                this[25] = if (directory) 2 else 0
+                this[32] = name.size.toByte()
+                name.copyInto(this, 33)
+            }
+        }
+        image[16 * 2048] = 1
+        "CD001\u0001".toByteArray().copyInto(image, 16 * 2048 + 1)
+        record(byteArrayOf(0), 20, 2048, true).copyInto(image, 16 * 2048 + 156)
+        val commands = batch.toByteArray()
+        var at = 20 * 2048
+        for (entry in listOf(record("START.BAT;1".toByteArray(), 22, commands.size),
+            record("RUN.EXE;1".toByteArray(), if (corrupt) 1000 else 23, 9))) {
+            entry.copyInto(image, at)
+            at += entry.size
+        }
+        commands.copyInto(image, 22 * 2048)
+        "synthetic".toByteArray().copyInto(image, 23 * 2048)
+        val payload = if (raw) ByteArray(24 * 2352).apply {
+            for (sector in 0..23) image.copyInto(this, sector * 2352 + 16,
+                sector * 2048, (sector + 1) * 2048)
+        } else image
+        val file = folder.newFile()
+        ZipOutputStream(file.outputStream()).use { output ->
+            for ((path, bytes) in listOf(
+                "GAME/CD/DISC.CUE" to """FILE "$cueName" BINARY
+                    TRACK 1 MODE1/${if (raw) 2352 else 2048}
+                    INDEX 1 00:00:00""".trimIndent().toByteArray(),
+                "GAME/CD/DISC.IMG" to payload,
+                "GAME/CD/DISC.ISO" to image,
+                "GAME/RUN.EXE" to "synthetic".toByteArray(),
+                "GAME/START.BAT" to "MISSING".toByteArray()
+            )) {
+                output.putNextEntry(ZipEntry(path))
+                output.write(bytes)
+                output.closeEntry()
+            }
+        }
+        return file
+    }
+
+    private val discConfig = """
+        [autoexec]
+        mount c .\eXoDOS\GAME
+        imgmount d .\eXoDOS\GAME\CD\DISC.CUE -t cdrom
+        d:
+        call START
+        exit
+    """.trimIndent()
+
+    @Test fun mountsPublishedDataDiscAndValidatesItsOwnStartupRatherThanHostFiles() {
+        for (raw in listOf(false, true)) ZipFile(discZip(raw)).use { input ->
+            val actual = ExoDosProvider.translateConfig("GAME", discConfig, input)
+            assertEquals("[autoexec]\n@echo off\nmount c GAME\nc:\n" +
+                "imgmount d \"GAME/CD/DISC.CUE\" -t cdrom\nd:\ncall START\nexit\n", actual)
+        }
+        ZipFile(discZip(false)).use { input ->
+            assertTrue(ExoDosProvider.translateConfig("GAME", discConfig.replace("DISC.CUE", "DISC.ISO"), input)
+                .contains("imgmount d \"GAME/CD/DISC.ISO\" -t cdrom\nd:\ncall START"))
+            val hostStartup = ExoDosProvider.translateConfig("GAME",
+                discConfig.replace("\nd:", "\nc:").replace("call START", "RUN"), input)
+            assertTrue(hostStartup.contains("mount c .\nc:\n"))
+            assertTrue(hostStartup.contains("cd \\GAME\nRUN\n"))
+        }
+    }
+
+    @Test fun imageStartupRejectsMissingFilesUnsafeCueReferencesCorruptExtentsAndUnsafeBatches() {
+        for (archive in listOf(discZip(true, cueName = "../DISC.IMG"),
+            discZip(true, cueName = "MISSING.IMG"), discZip(true, corrupt = true),
+            discZip(true, batch = "RUN & del SAVE.DAT"), discZip(true, batch = "MISSING"))) {
+            ZipFile(archive).use { input ->
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", discConfig, input)
+                }
+            }
+        }
+        ZipFile(discZip(true)).use { input ->
+            for (source in listOf(discConfig.replace("GAME\\CD", "OTHER\\CD"),
+                discConfig.replace("GAME\\CD", "GAME\\..\\CD"), discConfig.replace("call START", "MISSING"))) {
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME", source, input)
+                }
+            }
+        }
+    }
+
     private val config = """
         # Config file for Dosbox-ECE r4230
         [sdl]

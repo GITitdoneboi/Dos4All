@@ -24,6 +24,11 @@ bundle without downloading it again. It groups library/progress and performance
 settings separately, with bounded scrolling for small landscape screens.
 In menus, D-pad/stick up/down moves focus, left/right changes a selected value,
 A confirms and B returns; touch and keyboard navigation remain available.
+Online game launch dialogs initially focus **Play**; B activates the focused
+dialog action. SoundFont settings remain in library management, not launch dialogs.
+eXoDOS single-track MODE1 CUE/ISO CD mounts retain their image-backed startup.
+Image paths, directory extents and startup batches are validated; unsupported
+disc layouts report an error rather than silently changing launch commands.
 Selected tabs/filters and keyboard/controller focus have distinct highlights.
 RGB Classic Games and eXoDOS default to a stable shuffled tile order, with
 title sorting available. Results grow in batches of 100 as you scroll; the

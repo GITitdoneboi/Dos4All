@@ -335,6 +335,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setMargins(dp(6), 0, 0, 0)
         })
         onlineSection.addView(providerRow, margin(bottom = 12))
+        val yearFilterButton = button("Year filter · Archive").apply {
+            contentDescription = "Minimum and maximum year filter for Internet Archive"
+        }
+        onlineSection.addView(yearFilterButton, margin(bottom = 8))
         onlineSection.addView(classicSection)
         onlineSection.addView(archiveSection)
         onlineSection.addView(exoSection)
@@ -456,8 +460,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setMargins(dp(6), 0, 0, 0)
         })
         archiveSection.addView(searchRow, margin(bottom = 8))
-        val yearLabel = text("Years: Any", 13f, 0xFFAAB3C1.toInt())
-        archiveSection.addView(yearLabel)
+        val yearControls = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        val minimumLabel = text("Minimum year: Any", 14f, 0xFFF4F6FA.toInt())
+        val maximumLabel = text("Maximum year: Any", 14f, 0xFFF4F6FA.toInt())
         archiveMinYear = SeekBar(this).apply { max = 200; contentDescription = "Minimum year" }
         archiveMaxYear = SeekBar(this).apply { max = 200; progress = 200; contentDescription = "Maximum year" }
         fun updateYears(changedMin: Boolean) {
@@ -467,7 +475,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             val min = if (archiveMinYear.progress == 0) "Any" else (1900 + archiveMinYear.progress).toString()
             val max = if (archiveMaxYear.progress == 200) "Any" else (1900 + archiveMaxYear.progress).toString()
-            yearLabel.text = "Years: $min to $max"
+            minimumLabel.text = "Minimum year: $min"
+            maximumLabel.text = "Maximum year: $max"
+            yearFilterButton.text = "Year filter · Archive: $min to $max"
         }
         archiveMinYear.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) = updateYears(true)
@@ -479,8 +489,37 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             override fun onStartTrackingTouch(bar: SeekBar) = Unit
             override fun onStopTrackingTouch(bar: SeekBar) = Unit
         })
-        archiveSection.addView(archiveMinYear)
-        archiveSection.addView(archiveMaxYear, margin(bottom = 8))
+        yearControls.addView(minimumLabel)
+        yearControls.addView(archiveMinYear, LinearLayout.LayoutParams(-1, dp(48)))
+        yearControls.addView(maximumLabel)
+        yearControls.addView(archiveMaxYear, LinearLayout.LayoutParams(-1, dp(48)))
+        yearControls.addView(text(
+            "Filters Internet Archive year metadata. RGB and eXoDOS do not supply reliable year fields.",
+            12f, 0xFFAAB3C1.toInt()
+        ))
+        yearFilterButton.setOnClickListener {
+            (yearControls.parent as? ViewGroup)?.removeView(yearControls)
+            AlertDialog.Builder(this)
+                .setTitle("Minimum and maximum year")
+                .setView(ScrollView(this).apply { addView(yearControls) })
+                .setNeutralButton("Any year") { _, _ ->
+                    archiveMinYear.progress = 0
+                    archiveMaxYear.progress = 200
+                    archiveExactYear.text.clear()
+                    updateYears(true)
+                    archiveTab.performClick()
+                    scroll.smoothScrollTo(0, 0)
+                    searchArchive(browse = true)
+                }
+                .setNegativeButton("Close", null)
+                .setPositiveButton("Apply to Archive") { _, _ ->
+                    archiveExactYear.text.clear()
+                    archiveTab.performClick()
+                    scroll.smoothScrollTo(0, 0)
+                    searchArchive(browse = true)
+                }
+                .show()
+        }
         archiveExactYear = EditText(this).apply {
             hint = "Exact year (overrides sliders)"
             inputType = InputType.TYPE_CLASS_NUMBER

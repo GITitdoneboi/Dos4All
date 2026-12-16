@@ -43,3 +43,18 @@ test("fallback mode is opt-in and does not replace bundle control layers", () =>
   assert.ok(!profile.inputModes.includes("paddle"));
   assert.ok(!profile.inputModes.includes("external-gamepad"));
 });
+
+test("touch overlay includes 0-9, F1-F12 and a full keyboard without numpad", async () => {
+  const source = await readFile(
+    new URL("../android-app/app/src/main/assets/player/player.js", import.meta.url),
+    "utf8"
+  );
+  assert.match(source, /id = "touch-shortcuts"/);
+  assert.match(source, /id = "touch-keyboard"/);
+  assert.match(source, /for \(let digit = 0; digit <= 9; digit\+\+\)/);
+  assert.match(source, /for \(let functionKey = 1; functionKey <= 12; functionKey\+\+\)/);
+  assert.doesNotMatch(source, /numpad|Numpad|NUMPAD/i);
+  for (const label of ["Esc", "Tab", "Caps", "Shift", "Enter", "Bksp", "Ctrl", "Alt", "Space"]) {
+    assert.match(source, new RegExp(`\\["${label}"`));
+  }
+});

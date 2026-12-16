@@ -915,6 +915,7 @@ class ExoDosProviderTest {
 
     @Test fun batchHelpersStillRequireProvidedFilesAndHonorExplicitExtensions() {
         for ((batch, files) in listOf(
+            "copy \\..\\SAVE.DAT \\SAVE.DAT\nRUN" to emptyArray(),
             "basica HELLOA" to emptyArray(),
             "basica HELLOA" to arrayOf("GAME/BASICA.BAT" to "another batch"),
             "basica.exe HELLOA" to arrayOf("GAME/BASICA.COM" to "synthetic COM"),
@@ -955,6 +956,34 @@ class ExoDosProviderTest {
             } finally {
                 game.delete()
             }
+        }
+    }
+
+    @Test fun preservesMiamiViceStyleGeneralMidiConfigCommand() {
+        val batch = "CONFIG -set \"mididevice=default\"\nRUN.EXE"
+        val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val actual = ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@call START"), input)
+                assertTrue(actual.contains("cd \\GAME\ncall START\nexit\n"))
+                assertEquals(batch, input.getInputStream(input.getEntry("GAME/START.BAT")).reader().readText())
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
+    @Test fun preservesMiamiViceSoundBlasterCopyCommand() {
+        val batch = "copy \\sb16\\*.* \\\ncopy \\soundblaster\\*.* .\nRUN.EXE"
+        val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val actual = ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@call START"), input)
+                assertTrue(actual.contains("cd \\GAME\ncall START\nexit\n"))
+                assertEquals(batch, input.getInputStream(input.getEntry("GAME/START.BAT")).reader().readText())
+            }
+        } finally {
+            game.delete()
         }
     }
 

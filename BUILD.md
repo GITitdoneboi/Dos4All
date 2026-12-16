@@ -147,7 +147,8 @@ with the classic worker; do not enable WASM exception handling independently.
 The source pins, notices, integration sources and patch are packaged under
 the runtime's `licenses` directory. Rebuilding with modified dependency
 sources and these scripts relinks the worker; no proprietary dependency or
-bank is required to build. No SF2 or MT-32 ROM is included in the APK.
+bank is required to build. The APK includes the GPL-2.0 TimGM6mb General
+MIDI SoundFont and its source notice, but no MT-32 ROMs.
 
 The software framebuffer must not advertise `GFX_HARDWARE`: that selects
 DOSBox's linear scaler after an aspect-expanded surface has already been

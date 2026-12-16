@@ -12,15 +12,15 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
-internal class SoundFontStore(private val directory: File) {
+internal class SoundFontStore(private val directory: File, private val builtIn: Bank? = null) {
     companion object {
         const val MAX_BYTES = 128L * 1024 * 1024
         const val SESSION_PATH = ".jsdos/dos4all-selected.sf2"
         const val DEFAULT_ID = "dos4all:default-soundfont"
     }
 
-    internal data class Bank(val name: String, val file: File) {
-        fun open(): InputStream = DataInputStream(file.inputStream().buffered()).apply { readUTF() }
+    internal class Bank(val name: String, private val openStream: () -> InputStream) {
+        fun open(): InputStream = openStream()
     }
 
     private fun file(id: String): File {
@@ -33,7 +33,9 @@ internal class SoundFontStore(private val directory: File) {
         val file = file(id)
         if (!file.isFile) return null
         return try {
-            DataInputStream(file.inputStream().buffered()).use { Bank(it.readUTF(), file) }
+            DataInputStream(file.inputStream().buffered()).use { input ->
+                Bank(input.readUTF()) { DataInputStream(file.inputStream().buffered()).apply { readUTF() } }
+            }
         } catch (e: IOException) {
             throw IOException("The selected SoundFont is unreadable. Remove it and select it again.", e)
         }
@@ -41,7 +43,7 @@ internal class SoundFontStore(private val directory: File) {
     }
 
     fun forConfiguration(id: String, configuration: String): Bank? =
-        get(id) ?: if (SoundFontConfiguration.requestsMidiBank(configuration)) get(DEFAULT_ID) else null
+        if (SoundFontConfiguration.requestsMidiBank(configuration)) get(id) ?: get(DEFAULT_ID) ?: builtIn else null
 
     @Synchronized fun remove(id: String) {
         val file = file(id)
@@ -123,7 +125,7 @@ internal object SoundFontConfiguration {
         if (configuration.startsWith(ADLIB_FALLBACK_NOTICE)) return false
         var section = ""
         var device: String? = null
-        var mpu = false
+        var mpu: String? = null
         var bank = false
         configuration.lineSequence().forEach { raw ->
             val line = raw.trim()
@@ -134,7 +136,7 @@ internal object SoundFontConfiguration {
                 val key = line.substringBefore('=').trim().lowercase()
                 val value = line.substringAfter('=').trim().lowercase()
                 if (section == "midi" && key == "mididevice") device = value
-                if (section == "midi" && key == "mpu401" && value in setOf("uart", "intelligent")) mpu = true
+                if (section == "midi" && key == "mpu401") mpu = value
                 if ((section == "fluid" && key == "soundfont") ||
                     (section == "midi" && key in setOf("fluid.soundfont", "midiconfig"))) {
                     if (value.endsWith(".sf2")) bank = true
@@ -142,7 +144,8 @@ internal object SoundFontConfiguration {
             }
         }
         if (device !in setOf(null, "default", "auto", "fluidsynth")) return false
-        return bank || device != null || mpu
+        if (mpu == "none") return false
+        return bank || mpu in setOf(null, "uart", "intelligent")
     }
 
     fun apply(configuration: String, selected: Boolean, embeddedBank: Boolean = false): String {

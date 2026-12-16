@@ -173,7 +173,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         library = LocalGameLibrary(this)
-        soundFonts = SoundFontStore(File(filesDir, "soundfonts"))
+        soundFonts = SoundFontStore(File(filesDir, "soundfonts"),
+            SoundFontStore.Bank("TimGM6mb (built-in)") { assets.open("soundfonts/TimGM6mb.sf2") })
         mt32Roms = Mt32RomStore(File(filesDir, "mt32-roms"))
         soundFontPickerGameId = savedInstanceState?.getString("soundFontPickerGameId")
         mt32PickerKind = savedInstanceState?.getString("mt32PickerKind")?.let { name ->
@@ -1107,8 +1108,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .setNeutralButton("Save to device") { _, _ ->
                 installProviderGame(entry.id, entry.title, "eXoDOS · Internet Archive") { progress, cancelled, approve ->
                     val prepared = exoProvider.prepareToFile(
-                        index, entry, soundFonts.get(entry.id) != null ||
-                            soundFonts.get(SoundFontStore.DEFAULT_ID) != null, approve, progress, cancelled,
+                        index, entry, true, approve, progress, cancelled,
                         mt32Roms.pair() != null,
                         { approveBuiltInAudio(entry.title, cancelled) }
                     )
@@ -1131,11 +1131,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         Thread({
             try {
                 var lastUpdate = 0L
-                val candidateBank = soundFonts.get(entry.id) ?: soundFonts.get(SoundFontStore.DEFAULT_ID)
                 val mt32 = mt32Roms.pair()
                 val cancelled = { generation != hostedLoadGeneration || activityDestroyed }
                 val prepared = exoProvider.prepareToFile(
-                    index, entry, candidateBank != null,
+                    index, entry, true,
                     { warning -> approveLargeDownload(entry.title, warning, cancelled) },
                     { loaded, total ->
                         val now = SystemClock.elapsedRealtime()
@@ -1600,7 +1599,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             try {
                 val staging = SessionBundleStaging(sessionDirectory)
                 val configuration = staging.readConfiguration(file)
-                val explicitBank = soundFonts.get(id)
+                val explicitBank = soundFonts.get(id).takeIf { SoundFontConfiguration.requestsMidiBank(configuration) }
                 val embeddedBank = explicitBank == null && staging.hasEmbeddedSoundFont(file, configuration)
                 val bank = explicitBank ?: if (embeddedBank) null
                     else soundFonts.forConfiguration(id, configuration)
@@ -2516,10 +2515,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         AlertDialog.Builder(this)
             .setTitle("SoundFont for $title")
             .setMessage(
-                "Selected: ${bank?.name ?: "None (default audio)"}\n\n" +
+                "Selected: ${bank?.name ?: if (id == SoundFontStore.DEFAULT_ID) "TimGM6mb (built-in)" else "Use default"}\n\n" +
                     "Choose your own local SF2 for FluidSynth. A different bank is an explicit " +
                     "override, not an exact SoundCanvas match; SF2 does not emulate MT-32. " +
-                    (if (id == SoundFontStore.DEFAULT_ID) "This default is used only when a game requests MIDI; per-game selections take priority. " else "") +
+                    (if (id == SoundFontStore.DEFAULT_ID) "The built-in TimGM6mb bank is used when no default is selected. This default is used only when a game requests MIDI; per-game selections take priority. " else "") +
                     "The bank is stored separately from game files and saves."
             )
             .setPositiveButton("Choose local SF2") { _, _ ->

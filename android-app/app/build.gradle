@@ -18,6 +18,9 @@ def requiredRuntimeAssets = [
 ]
 def verifyRuntimeAssets = tasks.register('verifyRuntimeAssets') {
     doLast {
+        if (!file('src/main/assets/soundfonts/TimGM6mb.sf2').isFile()) {
+            throw new GradleException('The bundled TimGM6mb General MIDI SoundFont is missing.')
+        }
         def missing = requiredRuntimeAssets.findAll {
             def asset = new File(runtimeDir, it)
             !asset.isFile() || asset.length() == 0

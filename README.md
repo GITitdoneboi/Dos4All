@@ -16,10 +16,10 @@ Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally.
 Use **Browse Online** for provider catalogues and **Local Installs** for
 downloaded games and imported bundles. Local launches do not fetch provider
-metadata. The header's **Gamepad** button opens default mappings. **MIDI** selects
-a user-supplied default SF2 or a full MT-32 control and PCM ROM pair;
-game-specific SoundFont selections
-take priority. Imported bundles with an explicit FluidSynth device and embedded
+metadata. The header's **Gamepad** button opens default mappings. General MIDI
+uses the bundled GPL-2.0 TimGM6mb SoundFont by default; **MIDI** selects an
+optional user-supplied default SF2 or a full MT-32 control and PCM ROM pair.
+Game-specific SoundFont selections take priority. Imported bundles with an explicit FluidSynth device and embedded
 SF2 can use that bank without overriding their configuration. Local cards
 keep **Play** prominent; **Manage** contains favorites and removal (which keeps
 saves). The pause menu also offers **Add/Remove favorite** and **Save to library**,
@@ -46,7 +46,10 @@ not include proprietary ROMs, reproduce the requested bank, or convert MIDI musi
 Saved fallback games
 retain that choice without reactivating a previously selected SoundFont.
 Unused MT-32 ROM settings do not block other MIDI devices.
-An explicitly selected local SF2 is retained instead of requesting the fallback.
+The bundled or explicitly selected SF2 is used for compatible General MIDI
+configurations instead of requesting the fallback. TimGM6mb is not an exact
+Sound Canvas substitute. See `soundfonts/TimGM6mb-NOTICE.txt` in the APK for
+attribution and source.
 Directory-backed eXoDOS CD mounts are supported when their safe path stays inside
 the selected game's archive and the directory exists.
 Validated eXoDOS batches retain literal executable switches and standalone

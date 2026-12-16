@@ -394,6 +394,10 @@ internal object ExoDosConfig {
         val choice = Regex("^choice\\s+/c:[A-Za-z0-9]{1,36}\\s+/n(?:\\s+[A-Za-z0-9 .,!?':;-]+)?$", RegexOption.IGNORE_CASE)
         val mouseGuard = Regex("^if\\s+errorlevel\\s*=?\\s*1\\s+goto\\s+[A-Za-z0-9_]{1,64}$", RegexOption.IGNORE_CASE)
         val tandySetting = Regex("^config(?:\\.com)?\\s+-set\\s+\"tandy=(?:on|off|auto)\"$", RegexOption.IGNORE_CASE)
+        val midiSetting = Regex(
+            "^config(?:\\.com)?\\s+-set\\s+\"(?:midi\\.)?(?:mididevice=(?:default|auto|fluidsynth|none|mt32)|mpu401=(?:intelligent|uart|none))\"$",
+            RegexOption.IGNORE_CASE
+        )
         val lines = text.trimEnd('\u001a').lineSequence().map { raw ->
             if (raw.any { it.code < 32 && it != '\t' }) unsupported("unsafe control character")
             val line = raw.trim().removePrefix("@").trim()
@@ -426,7 +430,14 @@ internal object ExoDosConfig {
                 }
                 choice.matches(line) -> Unit
                 line.equals("pause", true) -> Unit
-                tandySetting.matches(line) -> {
+                executable.equals("copy", true) -> {
+                    val copyArguments = arguments.drop(1)
+                    if (copyArguments.isEmpty() || copyArguments.size > 4 ||
+                        copyArguments.any { it.contains("..") || it.contains(':') || it.any { c -> c in "<>|&^%" } }) {
+                        unsupported("unsafe copy command")
+                    }
+                }
+                tandySetting.matches(line) || midiSetting.matches(line) -> {
                     if (executableCandidates(currentDirectory, executable).any(paths::contains)) {
                         unsupported("CONFIG is shadowed by a local executable")
                     }

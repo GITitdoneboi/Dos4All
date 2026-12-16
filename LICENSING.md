@@ -41,6 +41,12 @@ download as a license.
 
 ## Emulator/runtime code
 
+The bundled TimGM6mb General MIDI SoundFont is copyright Tim Brechbill and
+David Bolton and is distributed under GPL-2.0. Its source archive, SHA-256
+hashes and attribution are recorded in
+`android-app/app/src/main/assets/soundfonts/TimGM6mb-NOTICE.txt`. The APK
+includes the GPL-2.0 license text with the emulator notices.
+
 The inspected js-dos 8.5.4 package declares GPL-2.0. Its `emulators` dependency
 is version 8.5.3 and the upstream emulator repository declares GPL-2.0. The
 WhereQ-DOSBox baseline is also GPL-2.0; DOSBox Pure is GPL-2.0-or-later. These

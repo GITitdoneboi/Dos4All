@@ -159,13 +159,60 @@ class SoundFontTest {
         assertEquals("Default.sf2", store.forConfiguration("game",
             "[midi]\nfluid.soundfont=SoundCanvas.sf2\n[autoexec]\ngame")!!.name)
         for (configuration in listOf(
-            "[autoexec]\ngame",
             "[midi]\nmpu401=none\nmididevice=none\n[autoexec]\ngame",
             "[midi]\nmididevice=mt32\n[autoexec]\ngame",
             SoundFontConfiguration.ADLIB_FALLBACK_NOTICE + "\n[midi]\nmpu401=uart"
         )) assertNull(store.forConfiguration("game", configuration))
+        assertEquals("Default.sf2", store.forConfiguration("game", "[autoexec]\ngame")!!.name)
         store.select("game", "Game.sf2", ByteArrayInputStream(bank()))
         assertEquals("Game.sf2", store.forConfiguration("game", midi)!!.name)
+    }
+
+    @Test fun builtInBankIsUsedForMidiAfterUserAndEmbeddedChoicesWithoutReplacingMt32() {
+        val builtin = SoundFontStore.Bank("built-in") { ByteArrayInputStream(bank()) }
+        val store = SoundFontStore(folder.newFolder("built-in-banks"), builtin)
+        val midi = "[midi]\nmpu401=uart\nmididevice=default\n[autoexec]\ngame"
+        assertEquals("built-in", store.forConfiguration("game", midi)!!.name)
+        for (configuration in listOf(
+            "[midi]\nmpu401=none\nmididevice=none\n[autoexec]\ngame",
+            "[midi]\nmpu401=none\n[autoexec]\ngame",
+            "[midi]\nmpu401=intelligent\nmididevice=mt32\n[autoexec]\ngame",
+            SoundFontConfiguration.ADLIB_FALLBACK_NOTICE + "\n[midi]\nmpu401=uart"
+        )) assertNull(store.forConfiguration("game", configuration))
+        assertEquals("built-in", store.forConfiguration("game", "[autoexec]\ngame")!!.name)
+        store.select(SoundFontStore.DEFAULT_ID, "User default.sf2", ByteArrayInputStream(bank()))
+        assertEquals("User default.sf2", store.forConfiguration("game", midi)!!.name)
+        store.select("game", "Game bank.sf2", ByteArrayInputStream(bank()))
+        assertEquals("Game bank.sf2", store.forConfiguration("game", midi)!!.name)
+        assertNull(store.forConfiguration("game", "[midi]\nmididevice=none\n[autoexec]\ngame"))
+        assertNull(store.forConfiguration("game", "[midi]\nmididevice=mt32\n[autoexec]\ngame"))
+        store.remove("game")
+        store.remove(SoundFontStore.DEFAULT_ID)
+        assertEquals("built-in", store.forConfiguration("game", midi)!!.name)
+    }
+
+    @Test fun builtInBankStagesARequestedMidiGameWithoutChangingTheInstalledBundle() {
+        val builtin = SoundFontStore.Bank("built-in") { ByteArrayInputStream(bank()) }
+        val store = SoundFontStore(folder.newFolder("built-in-staging-banks"), builtin)
+        val config = "[midi]\nmpu401=uart\nmididevice=default\n[autoexec]\ngame.exe"
+        val source = File(folder.root, "built-in-source.jsdos")
+        ZipOutputStream(source.outputStream()).use { zip ->
+            for ((path, bytes) in listOf(".jsdos/dosbox.conf" to config.toByteArray(), "game.exe" to byteArrayOf(1))) {
+                zip.putNextEntry(ZipEntry(path))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        val staging = SessionBundleStaging(folder.newFolder("built-in-session"))
+        val staged = staging.stageExisting(source, "session-1.jsdos", store.forConfiguration("game", config))
+        ZipFile(staged).use { zip ->
+            assertArrayEquals(bank(), zip.getInputStream(zip.getEntry(SoundFontStore.SESSION_PATH)).readBytes())
+            val stagedConfig = zip.getInputStream(zip.getEntry(".jsdos/dosbox.conf")).reader().readText()
+            assertTrue(stagedConfig.contains("mididevice=fluidsynth"))
+            assertTrue(stagedConfig.contains("mpu401=uart"))
+        }
+        assertEquals(config, staging.readConfiguration(source))
+        ZipFile(source).use { assertNull(it.getEntry(SoundFontStore.SESSION_PATH)) }
     }
 
     @Test fun defaultBankStagesMidiWithoutChangingTheInstalledConfiguration() {

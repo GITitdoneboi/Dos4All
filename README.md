@@ -76,6 +76,13 @@ the selected game's archive and the directory exists.
 Validated eXoDOS batches retain literal executable switches and standalone
 positional arguments (`%1` through `%9`) for COM/EXE commands. Environment
 expansion, chaining, redirection and nested batches remain unsupported.
+Episode-menu branches, including ElfLand's, track reachable working directories
+without rewriting their batches. Missing programs, ambiguous branch targets and
+excessively complex directory control flow are rejected. The original menu's
+own failed relative-directory changes retain normal DOS behavior.
+Bard's Tale II's eXoDOS startup requests a floppy from the separate `bardtal1`
+directory; this extra-drive dependency remains unsupported and is not silently
+removed.
 Selected tabs/filters and keyboard/controller focus have distinct highlights.
 RGB Classic Games and eXoDOS default to a stable shuffled tile order, with
 title sorting available. Results grow in batches of 100 as you scroll; the
@@ -128,7 +135,7 @@ Title, newest, and year sorts, title/year search, paginated screenshot cards,
 and source-page links are implemented. Screenshots come from public item file
 metadata, with a neutral fallback when unavailable. Public DOSBox ZIP items
 with a supported startup command can be cached and launched in the local
-player. Several usable ZIPs are a choice. Restricted, oversized, or unsupported
+player. Several usable ZIPs are a choice. Restricted or unsupported
 items are rejected explicitly. Public availability is not a license; the user
 audits rights. Select the source
 on the home screen. The home screen also shows a "Play online" launcher

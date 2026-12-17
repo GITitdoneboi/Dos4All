@@ -589,10 +589,7 @@ internal object ExoDosConfig {
         val labels = mutableMapOf<String, Int>()
         val targets = mutableSetOf<String>()
         var executableCount = 0
-        var lastExecutable = -1
         var hasSafeBatchAction = false
-        var currentDirectory = directory.lowercase()
-        var changesDirectory = false
         val label = Regex("^:([A-Za-z0-9_]{1,64})$")
         val jump = Regex("^(?:if\\s+errorlevel\\s*=?\\s*(?:0|[1-9][0-9]*)\\s+)?goto\\s+([A-Za-z0-9_]{1,64})$", RegexOption.IGNORE_CASE)
         val choice = Regex("^choice\\s+/c:[A-Za-z0-9]{1,36}\\s+/n(?:\\s+[A-Za-z0-9 .,!?':;-]+)?$", RegexOption.IGNORE_CASE)
@@ -623,24 +620,79 @@ internal object ExoDosConfig {
             }
             line
         }.filter(String::isNotEmpty).toList()
+        lines.forEachIndexed { position, line ->
+            label.matchEntire(line)?.let {
+                if (labels.put(it.groupValues[1].lowercase(), position) != null) unsupported("duplicate label")
+            }
+            val target = jump.matchEntire(line)?.groupValues?.get(1)
+                ?: existsBranch.matchEntire(line)?.groupValues?.get(3)
+            if (target != null) targets += target.lowercase()
+        }
+        if (!labels.keys.containsAll(targets)) unsupported("missing label: ${(targets - labels.keys).joinToString()}")
+
+        fun changeDirectory(current: String, requested: String): String {
+            val path = requested.replace('\\', '/')
+            val components = if (path == "/") emptyList() else path.trimStart('/').split('/')
+            if (components.any { it != "." && it != ".." && !name.matches(it) }) {
+                unsupported("working directory $requested")
+            }
+            val resolved = if (path.startsWith('/')) mutableListOf<String>() else
+                current.split('/').filter(String::isNotEmpty).toMutableList()
+            for (component in components) when (component) {
+                "." -> Unit
+                ".." -> if (resolved.isNotEmpty()) resolved.removeAt(resolved.lastIndex)
+                else -> resolved += component.lowercase()
+            }
+            // DOS leaves the current directory unchanged when CD fails.
+            return resolved.joinToString("/").takeIf { it in directories } ?: current
+        }
+
+        val incoming = List(lines.size) { mutableSetOf<String>() }
+        val pending = java.util.ArrayDeque<Pair<Int, String>>()
+        var states = 0
+        fun visit(position: Int, current: String) {
+            if (position !in lines.indices || !incoming[position].add(current)) return
+            if (++states > 8192) unsupported("directory control flow exceeds the analysis limit")
+            pending.add(position to current)
+        }
+        visit(0, directory.lowercase())
+        while (pending.isNotEmpty()) {
+            val (position, current) = pending.removeFirst()
+            val line = lines[position]
+            val branch = jump.matchEntire(line)
+            val existsMatch = existsBranch.matchEntire(line)
+            val arguments = line.split(Regex("\\s+"))
+            val nextDirectory = if (arguments.first().equals("cd", true) && arguments.size == 2)
+                changeDirectory(current, arguments[1]) else current
+            if (branch != null) {
+                visit(labels.getValue(branch.groupValues[1].lowercase()), nextDirectory)
+                if (line.startsWith("goto ", true)) continue
+            }
+            if (existsMatch != null) visit(labels.getValue(existsMatch.groupValues[3].lowercase()), nextDirectory)
+            if (!line.equals("exit", true)) visit(position + 1, nextDirectory)
+        }
         for ((position, line) in lines.withIndex()) {
+            val currentDirectories = incoming[position].ifEmpty { setOf(directory.lowercase()) }
+            // Failed relative CDs can revisit a menu; successful executable resolutions must still agree.
+            fun resolveExecutables(program: String): List<String> = currentDirectories.mapNotNull {
+                executableCandidates(it, program).firstOrNull(paths::contains)
+            }.distinct()
             val marker = label.matchEntire(line)
             val branch = jump.matchEntire(line)
             val existsMatch = existsBranch.matchEntire(line)
             val arguments = line.split(Regex("\\s+"))
             val executable = arguments.first()
             when {
-                marker != null -> {
-                    if (labels.put(marker.groupValues[1].lowercase(), position) != null) unsupported("duplicate label")
-                }
+                marker != null -> Unit
                 branch != null -> targets += branch.groupValues[1].lowercase()
                 existsMatch != null -> {
                     val notExists = existsMatch.groupValues[1].isNotBlank()
                     val filename = existsMatch.groupValues[2].replace('\\', '/').lowercase()
-                    val resolved = listOf(currentDirectory, filename).filter(String::isNotEmpty).joinToString("/")
                     val exists = filename.split('/').let { parts ->
                         val relative = (parts.takeIf { it.size > 1 }?.joinToString("/") ?: filename)
-                        paths.any { it.equals(relative, true) || it.equals(resolved, true) }
+                        paths.any { it.equals(relative, true) } || currentDirectories.any { current ->
+                            listOf(current, filename).filter(String::isNotEmpty).joinToString("/") in paths
+                        }
                     }
                     if (!notExists && !exists) unsupported("IF EXIST target '$filename' is missing")
                     targets += existsMatch.groupValues[3].lowercase()
@@ -663,43 +715,29 @@ internal object ExoDosConfig {
                     hasSafeBatchAction = true
                 }
                 tandySetting.matches(line) || midiSetting.matches(line) || soundBlasterSetting.matches(line) -> {
-                    if (executableCandidates(currentDirectory, executable).any(paths::contains)) {
+                    if (currentDirectories.any { executableCandidates(it, executable).any(paths::contains) }) {
                         unsupported("CONFIG is shadowed by a local executable")
                     }
                 }
                 executable.equals("call", true) && arguments.size == 2 &&
                     (name.matches(arguments[1]) || name.matches(arguments[1] + ".bat")) -> {
                     val target = if (arguments[1].contains('.')) arguments[1] else arguments[1] + ".bat"
-                    val called = executableCandidates(currentDirectory, target).filter(paths::contains).firstOrNull()
+                    val called = resolveExecutables(target).singleOrNull()
                     if (called == null || !called.endsWith(".bat", true)) {
                         unsupported("CALL target '$target' is missing or resolves to another batch")
                     }
                     hasSafeBatchAction = true
                 }
                 executable.equals("cd", true) && arguments.size == 2 -> {
-                    val requested = arguments[1].replace('\\', '/')
-                    val components = if (requested == "/") emptyList() else requested.trimStart('/').split('/')
-                    if (components.any { it != "." && it != ".." && !name.matches(it) }) {
-                        unsupported("working directory $requested")
-                    }
-                    val resolved = if (requested.startsWith('/')) mutableListOf<String>() else
-                        currentDirectory.split('/').filter(String::isNotEmpty).toMutableList()
-                    for (component in components) when (component) {
-                        "." -> Unit
-                        ".." -> if (resolved.isNotEmpty()) resolved.removeAt(resolved.lastIndex)
-                        else -> resolved += component.lowercase()
-                    }
-                    val target = resolved.joinToString("/")
-                    // DOS leaves the current directory unchanged when CD fails.
-                    if (target in directories) currentDirectory = target
-                    changesDirectory = true
+                    currentDirectories.forEach { changeDirectory(it, arguments[1]) }
                 }
                 name.matches(executable) && arguments.drop(1).all {
                     name.matches(it) || batchSwitch.matches(it) || positionalArgument.matches(it)
                 } -> {
-                    val candidates = executableCandidates(currentDirectory, executable).filter(paths::contains)
+                    val candidates = resolveExecutables(executable)
+                    if (candidates.size > 1) unsupported("executable '$executable' is ambiguous across batch branches")
                     // The pinned DOS shell searches COM, EXE, then BAT in this directory.
-                    val selected = candidates.firstOrNull()
+                    val selected = candidates.singleOrNull()
                     val builtinMouseCheck = candidates.isEmpty() && arguments.size == 1 &&
                         executable.lowercase() in setOf("mousechk", "mousechk.com") &&
                         lines.getOrNull(position + 1)?.let(mouseGuard::matches) == true
@@ -707,14 +745,9 @@ internal object ExoDosConfig {
                         unsupported("executable '$executable' is missing or resolves to another batch")
                     }
                     executableCount++
-                    lastExecutable = position
                 }
                 else -> unsupported("command $line")
             }
-        }
-        if (!labels.keys.containsAll(targets)) unsupported("missing label: ${(targets - labels.keys).joinToString()}")
-        if (changesDirectory && targets.any { labels.getValue(it) <= lastExecutable }) {
-            unsupported("directory changes with nonterminal branches")
         }
         if (executableCount == 0 && !hasSafeBatchAction) unsupported("no executable")
     }

@@ -184,9 +184,35 @@ class ExoDosProviderTest {
                 val error = assertThrows(IOException::class.java) {
                     ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@START"), input)
                 }
-                assertTrue(error.message!!.contains("nonterminal branches"))
+                assertTrue(error.message!!.contains("ambiguous across batch branches"))
             }
         } finally { branched.delete() }
+    }
+
+    @Test fun followsEpisodeMenuBranchesWithoutRewritingTheProvidedBatch() {
+        val batch = ":menu\nchoice /c:123 /n\nif errorlevel = 3 goto quit\n" +
+            "if errorlevel = 2 goto second\nif errorlevel = 1 goto first\n" +
+            ":first\ncd PART1\nEPISODE1\ngoto menu\n" +
+            ":second\ncd PART2\nEPISODE2\npause\ngoto menu\n:quit\nexit"
+        for (includeSecond in listOf(true, false)) {
+            val entries = mutableListOf("GAME/START.BAT" to batch, "GAME/PART1/EPISODE1.EXE" to "synthetic")
+            if (includeSecond) entries += "GAME/PART2/EPISODE2.EXE" to "synthetic"
+            val source = zip(*entries.toTypedArray())
+            try {
+                ZipFile(source).use { input ->
+                    if (includeSecond) {
+                        val translated = ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@START"), input)
+                        assertTrue(translated.contains("cd \\GAME\nSTART"))
+                        assertEquals(batch, input.getInputStream(input.getEntry("GAME/START.BAT")).reader().readText())
+                    } else {
+                        val error = assertThrows(IOException::class.java) {
+                            ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@START"), input)
+                        }
+                        assertTrue(error.message!!.contains("EPISODE2"))
+                    }
+                }
+            } finally { source.delete() }
+        }
     }
 
     @Test fun indexesOnlyRootGameArchivesAndRetainsIdentityAndRestrictions() {

@@ -139,6 +139,8 @@ const touchFallback = document.getElementById("touch-fallback");
 const directTouch = document.getElementById("direct-touch");
 const controlsButton = document.getElementById("controls-button");
 const pointerButton = document.getElementById("pointer-button");
+const mouseClickButton = document.getElementById("mouse-click-button");
+let touchMouseButton = 0;
 const database = "dos4all-player";
 const storeName = "game-saves";
 let dosPlayer = null;
@@ -543,6 +545,17 @@ function hideDirectTouch() {
   touchMouseController = null;
   directTouch.hidden = true;
   pointerButton.textContent = "Pointer";
+  mouseClickButton.hidden = true;
+}
+
+function setTouchMouseButton(button) {
+  touchMouseController?.setTouchButton(button);
+  touchMouseButton = button;
+  const right = button === 1;
+  mouseClickButton.textContent = `Click: ${right ? "Right" : "Left"}`;
+  mouseClickButton.setAttribute("aria-pressed", String(right));
+  mouseClickButton.setAttribute("aria-label",
+    `Touch mouse click: ${right ? "Right" : "Left"}. Switch to ${right ? "left" : "right"} click`);
 }
 
 function saveControlMode(mode) {
@@ -676,6 +689,7 @@ async function stop(keepLoading = false) {
   if (!keepLoading) hideLoading();
   releaseAllKeys();
   hideDirectTouch();
+  setTouchMouseButton(0);
   const current = dosPlayer;
   const persistFiles = !hostedSession;
   dosPlayer = null;
@@ -804,7 +818,9 @@ async function toggleDirectTouch() {
       },
       profile.directTouch
     );
+    setTouchMouseButton(touchMouseButton);
     directTouch.hidden = false;
+    mouseClickButton.hidden = false;
     pointerButton.textContent = "Hide pointer";
     saveControlMode("pointer");
     updateOverlayVisibility();
@@ -1022,6 +1038,9 @@ window.Dos4AllPlayer = {
   },
   toggleDirectTouch() {
     return toggleDirectTouch();
+  },
+  toggleMouseClick() {
+    if (touchMouseController && !paused) setTouchMouseButton(touchMouseButton === 0 ? 1 : 0);
   },
   toggleGamepadSettings() {
     toggleGamepadSettings();

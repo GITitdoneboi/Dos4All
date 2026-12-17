@@ -139,3 +139,39 @@ test("moving a touch cancels the long-press right-click", () => {
     [["button", 0, true], ["button", 0, false]]
   );
 });
+
+test("switching touch click releases held buttons and preserves physical mouse buttons", () => {
+  const events = [];
+  let scheduled;
+  let timers = 0;
+  let cancelled = 0;
+  const controller = createTouchMouseController(
+    {
+      sendMouseMotion: () => {},
+      sendMouseButton: (button, down) => events.push([button, down])
+    },
+    () => ({ left: 0, top: 0, width: 100, height: 100 }),
+    {
+      setTimer: callback => { scheduled = callback; return ++timers; },
+      clearTimer: () => { cancelled++; }
+    }
+  );
+  controller.pointerDown(1, 50, 50, "touch");
+  controller.setTouchButton(1);
+  scheduled();
+  controller.pointerUp(1, 50, 50);
+  controller.pointerDown(2, 50, 50, "touch");
+  controller.pointerMove(2, 70, 50);
+  controller.pointerUp(2, 70, 50);
+  assert.equal(timers, 1, "right-click mode needs no long press");
+  assert.equal(cancelled, 1);
+  controller.pointerDown(3, 50, 50, "mouse", 0);
+  controller.pointerUp(3, 50, 50);
+  controller.setTouchButton(0);
+  controller.pointerDown(4, 50, 50, "touch");
+  controller.releaseAll();
+  assert.deepEqual(events, [
+    [0, true], [0, false], [1, true], [1, false],
+    [0, true], [0, false], [0, true], [0, false]
+  ]);
+});

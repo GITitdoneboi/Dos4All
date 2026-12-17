@@ -148,6 +148,9 @@ In **Pointer** mode either analog stick moves the DOS mouse, L1 holds the left
 button and R1 holds the right button for clicking or dragging. Stick dead zone
 is 20%; those controls return to their saved keyboard mappings outside Pointer
 mode. Touchscreen pointer input remains available alongside the controller.
+In Pointer mode, **Click: Left / Right** switches touchscreen taps and drags
+between mouse buttons. Left-click mode still supports long-press right click;
+physical mouse and controller button assignments are unchanged.
 Through the launcher, Alien Carnage reached its title screen and Captain Comic
 its start menu in the local player on the Android emulator;
 an injected controller Start press and release reached the js-dos keyboard API.

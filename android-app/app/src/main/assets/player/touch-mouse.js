@@ -38,6 +38,7 @@ export function createTouchMouseController(commandInterface, getContentRect, opt
   const movementThreshold = options.movementThreshold ?? 8;
   const leftClickButton = options.mouseButton ?? 0;
   const rightClickButton = options.rightClickButton ?? 1;
+  let touchButton = leftClickButton;
   const setTimer = options.setTimer ?? setTimeout;
   const clearTimer = options.clearTimer ?? clearTimeout;
   const pointers = new Map();
@@ -54,7 +55,7 @@ export function createTouchMouseController(commandInterface, getContentRect, opt
     if (!point) return false;
 
     const pressedButton = pointerType === "touch"
-      ? leftClickButton
+      ? touchButton
       : (button === 0 ? 0 : 1);
     const pointer = {
       startX: clientX,
@@ -66,7 +67,7 @@ export function createTouchMouseController(commandInterface, getContentRect, opt
     commandInterface.sendMouseMotion(point.x, point.y);
     commandInterface.sendMouseButton(pressedButton, true);
 
-    if (pointerType === "touch") {
+    if (pointerType === "touch" && pressedButton === leftClickButton) {
       const timer = setTimer(() => {
         if (pointers.get(pointerId) !== pointer || pointer.button !== leftClickButton ||
             pointer.timer !== timer) return;
@@ -108,5 +109,13 @@ export function createTouchMouseController(commandInterface, getContentRect, opt
     }
   }
 
-  return { pointerDown, pointerMove, pointerUp, releaseAll };
+  function setTouchButton(button) {
+    if (button !== leftClickButton && button !== rightClickButton) {
+      throw new RangeError("Unsupported touch mouse button");
+    }
+    releaseAll();
+    touchButton = button;
+  }
+
+  return { pointerDown, pointerMove, pointerUp, releaseAll, setTouchButton };
 }

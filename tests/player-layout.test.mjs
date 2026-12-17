@@ -100,12 +100,15 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
         ? Promise.resolve(new Response(bundle.slice())) : originalFetch(url, options);
       const originalDos = window.Dos;
       window.keyEvents = [];
+      window.mouseEvents = [];
       window.Dos = (node, options) => {
         const callback = options.onEvent;
         options.onEvent = (event, ci) => {
           if (event === "ci-ready") {
             const send = ci.sendKeyEvent.bind(ci);
             ci.sendKeyEvent = (key, down) => { keyEvents.push([key,down]); send(key,down); };
+            const mouse = ci.sendMouseButton.bind(ci);
+            ci.sendMouseButton = (button, down) => { mouseEvents.push([button,down]); mouse(button,down); };
           }
           callback?.(event, ci);
         };
@@ -180,6 +183,31 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
       assert.equal(bars.bottom.length, 22);
       assert.ok(bars.bottom.every(key => Math.abs(key.y - bars.bottom[0].y) < 1));
       if (width === 853) await screenshot("landscape-tap-bars");
+      await evaluate("Dos4AllPlayer.toggleDirectTouch()");
+      await evaluate("document.getElementById('mouse-click-button').click()");
+      const pointer = await evaluate(`(() => {
+        const button = document.getElementById("mouse-click-button");
+        const r = button.getBoundingClientRect();
+        const canvas = document.querySelector("#player canvas").getBoundingClientRect();
+        return { visible:button.checkVisibility(), label:button.textContent, pressed:button.getAttribute("aria-pressed"),
+          fits:r.x >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
+            button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),
+          point:{x:canvas.x+canvas.width/2,y:canvas.y+canvas.height/2} };
+      })()`);
+      assert.equal(pointer.visible && pointer.fits, true, `${width}x${height} mouse-click switch fits`);
+      assert.equal(pointer.label, "Click: Right");
+      assert.equal(pointer.pressed, "true");
+      assert.deepEqual((await geometry()).failures, [], `${width}x${height} pointer controls fit`);
+      await send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[pointer.point] });
+      await send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
+      assert.deepEqual(await evaluate("mouseEvents.splice(0)"), [[1,true],[1,false]], "switch selects right touch click");
+      if (width === 853) await screenshot("landscape-pointer-click-switch");
+      await evaluate("document.getElementById('mouse-click-button').click()");
+      await send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[pointer.point] });
+      await send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
+      assert.deepEqual(await evaluate("mouseEvents.splice(0)"), [[0,true],[0,false]], "switch restores left touch click");
+      await evaluate("Dos4AllPlayer.toggleDirectTouch()");
+      assert.equal(await evaluate("document.getElementById('mouse-click-button').hidden"), true);
       await evaluate("Dos4AllPlayer.toggleControls()");
       await delay(100);
       const full = await geometry();

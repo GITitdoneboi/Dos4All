@@ -124,6 +124,13 @@ node --test tests\control-profile.test.mjs tests\touch-mouse.test.mjs tests\cont
 node --test tests\audio-runtime.test.mjs
 ```
 
+For distribution, `.\gradlew.bat :app:assembleRelease` builds an **unsigned**
+release APK. Align and sign it with the Android SDK build tools and the
+release owner's securely backed-up signing key; then verify the signature
+before distribution. Never commit signing keys or passwords. A build signed
+with a new release key cannot update an existing debug-key installation:
+uninstalling that installation also removes its app data and saves.
+
 The runtime source is checked out at
 `f9ab5b3afc2f8bb748a8cd688d8d3603df270351`; generated runtime assets are kept
 in ignored `build\dos4all-runtime`. The build also checks out js-dos emulators

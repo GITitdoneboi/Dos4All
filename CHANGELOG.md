@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 (unreleased)
+
+- Prepare the first Dos4All Android release: one library for supported online
+  catalogues, imported `.jsdos` bundles and offline installs.
+- Add verified Internet Archive drive-D ZIP companions and eXoDOS floppy
+  directories already present in the selected archive. Cross-game media
+  dependencies remain unsupported.
+- Add a year-range filter, shuffled catalogue tiles, last-played history,
+  touchscreen mouse-button switching and confirmation for large downloads.
 
 - Follow pinned native COM/EXE/BAT precedence for provided eXoDOS batch
   helpers without relaxing ambiguous startup selection. Preserve narrowly

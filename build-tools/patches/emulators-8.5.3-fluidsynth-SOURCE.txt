@@ -10,7 +10,7 @@ Commit: 012ae73c6d0a2cb09ffe86475f5c6fba3926e200
 Source archive SHA256: 28159274c54e9640354852e172d10d88eb159f4e7f2fea42edbcd20105ed3526
 
 The DOSBox integration source and complete rebuild scripts are in:
-https://github.com/GITitdoneboi/Dos4Android/tree/gititdoneboi-dos2android-baseline
+https://github.com/GITitdoneboi/Dos4Android
 build-tools/native/dos4all-midi.cpp
 build-tools/native/dos4all-dosbox.cpp
 build-tools/patches/emulators-8.5.3-fluidsynth.patch
@@ -19,8 +19,9 @@ build-tools/Build-EmulatorsAudio.ps1
 
 Run Build-JsDosRuntime.ps1 with Emscripten 5.0.2 active to rebuild and relink
 the worker, including modified versions of these libraries. The DOSBox
-submodules remain unmodified. No SoundFont or MT-32 ROM is bundled.
-The synth is only enabled by an explicit game SoundFont selection.
+submodules remain unmodified. The APK bundles the GPL-2.0 TimGM6mb SoundFont;
+its attribution and source are in soundfonts/TimGM6mb-NOTICE.txt. No MT-32
+ROM is bundled. Users may also select their own compatible SoundFont.
 
 The protocol integration deduplicates overlapping filesystem snapshots after
 the asynchronous sockdrive query, so they cannot overwrite each other's

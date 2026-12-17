@@ -383,7 +383,7 @@ function toggleGamepadSettings() {
       document.body.classList.remove("settings-only");
       window.Dos4All.returnToLibrary();
     } else {
-      document.getElementById(paused ? "pause-gamepad-button" : "gamepad-button").focus();
+      document.getElementById(paused ? "pause-settings-button" : "pause-button").focus();
     }
     updateOverlayVisibility();
     return;
@@ -513,7 +513,8 @@ function refreshGamepadMapping() {
   gamepadMapping = readGamepadMapping(localStorage, activeGameId, gameControlProfile);
   const recommended = gameControlProfile?.status === "documented" &&
     !hasGamepadMapping(localStorage, activeGameId) && isGameProfileEnabled(localStorage, activeGameId);
-  document.getElementById("gamepad-button").textContent = recommended ? "Gamepad (profile)" : "Gamepad";
+  document.getElementById("pause-settings-button").title = recommended
+    ? "Settings: suggested gamepad profile active" : "Game settings";
 }
 function hideDirectTouch() {
   gamepadMouse.release();
@@ -671,14 +672,14 @@ async function stop(keepLoading = false) {
   gamepadMapping = null;
   gameControlProfile = null;
   gameControlError = "";
-  document.getElementById("gamepad-button").textContent = "Gamepad";
+  document.getElementById("pause-settings-button").title = "Game settings";
   gamepadSettingsFromLibrary = false;
   document.body.classList.remove("settings-only");
   document.getElementById("gamepad-menu").hidden = true;
   touchFallback.hidden = true;
   controlsButton.textContent = "Controls";
   document.getElementById("pause-menu").hidden = true;
-  document.getElementById("pause-button").textContent = "Pause";
+  document.getElementById("pause-button").textContent = "Menu";
   document.getElementById("player").replaceChildren();
   errorNode.hidden = true;
   return true;
@@ -703,7 +704,7 @@ function setPaused(value) {
   } else {
     document.getElementById("pause-button").focus();
   }
-  document.getElementById("pause-button").textContent = paused ? "Resume" : "Pause";
+  document.getElementById("pause-button").textContent = paused ? "Resume" : "Menu";
   updateOverlayVisibility();
 }
 
@@ -938,6 +939,9 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
 }
 
 window.Dos4AllPlayer = {
+  openSettings() {
+    if (dosPlayer && paused) window.Dos4All.openSettings();
+  },
   setLibraryState,
   libraryStateFailed(gameId) {
     if (gameId !== activeGameId) return;

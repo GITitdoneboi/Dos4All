@@ -82,9 +82,11 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
     }
     await evaluate(`(async () => {
       window.libraryReturns = 0;
+      window.settingsRequests = 0;
       window.Dos4All = {
         requestLibraryState(gameId) { Dos4AllPlayer.setLibraryState(gameId, false, false, false); },
-        returnToLibrary() { libraryReturns++; }
+        returnToLibrary() { libraryReturns++; },
+        openSettings() { settingsRequests++; }
       };
       await new Promise((resolve,reject) => {
         const script = document.createElement("script"); script.src = "../emulators/emulators.js";
@@ -214,6 +216,15 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
       assert.deepEqual(menu.failures, [], `${width}x${height} pause actions visible`);
       assert.equal(menu.scrolls, false, `${width}x${height} consolidated pause menu fits`);
       assert.equal(menu.actions, 7);
+      assert.equal(await evaluate(`(() => {
+        const before = settingsRequests;
+        document.getElementById("pause-settings-button").click();
+        return settingsRequests === before + 1 && document.getElementById("gamepad-button") === null &&
+          document.getElementById("back-button") === null;
+      })()`), true, "one Settings entry reaches the native gamepad/MIDI menu");
+      await evaluate("Dos4AllPlayer.toggleGamepadSettings(); Dos4AllPlayer.toggleGamepadSettings()");
+      assert.equal(await evaluate("document.activeElement.id"), "pause-settings-button",
+        "gamepad settings return focus to the consolidated Settings entry");
       if (width === 853) await screenshot("landscape-pause-menu");
       t.diagnostic(`${width}x${height}: controls and pause menu fit; input press/release delivered`);
     }

@@ -10,12 +10,10 @@
 </head>
 <body>
   <header id="player-toolbar">
-    <button id="back-button" type="button" onclick="window.Dos4All.returnToLibrary()">Library</button>
     <span id="game-title">Dos4All</span>
     <button id="controls-button" type="button" aria-label="Toggle touchscreen keyboard controls" onclick="window.Dos4AllPlayer.toggleControls()">Controls</button>
     <button id="pointer-button" type="button" aria-label="Toggle mouse mode for touch and controller sticks" onclick="window.Dos4AllPlayer.toggleDirectTouch()">Pointer</button>
-    <button id="gamepad-button" type="button" aria-label="Gamepad mappings" onclick="window.Dos4AllPlayer.toggleGamepadSettings()">Gamepad</button>
-    <button id="pause-button" type="button" onclick="window.Dos4AllPlayer.togglePause()">Pause</button>
+    <button id="pause-button" type="button" aria-label="Game menu and settings" onclick="window.Dos4AllPlayer.togglePause()">Menu</button>
   </header>
   <main id="player-container">
     <div id="player"></div>
@@ -63,7 +61,7 @@
           <button id="save-button" type="button" onclick="window.Dos4AllPlayer.saveProgress()">Save progress</button>
           <button id="favorite-button" type="button" disabled onclick="window.Dos4AllPlayer.toggleFavorite()">Add favorite</button>
           <button id="library-button" type="button" disabled onclick="window.Dos4AllPlayer.saveToLibrary()">Save to library</button>
-          <button id="pause-gamepad-button" type="button" aria-label="Gamepad mappings" onclick="window.Dos4AllPlayer.toggleGamepadSettings()">Gamepad</button>
+          <button id="pause-settings-button" type="button" aria-label="Gamepad and MIDI sound settings" onclick="window.Dos4AllPlayer.openSettings()">Settings</button>
         </div>
         <label id="speed-label" for="speed-select">CPU speed
           <select id="speed-select" onchange="window.Dos4AllPlayer.setSpeed(this.value)"></select>

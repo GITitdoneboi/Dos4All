@@ -263,29 +263,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             addView(text("Your DOS library", 13f, 0xFF9CA8B7.toInt()))
         }
         header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val gamepadDefaults = button("Gamepad").apply {
-            contentDescription = "Default gamepad mapping"
-        }
-        gamepadDefaults.setOnClickListener {
-            defaultGamepadSettingsOpen = true
-            home.visibility = View.GONE
-            player.visibility = View.VISIBLE
-            if (playerReady) openDefaultGamepadSettings()
-        }
-        val midiDefaults = button("MIDI").apply {
-            contentDescription = "MIDI audio settings"
-            setOnClickListener {
-                AlertDialog.Builder(this@MainActivity).setTitle("MIDI audio")
-                    .setItems(arrayOf("General MIDI SoundFont", "MT-32 ROMs")) { _, which ->
-                        if (which == 0) soundFontSettings(SoundFontStore.DEFAULT_ID, "MIDI games")
-                        else mt32Settings()
-                    }.show()
-            }
-        }
-        header.addView(midiDefaults, LinearLayout.LayoutParams(dp(88), dp(48)).apply {
-            setMargins(0, 0, dp(6), 0)
-        })
-        header.addView(gamepadDefaults, LinearLayout.LayoutParams(dp(108), dp(48)))
+        header.addView(button("Settings").apply {
+            contentDescription = "Gamepad and MIDI sound settings"
+            setOnClickListener { showSettings(forPlayer = false) }
+        }, LinearLayout.LayoutParams(dp(112), dp(48)))
         column.addView(header, margin(bottom = 16))
 
         onlineSection = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -832,6 +813,32 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun openDefaultGamepadSettings() {
         player.evaluateJavascript("window.Dos4AllPlayer?.openDefaultGamepadSettings()", null)
+    }
+
+    private fun showSettings(forPlayer: Boolean) {
+        val gameId = if (forPlayer) activeLibraryGameId() else null
+        val gameTitle = activeGame?.title ?: activeInstalled?.title ?: activeProviderSession?.title ?: "this game"
+        val options = mutableListOf<Pair<String, () -> Unit>>()
+        options += (if (forPlayer) "Gamepad mappings" else "Default gamepad mappings") to {
+            if (forPlayer) {
+                player.evaluateJavascript("window.Dos4AllPlayer?.toggleGamepadSettings()", null)
+            } else {
+                defaultGamepadSettingsOpen = true
+                home.visibility = View.GONE
+                player.visibility = View.VISIBLE
+                if (playerReady) openDefaultGamepadSettings()
+            }
+        }
+        if (gameId != null) {
+            options += "MIDI SoundFont for this game" to { soundFontSettings(gameId, gameTitle) }
+        }
+        options += "Default General MIDI SoundFont" to { soundFontSettings(SoundFontStore.DEFAULT_ID, "MIDI games") }
+        options += "MT-32 ROMs" to { mt32Settings() }
+        AlertDialog.Builder(this)
+            .setTitle(if (forPlayer) "Game settings" else "Settings")
+            .setItems(options.map { it.first }.toTypedArray()) { _, which -> options[which].second() }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun refreshLibrary() {
@@ -2491,11 +2498,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun mt32Settings() {
         if (soundFontImportBusy()) return
-        val control = if (mt32Roms.has(Mt32RomStore.Kind.CONTROL)) "selected" else "not selected"
-        val pcm = if (mt32Roms.has(Mt32RomStore.Kind.PCM)) "selected" else "not selected"
+        val hasControl = mt32Roms.has(Mt32RomStore.Kind.CONTROL)
+        val hasPcm = mt32Roms.has(Mt32RomStore.Kind.PCM)
+        val control = if (hasControl) "selected" else "not selected"
+        val pcm = if (hasPcm) "selected" else "not selected"
+        val options = mutableListOf("Choose control ROM ($control)" to 0, "Choose PCM ROM ($pcm)" to 1)
+        if (hasControl) options += "Remove control ROM" to 2
+        if (hasPcm) options += "Remove PCM ROM" to 3
         AlertDialog.Builder(this).setTitle("MT-32 ROMs")
-            .setItems(arrayOf("Choose control ROM ($control)", "Choose PCM ROM ($pcm)",
-                "Remove control ROM", "Remove PCM ROM")) { _, which ->
+            .setItems(options.map { it.first }.toTypedArray()) { _, index ->
+                val which = options[index].second
                 val kind = if (which == 0 || which == 2) Mt32RomStore.Kind.CONTROL else Mt32RomStore.Kind.PCM
                 if (which < 2) {
                     mt32PickerKind = kind
@@ -2517,7 +2529,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .setNeutralButton("Info") { _, _ ->
                 AlertDialog.Builder(this).setMessage(
                     "Experimental: choose your own compatible full MT-32 control and PCM ROMs. " +
-                        "No ROMs are included. Munt checks them when a game starts. " +
+                        "No ROMs are included. Changes apply on the next launch of a game requesting MT-32. " +
                         "Audio output and device performance have not yet been verified."
                 ).setPositiveButton("OK", null).show()
             }
@@ -2533,14 +2545,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             showError("Could not read SoundFont", error)
             return
         }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("SoundFont for $title")
             .setMessage(
                 "Selected: ${bank?.name ?: if (id == SoundFontStore.DEFAULT_ID) "TimGM6mb (built-in)" else "Use default"}\n\n" +
-                    "Choose your own local SF2 for FluidSynth. A different bank is an explicit " +
-                    "override, not an exact SoundCanvas match; SF2 does not emulate MT-32. " +
-                    (if (id == SoundFontStore.DEFAULT_ID) "The built-in TimGM6mb bank is used when no default is selected. This default is used only when a game requests MIDI; per-game selections take priority. " else "") +
-                    "The bank is stored separately from game files and saves."
+                    "Choose a local SF2 for FluidSynth. Changes apply on the next game launch, " +
+                    "without changing the game's configured MIDI device. Per-game selections take priority.\n\n" +
+                    "SF2 is not MT-32 emulation or an exact SoundCanvas match. " +
+                    "Banks are stored separately from games and saves."
             )
             .setPositiveButton("Choose local SF2") { _, _ ->
                 soundFontPickerGameId = id
@@ -2554,13 +2566,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     showError("Could not open document picker", error)
                 }
             }
-            .setNeutralButton("Remove / use default") { _, _ ->
+        if (bank != null) {
+            dialog.setNeutralButton(if (id == SoundFontStore.DEFAULT_ID) "Use built-in bank" else "Use default") { _, _ ->
                 try { soundFonts.remove(id) } catch (error: IOException) {
                     showError("Could not remove SoundFont", error)
                 }
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }
+        dialog.setNegativeButton("Cancel", null).show()
     }
 
     @Deprecated("Handled for the Android document picker")
@@ -2829,6 +2842,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private inner class PlayerBridge {
+        @JavascriptInterface
+        fun openSettings() {
+            runOnUiThread { if (isPlaying()) showSettings(forPlayer = true) }
+        }
+
         @JavascriptInterface
         fun requestLibraryState(gameId: String) {
             runOnUiThread {

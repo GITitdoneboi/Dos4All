@@ -16,17 +16,21 @@ Android app now imports and indexes complete local `.jsdos` ZIP bundles and
 builds with the pinned js-dos 8.5.4 WebView runtime packaged locally.
 Use **Browse Online** for provider catalogues and **Local Installs** for
 downloaded games and imported bundles. Local launches do not fetch provider
-metadata. The header's **Gamepad** button opens default mappings. General MIDI
-uses the bundled GPL-2.0 TimGM6mb SoundFont by default; **MIDI** selects an
-optional user-supplied default SF2 or a full MT-32 control and PCM ROM pair.
-Game-specific SoundFont selections take priority. Imported bundles with an explicit FluidSynth device and embedded
-SF2 can use that bank without overriding their configuration. Local cards
+metadata. The library's **Settings** menu contains default gamepad mappings and
+MIDI sound options. General MIDI uses the bundled GPL-2.0 TimGM6mb SoundFont by
+default; Settings selects an optional user-supplied default SF2 or a full MT-32
+control and PCM ROM pair. Game-specific SoundFont selections take priority.
+Imported bundles with an explicit FluidSynth device and embedded SF2 can use
+that bank without overriding their configuration. Local cards
 keep **Play** prominent; **Manage** contains favorites and removal (which keeps
 saves). The pause menu also offers **Add/Remove favorite** and **Save to library**,
 shows the current offline-install state, and saves an online game's already-loaded
 bundle without downloading it again. One compact panel contains progress,
-library actions, CPU speed and gamepad mappings. **Close game** saves pending
-DOS-file changes before returning to the library; a save failure keeps the
+library actions and CPU speed. Its **Settings** entry contains gamepad mappings,
+this-game/default MIDI SoundFonts and MT-32 ROM options. MIDI changes take effect
+on the next game launch; they do not change a game's requested audio device.
+**Close game** saves pending DOS-file changes before returning to the library;
+a save failure keeps the
 game open. This does not save the emulator's running state.
 Touch reveals a single number/function-key strip and a separate Y/N/A-G column,
 reserving game-display space for both. **Controls** and the emulator keyboard
@@ -34,7 +38,8 @@ icon use the same six-row keyboard without overlapping control layers.
 In menus, D-pad/stick up/down moves focus, left/right changes a selected value,
 A confirms and B returns; touch and keyboard navigation remain available.
 Online game launch dialogs initially focus **Play**; B activates the focused
-dialog action. Per-game SoundFont settings remain in library management, not launch dialogs.
+dialog action. Per-game SoundFont settings are also available in library
+management, not launch dialogs.
 eXoDOS single-track MODE1 CUE/ISO CD mounts retain their image-backed startup.
 Image paths, directory extents and startup batches are validated; unsupported
 disc layouts report an error rather than silently changing launch commands.

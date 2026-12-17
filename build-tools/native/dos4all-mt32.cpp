@@ -26,8 +26,11 @@ public:
     bool Open(const char *configuration) {
         Section_prop *section = static_cast<Section_prop *>(control->GetSection("midi"));
         if (strcasecmp(section->Get_string("mididevice"), "mt32")) return false;
-        if (configuration && *configuration)
+        // CONFIG changes the device without clearing FluidSynth's app-managed bank setting.
+        if (configuration && *configuration && strcmp(configuration, ".jsdos/dos4all-selected.sf2"))
             return MT32_Fail("MT-32: unsupported MIDI configuration; ROMs must be selected in Dos4All");
+        if (configuration && *configuration)
+            LOG_MSG("MT-32: using selected ROMs; the inactive General MIDI SoundFont setting is not used");
         mt32emu_report_handler_i handler = {};
         mt32_synth = mt32emu_create_context(handler, 0);
         if (!mt32_synth) return MT32_Fail("MT-32: cannot allocate synthesizer");

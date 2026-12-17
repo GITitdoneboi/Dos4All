@@ -101,11 +101,29 @@ class Mt32Test {
         val staging = SessionBundleStaging(folder.newFolder("sessions"))
         assertThrows(IOException::class.java) { staging.stageExisting(source, "session-1.jsdos", null) }
         assertThrows(IOException::class.java) { staging.stageExisting(source, "session-1.jsdos", null, pair) }
-        val ordinary = staging.stage(source, "[midi]\nmididevice=default\n[autoexec]\ngame.exe",
-            "ordinary.jsdos", mt32 = pair)
+        val ordinaryConfig = "[midi]\nmididevice=default\n[autoexec]\ngame.exe"
+        val ordinary = staging.stage(source, ordinaryConfig, "ordinary.jsdos", mt32 = pair)
         ZipFile(ordinary).use { zip ->
+            assertNotNull(zip.getEntry(Mt32RomStore.Kind.CONTROL.sessionPath))
+            assertNotNull(zip.getEntry(Mt32RomStore.Kind.PCM.sessionPath))
+            assertEquals(ordinaryConfig, zip.getInputStream(zip.getEntry(".jsdos/dosbox.conf")).reader().readText())
+        }
+        val bank = SoundFontStore.Bank("Synthetic") { ByteArrayInputStream(byteArrayOf(3)) }
+        val switchable = staging.stage(source, ordinaryConfig, "switchable.jsdos", bank, mt32 = pair)
+        ZipFile(switchable).use { zip ->
+            assertNotNull(zip.getEntry(Mt32RomStore.Kind.CONTROL.sessionPath))
+            assertNotNull(zip.getEntry(Mt32RomStore.Kind.PCM.sessionPath))
+            assertNotNull(zip.getEntry(SoundFontStore.SESSION_PATH))
+            val configuration = zip.getInputStream(zip.getEntry(".jsdos/dosbox.conf")).reader().readText()
+            assertTrue(configuration.contains("mididevice=fluidsynth"))
+            assertTrue(configuration.contains("midiconfig=${SoundFontStore.SESSION_PATH}"))
+        }
+        val fallback = staging.stage(source, SoundFontConfiguration.ADLIB_FALLBACK_NOTICE + "\n" + ordinaryConfig,
+            "fallback.jsdos", bank, mt32 = pair)
+        ZipFile(fallback).use { zip ->
             assertNull(zip.getEntry(Mt32RomStore.Kind.CONTROL.sessionPath))
             assertNull(zip.getEntry(Mt32RomStore.Kind.PCM.sessionPath))
+            assertNull(zip.getEntry(SoundFontStore.SESSION_PATH))
         }
         val staged = File(folder.root, "synthetic-session.jsdos")
         staged.outputStream().use { JsDosBundleWriter.write(source.inputStream(), config, it, preserveConfiguration = true, mt32 = pair) }

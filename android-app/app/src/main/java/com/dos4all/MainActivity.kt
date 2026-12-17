@@ -1563,7 +1563,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     }, cancelled
                 )
                 val bank = soundFonts.forConfiguration("internet-archive:${release.identifier}", release.dosboxConf)
-                val mt32 = mt32Roms.pair().takeIf { Mt32Configuration.requests(release.dosboxConf) }
+                val mt32 = mt32Roms.pair()
                 val staged = SessionBundleStaging(sessionDirectory).stage(
                     file,
                     release.dosboxConf,
@@ -1631,7 +1631,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val embeddedBank = explicitBank == null && staging.hasEmbeddedSoundFont(file, configuration)
                 val bank = explicitBank ?: if (embeddedBank) null
                     else soundFonts.forConfiguration(id, configuration)
-                val mt32 = if (Mt32Configuration.requests(configuration)) mt32Roms.pair() else null
+                val mt32 = mt32Roms.pair()
                 val url = if (bank != null || mt32 != null) {
                     val staged = staging.stageExisting(file, "session-$generation.jsdos", bank, mt32)
                     "https://appassets.androidplatform.net/sessions/${Uri.encode(staged.name)}"
@@ -2148,7 +2148,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 timing("archive-downloaded ${file.length()} bytes")
                 try {
                     val bank = soundFonts.forConfiguration("classicdosgames:${game.id}", launch.dosboxConf)
-                    val mt32 = mt32Roms.pair().takeIf { Mt32Configuration.requests(launch.dosboxConf) }
+                    val mt32 = mt32Roms.pair()
                     val staged = SessionBundleStaging(sessionDirectory).stage(
                         file, launch.dosboxConf, "session-$generation.jsdos", bank, cancelled, mt32
                     )

@@ -330,12 +330,12 @@ internal class SessionBundleStaging(private val directory: File) {
         partial.delete()
         val requestsMt32 = Mt32Configuration.requests(dosboxConf)
         val selectedBank = bank.takeUnless { requestsMt32 || dosboxConf.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE) }
-        val selectedMt32 = mt32.takeIf { requestsMt32 }
+        val selectedMt32 = mt32.takeUnless { dosboxConf.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE) }
         val configuration = if (requestsMt32) Mt32Configuration.apply(dosboxConf, selectedMt32 != null)
             else SoundFontConfiguration.apply(dosboxConf, selectedBank != null)
         try {
             source.use { input ->
-                selectedMt32?.validate()
+                if (requestsMt32) selectedMt32?.validate()
                 FileOutputStream(partial).use { output ->
                     JsDosBundleWriter.write(input, configuration, output, selectedBank,
                         maxUncompressedBytes = maxBytes, preserveConfiguration = selectedBank != null || selectedMt32 != null,

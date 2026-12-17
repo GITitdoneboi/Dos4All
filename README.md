@@ -54,6 +54,10 @@ Previously selected files are checked again for MT-32 launches. Startup failures
 replace the loading screen with an error and a route to Settings or Close game,
 without silently switching audio devices. Real ROM audio and device performance
 have not yet been verified.
+Selected ROMs are also staged privately for games that choose MT-32 from their
+own sound menu after starting in General MIDI mode. Switching to MT-32 uses
+those ROMs, not the inactive app-managed SF2 setting; arbitrary MT-32 parameters
+remain unsupported. Explicit AdLib-fallback sessions do not stage MIDI assets.
 For eXoDOS configurations selecting MT-32 without a selected ROM pair, or requesting an unavailable SF2,
 an explicit **Use AdLib**
 warning selects an AdLib (OPL2) fallback and disables MIDI, retaining Sound Blaster

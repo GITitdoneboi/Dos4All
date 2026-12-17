@@ -108,6 +108,7 @@ test("tap reveal shrinks game and adds right-hand YNABCDEFG keys", async () => {
   assert.match(html, /id="dos4all-tap-right"/);
   assert.match(css, /body\.touch-controls-visible #player/);
   assert.match(css, /#dos4all-tap-right/);
+  assert.match(css, /top:\s*64px/);
   assert.match(source, /function renderTapRight/);
   assert.match(source, /\["Y", "N", "A", "B", "C", "D", "E", "F", "G"\]/);
   assert.match(source, /touch-controls-visible/);

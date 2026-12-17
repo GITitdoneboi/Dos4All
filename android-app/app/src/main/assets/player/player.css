@@ -117,7 +117,7 @@ body.overlay-idle #dos4all-tap-shortcuts {
 #dos4all-tap-right {
   position: absolute;
   right: 8px;
-  top: 168px;
+  top: 64px;
   bottom: 66px;
   z-index: 46;
   width: 54px;

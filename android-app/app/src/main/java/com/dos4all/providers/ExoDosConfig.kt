@@ -595,7 +595,18 @@ internal object ExoDosConfig {
         val choice = Regex("^choice\\s+/c:[A-Za-z0-9]{1,36}\\s+/n(?:\\s+[A-Za-z0-9 .,!?':;-]+)?$", RegexOption.IGNORE_CASE)
         val mouseGuard = Regex("^if\\s+errorlevel\\s*=?\\s*1\\s+goto\\s+[A-Za-z0-9_]{1,64}$", RegexOption.IGNORE_CASE)
         val setSetting = Regex("^set\\s+[A-Za-z_][A-Za-z0-9_]*=[^&|<>^%]*$", RegexOption.IGNORE_CASE)
+        val assignment = Regex("^set\\s+([A-Za-z_][A-Za-z0-9_]{0,63})=(.*)$", RegexOption.IGNORE_CASE)
         val existsBranch = Regex("^if\\s+(not\\s+)?exist\\s+([A-Za-z0-9_.\\\\-]{1,128})\\s+goto\\s+([A-Za-z0-9_]{1,64})$", RegexOption.IGNORE_CASE)
+        val existsAction = Regex(
+            "^if\\s+(?:not\\s+)?exist\\s+[A-Za-z0-9_.\\\\-]{1,128}\\s+" +
+                "(?:set\\s+[A-Za-z_][A-Za-z0-9_]{0,63}=(?:TRUE|FALSE)|echo(?:\\.|\\s+[^%]+))$",
+            RegexOption.IGNORE_CASE
+        )
+        val booleanCondition = Regex(
+            "^if\\s+%([A-Za-z_][A-Za-z0-9_]{0,63})%==(TRUE|FALSE)\\s+" +
+                "(goto\\s+[A-Za-z0-9_]{1,64}|echo(?:\\.|\\s+[^%]+)|pause)$",
+            RegexOption.IGNORE_CASE
+        )
         val tandySetting = Regex("^config(?:\\.com)?\\s+-set\\s+\"tandy=(?:on|off|auto)\"$", RegexOption.IGNORE_CASE)
         val midiSetting = Regex(
             "^config(?:\\.com)?\\s+-set\\s+\"(?:midi\\.)?(?:mididevice=(?:default|auto|fluidsynth|none|mt32)|mpu401=(?:intelligent|uart|none))\"$",
@@ -607,9 +618,11 @@ internal object ExoDosConfig {
         )
         val lines = text.trimEnd('\u001a').lineSequence().map { raw ->
             if (raw.any { it.code < 32 && it != '\t' }) unsupported("unsafe control character")
-            val line = raw.trim().removePrefix("@").trim()
+            val line = raw.trim().removePrefix("@").trim().let {
+                if (it.equals("cd..", true)) "cd .." else it
+            }
             if (line.any { it in "&|<>^" || it.code < 32 }) unsupported("unsafe command")
-            if ('%' in line) {
+            if ('%' in line && !booleanCondition.matches(line)) {
                 val tokens = line.split(Regex("\\s+"))
                 val executable = tokens.first()
                 if (!name.matches(executable) ||
@@ -620,12 +633,26 @@ internal object ExoDosConfig {
             }
             line
         }.filter(String::isNotEmpty).toList()
+        val booleanVariables = lines.mapNotNull {
+            booleanCondition.matchEntire(it)?.groupValues?.get(1)?.lowercase()
+        }.toSet()
+        fun branchTarget(line: String): String? =
+            jump.matchEntire(line)?.groupValues?.get(1)
+                ?: existsBranch.matchEntire(line)?.groupValues?.get(3)
+                ?: booleanCondition.matchEntire(line)?.groupValues?.get(3)?.let {
+                    jump.matchEntire(it)?.groupValues?.get(1)
+                }
         lines.forEachIndexed { position, line ->
             label.matchEntire(line)?.let {
                 if (labels.put(it.groupValues[1].lowercase(), position) != null) unsupported("duplicate label")
             }
-            val target = jump.matchEntire(line)?.groupValues?.get(1)
-                ?: existsBranch.matchEntire(line)?.groupValues?.get(3)
+            assignment.matchEntire(line)?.let {
+                if (it.groupValues[1].lowercase() in booleanVariables &&
+                    it.groupValues[2].uppercase() !in setOf("TRUE", "FALSE")) {
+                    unsupported("conditional variables require literal TRUE/FALSE assignments")
+                }
+            }
+            val target = branchTarget(line)
             if (target != null) targets += target.lowercase()
         }
         if (!labels.keys.containsAll(targets)) unsupported("missing label: ${(targets - labels.keys).joinToString()}")
@@ -647,32 +674,38 @@ internal object ExoDosConfig {
             return resolved.joinToString("/").takeIf { it in directories } ?: current
         }
 
-        val incoming = List(lines.size) { mutableSetOf<String>() }
+        val incoming = List(lines.size) { mutableMapOf<String, Set<String>>() }
         val pending = java.util.ArrayDeque<Pair<Int, String>>()
         var states = 0
-        fun visit(position: Int, current: String) {
-            if (position !in lines.indices || !incoming[position].add(current)) return
-            if (++states > 8192) unsupported("directory control flow exceeds the analysis limit")
+        fun visit(position: Int, current: String, initialized: Set<String>) {
+            if (position !in lines.indices) return
+            val previous = incoming[position][current]
+            val definite = previous?.intersect(initialized) ?: initialized
+            if (previous == definite) return
+            incoming[position][current] = definite
+            if (++states > 8192) unsupported("batch control flow exceeds the analysis limit")
             pending.add(position to current)
         }
-        visit(0, directory.lowercase())
+        visit(0, directory.lowercase(), emptySet())
         while (pending.isNotEmpty()) {
             val (position, current) = pending.removeFirst()
             val line = lines[position]
-            val branch = jump.matchEntire(line)
-            val existsMatch = existsBranch.matchEntire(line)
+            val initialized = incoming[position].getValue(current)
+            val assigned = assignment.matchEntire(line)?.groupValues?.get(1)?.lowercase()
+                ?.takeIf { it in booleanVariables }
+            val nextInitialized = if (assigned == null) initialized else initialized + assigned
             val arguments = line.split(Regex("\\s+"))
             val nextDirectory = if (arguments.first().equals("cd", true) && arguments.size == 2)
                 changeDirectory(current, arguments[1]) else current
-            if (branch != null) {
-                visit(labels.getValue(branch.groupValues[1].lowercase()), nextDirectory)
+            val target = branchTarget(line)
+            if (target != null) {
+                visit(labels.getValue(target.lowercase()), nextDirectory, nextInitialized)
                 if (line.startsWith("goto ", true)) continue
             }
-            if (existsMatch != null) visit(labels.getValue(existsMatch.groupValues[3].lowercase()), nextDirectory)
-            if (!line.equals("exit", true)) visit(position + 1, nextDirectory)
+            if (!line.equals("exit", true)) visit(position + 1, nextDirectory, nextInitialized)
         }
         for ((position, line) in lines.withIndex()) {
-            val currentDirectories = incoming[position].ifEmpty { setOf(directory.lowercase()) }
+            val currentDirectories = incoming[position].keys.ifEmpty { setOf(directory.lowercase()) }
             // Failed relative CDs can revisit a menu; successful executable resolutions must still agree.
             fun resolveExecutables(program: String): List<String> = currentDirectories.mapNotNull {
                 executableCandidates(it, program).firstOrNull(paths::contains)
@@ -680,11 +713,19 @@ internal object ExoDosConfig {
             val marker = label.matchEntire(line)
             val branch = jump.matchEntire(line)
             val existsMatch = existsBranch.matchEntire(line)
+            val booleanMatch = booleanCondition.matchEntire(line)
             val arguments = line.split(Regex("\\s+"))
             val executable = arguments.first()
             when {
                 marker != null -> Unit
                 branch != null -> targets += branch.groupValues[1].lowercase()
+                booleanMatch != null -> {
+                    val variable = booleanMatch.groupValues[1].lowercase()
+                    if (incoming[position].isEmpty() || incoming[position].values.any { variable !in it }) {
+                        unsupported("conditional variable '$variable' is not initialized on every path")
+                    }
+                }
+                existsAction.matches(line) -> Unit
                 existsMatch != null -> {
                     val notExists = existsMatch.groupValues[1].isNotBlank()
                     val filename = existsMatch.groupValues[2].replace('\\', '/').lowercase()

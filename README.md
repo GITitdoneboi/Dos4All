@@ -83,6 +83,11 @@ own failed relative-directory changes retain normal DOS behavior.
 Bard's Tale II's eXoDOS startup requests a floppy from the separate `bardtal1`
 directory; this extra-drive dependency remains unsupported and is not silently
 removed.
+Boolean-gated optional-save menus, including Lord of the Rings Vol. 2, are
+validated without removing their startup commands. Conditional variables must
+be initialized to literal TRUE/FALSE values on every path; arbitrary environment
+expansion remains unsupported. Transferring saves from another game still
+requires those files in the original script's expected location.
 Selected tabs/filters and keyboard/controller focus have distinct highlights.
 **History**, above the catalogue controls, lists the 10 most recently launched
 distinct games, newest first. Local, installed and online provider launches

@@ -215,6 +215,68 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun preservesBooleanGatedOptionalSaveTransferMenus() {
+        val batch = """
+            :menu
+            choice /C:12 /N
+            if errorlevel 2 goto transfer
+            RUN
+            goto quit
+            :transfer
+            cd..
+            SET FOUND=FALSE
+            IF EXIST .\PART1\SAVE.BIN SET FOUND=TRUE
+            IF %FOUND%==FALSE echo No previous save
+            IF %FOUND%==FALSE echo.
+            IF %FOUND%==FALSE pause
+            IF %FOUND%==FALSE goto menu
+            IF EXIST .\PART1\SAVE.BIN echo Import previous save
+            copy .\PART1\SAVE.BIN .\GAME\SAVE.BIN
+            cd GAME
+            CONVERT
+            goto menu
+            :quit
+            exit
+        """.trimIndent()
+        for (includeSave in listOf(false, true)) {
+            val entries = mutableListOf("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic",
+                "GAME/CONVERT.EXE" to "synthetic")
+            if (includeSave) entries += "PART1/SAVE.BIN" to "synthetic save"
+            val game = zip(*entries.toTypedArray())
+            try {
+                ZipFile(game).use { input ->
+                    val translated = ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@START"), input)
+                    assertTrue(translated.contains("cd \\GAME\nSTART"))
+                    assertEquals(batch, input.getInputStream(input.getEntry("GAME/START.BAT")).reader().readText())
+                }
+            } finally { game.delete() }
+        }
+    }
+
+    @Test fun requiresLiteralBooleanInitializationOnEveryPathAndRejectsOtherExpansions() {
+        val programs = listOf(
+            "IF %PATH%==FALSE echo inherited\nRUN",
+            "choice /C:12 /N\nif errorlevel 2 goto check\nSET FOUND=FALSE\n:check\nIF %FOUND%==FALSE pause\nRUN",
+            "IF EXIST RUN.EXE SET FOUND=FALSE\nIF %FOUND%==FALSE pause\nRUN",
+            "SET FOUND=FALSE\nSET FOUND=unknown\nIF %FOUND%==FALSE pause\nRUN",
+            "SET FOUND=FALSE\nIF %FOUND%==FALSE RUN",
+            "SET FOUND=FALSE\nIF %FOUND%==FALSE echo %PATH%\nRUN",
+            "SET FOUND=FALSE\nIF %FOUND%==FALSE goto missing\nRUN",
+            "SET FOUND=FALSE\nIF %FOUND%==FALSE echo safe & del SAVE.BIN\nRUN",
+            "IF EXIST RUN.EXE SET FOUND=%PATH%\nRUN"
+        )
+        for (batch in programs) {
+            val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic")
+            try {
+                ZipFile(game).use { input ->
+                    assertThrows(batch, IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@START"), input)
+                    }
+                }
+            } finally { game.delete() }
+        }
+    }
+
     @Test fun indexesOnlyRootGameArchivesAndRetainsIdentityAndRestrictions() {
         val index = ExoDosProvider.parseIndex(metadata(
             """$gameFile,

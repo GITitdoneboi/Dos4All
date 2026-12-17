@@ -54,4 +54,33 @@ class LibraryActivityStateStoreTest {
         assertEquals("game-29", recents.first())
         assertEquals("game-5", recents.last())
     }
+
+    @Test
+    fun historyKeepsTenDistinctTitlesNewestFirstAcrossRestartsAndFavoriteChanges() {
+        var stored = "{}"
+        val store = LibraryActivityStateStore({ stored }, { stored = it })
+        repeat(30) { store.recordLaunch("provider:game-$it", "Game $it") }
+        store.recordLaunch("provider:game-25", "Updated Game 25")
+        store.toggleFavorite("provider:game-25")
+        val restored = LibraryActivityStateStore({ stored }, { stored = it })
+        val history = restored.history()
+        assertEquals(10, history.size)
+        assertEquals(RecentGame("provider:game-25", "Updated Game 25"), history.first())
+        assertEquals(listOf(25, 29, 28, 27, 26, 24, 23, 22, 21, 20),
+            history.map { it.id.substringAfterLast('-').toInt() })
+        assertFalse(restored.snapshot().recentTitles.containsKey("provider:game-0"))
+        restored.recordLaunch("provider:game-25")
+        assertEquals(history, restored.history())
+    }
+
+    @Test
+    fun historyReadsLegacyIdsWithoutTitlesAndHandlesAnEmptyLibrary() {
+        var stored = "{}"
+        val store = LibraryActivityStateStore({ stored }, { stored = it })
+        assertTrue(store.history().isEmpty())
+        stored = """{"favorites":[],"recents":["legacy-local"]}"""
+        assertEquals(listOf(RecentGame("legacy-local", "legacy-local")), store.history())
+        store.recordLaunch("legacy-local", "Restored title")
+        assertEquals(listOf(RecentGame("legacy-local", "Restored title")), store.history())
+    }
 }

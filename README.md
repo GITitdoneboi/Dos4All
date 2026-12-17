@@ -84,6 +84,9 @@ Bard's Tale II's eXoDOS startup requests a floppy from the separate `bardtal1`
 directory; this extra-drive dependency remains unsupported and is not silently
 removed.
 Selected tabs/filters and keyboard/controller focus have distinct highlights.
+**History**, above the catalogue controls, lists the 10 most recently launched
+distinct games, newest first. Local, installed and online provider launches
+retain their titles across app restarts; replaying a title moves it to the top.
 RGB Classic Games and eXoDOS default to a stable shuffled tile order, with
 title sorting available. Results grow in batches of 100 as you scroll; the
 first 100 screenshots are prefetched and later artwork loads near the viewport.

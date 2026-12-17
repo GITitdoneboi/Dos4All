@@ -287,6 +287,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setMargins(dp(6), 0, 0, 0)
         })
         column.addView(tabs, margin(bottom = 12))
+        column.addView(button("History").apply {
+            contentDescription = "History: last 10 played games"
+            setOnClickListener { showHistory() }
+        }, margin(bottom = 8))
         column.addView(onlineSection)
         column.addView(localSection)
 
@@ -696,6 +700,26 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         localSection.addView(localGames)
         return scroll
+    }
+
+    private fun showHistory() {
+        try {
+            val titles = library.all().associate { it.id to it.title } +
+                installedGames.all().associate { it.id to it.title }
+            val games = activityState.history()
+            AlertDialog.Builder(this)
+                .setTitle("History · last 10 games")
+                .apply {
+                    if (games.isEmpty()) setMessage("Recently played games will appear here.")
+                    else setItems(games.mapIndexed { index, game ->
+                        "${index + 1}. ${titles[game.id] ?: game.title}"
+                    }.toTypedArray(), null)
+                }
+                .setPositiveButton("Close", null)
+                .show()
+        } catch (error: Exception) {
+            showError("Could not load play history", error)
+        }
     }
 
     private fun selectHomeTab(local: Boolean) {
@@ -1169,7 +1193,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != hostedLoadGeneration) return@runOnUiThread
                     try {
-                        activityState.recordLaunch(entry.id)
                         launchStagedSession(ProviderSession(
                             entry.id, entry.title, "eXoDOS · Internet Archive", staged, prepared.configuration,
                             sessionBank != null || mt32 != null && Mt32Configuration.requests(prepared.configuration)
@@ -1659,7 +1682,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun playGameReady(game: LocalGame) {
         try {
-            activityState.recordLaunch(game.id)
+            activityState.recordLaunch(game.id, game.title)
         } catch (e: Exception) {
             returnToLibrary()
             showError("Could not update recent games", e)
@@ -2373,7 +2396,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun playInstalledReady(game: InstalledGame) {
         try {
-            activityState.recordLaunch(game.id)
+            activityState.recordLaunch(game.id, game.title)
         } catch (e: Exception) {
             returnToLibrary()
             showError("Could not update recent games", e)
@@ -2405,6 +2428,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun launchStagedSession(session: ProviderSession) {
+        try {
+            activityState.recordLaunch(session.id, session.title)
+        } catch (error: Exception) {
+            returnToLibrary()
+            showError("Could not update recent games", error)
+            return
+        }
         activeProviderSession = session
         activeHostedGame = true
         pendingHostedGame = false

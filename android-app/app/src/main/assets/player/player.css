@@ -81,7 +81,7 @@ body.overlay-idle #player .emulator-control-select {
 #dos4all-tap-shortcuts {
   position: absolute;
   left: 8px;
-  right: 8px;
+  right: 72px;
   bottom: 8px;
   z-index: 45;
   height: 54px;
@@ -117,12 +117,13 @@ body.overlay-idle #dos4all-tap-shortcuts {
 #dos4all-tap-right {
   position: absolute;
   right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 168px;
+  bottom: 66px;
   z-index: 46;
   width: 54px;
   display: grid;
   grid-template-columns: 1fr;
+  grid-template-rows: repeat(9, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border: 1px solid rgb(117 214 193 / 35%);
@@ -330,7 +331,7 @@ body.touch-controls-visible #player {
 
 .dos4all-soft-shortcuts {
   display: grid;
-  grid-template-columns: repeat(22, minmax(38px, 1fr));
+  grid-template-columns: repeat(22, minmax(0, 1fr));
   gap: 4px;
   width: 100%;
 }

@@ -281,7 +281,10 @@ function renderBuiltInSoftKeyboard() {
     button.textContent = label;
     button.setAttribute("aria-label", label);
     button.dataset.keyCode = String(keyCode);
-    if (wide) button.classList.add("dos4all-soft-key-wide");
+    if (wide) {
+      button.classList.add("dos4all-soft-key-wide");
+      button.style.gridColumn = "span 2";
+    }
     parent.appendChild(button);
   };
   for (let digit = 0; digit <= 9; digit++) addKey(shortcuts, String(digit), 48 + digit);

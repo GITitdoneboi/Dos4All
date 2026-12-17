@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0
 
-- Prepare the first Dos4All Android release: one library for supported online
+- Ship the first Dos4All Android release: one library for supported online
   catalogues, imported `.jsdos` bundles and offline installs.
 - Add verified Internet Archive drive-D ZIP companions and eXoDOS floppy
   directories already present in the selected archive. Cross-game media

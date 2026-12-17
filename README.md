@@ -28,7 +28,7 @@ storage, integrity and extraction safety checks still apply.
 
 ## Get started
 
-1. When available, install the Android APK from the project's GitHub Releases page.
+1. Install the Android APK from [GitHub Releases](https://github.com/GITitdoneboi/Dos4Android/releases/latest).
 2. Open **Browse Online** to explore supported catalogues, or import an existing
    `.jsdos` bundle from your device.
 3. Choose a game and select **Play**. Use **Save to device** where available

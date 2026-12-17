@@ -36,6 +36,7 @@ internal object ExoDosConfig {
         var requestsMt32 = false
         var requestsBank = false
         var midiDevice: String? = null
+        var mpu: String? = null
         val seen = mutableSetOf<String>()
         configuration.lineSequence().forEach { raw ->
             val line = raw.trim()
@@ -56,14 +57,17 @@ internal object ExoDosConfig {
                 val key = line.substringBefore('=').trim().lowercase()
                 val value = line.substringAfter('=').trim().lowercase()
                 if (section == "midi" && key == "mididevice") midiDevice = value
+                if (section == "midi" && key == "mpu401") mpu = value
                 if ((section == "fluid" && key == "soundfont") ||
-                    (section == "midi" && key in setOf("fluid.soundfont", "midiconfig"))) {
+                    (section == "midi" && key in setOf("fluid.soundfont", "midiconfig")) ||
+                    (section == "fluidsynth" && key == "soundfont")) {
                     if (value.endsWith(".sf2")) requestsBank = true
                 }
             }
         }
-        val fallback = (requestsMt32 && !selectedMt32) || (!selectedSoundFont && requestsBank &&
-            midiDevice in setOf(null, "auto", "default", "fluidsynth"))
+        val fallback = (requestsMt32 && !selectedMt32) || (!selectedSoundFont &&
+            mpu != "none" && (requestsBank && midiDevice in setOf(null, "auto", "default", "fluidsynth") ||
+                midiDevice in setOf("auto", "default")))
         if (fallback && !approveBuiltInAudio()) {
             throw IOException("Requested MIDI audio is unavailable. Built-in AdLib fallback was not approved.")
         }
@@ -104,7 +108,7 @@ internal object ExoDosConfig {
                     }
                     when {
                         setting && section == "midi" && key.startsWith("mt32.") -> Unit
-                        fallback && setting && section == "fluid" && key == "soundfont" -> Unit
+                        fallback && setting && section in setOf("fluid", "fluidsynth") && key == "soundfont" -> Unit
                         fallback && setting && section == "midi" &&
                             key in setOf("mpu401", "midiconfig", "fluid.soundfont") -> Unit
                         fallback && setting && section == "midi" && key == "mididevice" ->
@@ -134,6 +138,7 @@ internal object ExoDosConfig {
                 val key = line.substringBefore('=').trim().lowercase()
                 val value = line.substringAfter('=').trim()
                 if ((sourceSection == "fluid" && key == "soundfont") ||
+                    (sourceSection == "fluidsynth" && key == "soundfont") ||
                     (sourceSection == "midi" && key == "fluid.soundfont") ||
                     (sourceSection == "midi" && key == "midiconfig" && value.endsWith(".sf2", true))) {
                     requestedBank = value
@@ -150,6 +155,7 @@ internal object ExoDosConfig {
         var videoMemoryCompatibility = false
         var monochromeCompatibility: String? = null
         var stagingCompatibility = false
+        var oplCompatibility = false
         val seen = mutableSetOf<String>()
         for (raw in configuration.lineSequence()) {
             val line = raw.trim()
@@ -247,7 +253,15 @@ internal object ExoDosConfig {
                     continue
                 }
                 "render.scaler" -> value == "normal2x"
-                "cpu.core" -> value in setOf("auto", "normal", "simple")
+                "cpu.core" -> {
+                    if (value == "dynamic") {
+                        if (!approveMcbCompatibility()) unsupported("cpu.core=dynamic requires the classic interpreter")
+                        settings.getOrPut("cpu") { mutableListOf() } += "core=normal"
+                        stagingCompatibility = true
+                        continue
+                    }
+                    value in setOf("auto", "normal", "simple")
+                }
                 "cpu.cputype" -> value in setOf("auto", "386", "386_slow", "486_slow", "pentium_slow", "386_prefetch")
                 "cpu.cycles" -> value in setOf("auto", "max") ||
                     value.toIntOrNull()?.let { it in 1..100000 } == true
@@ -275,7 +289,11 @@ internal object ExoDosConfig {
                         continue
                     }
                 "voodoo.voodoo", "voodoo.voodoo_memsize", "voodoo.voodoo_threads",
+                    "voodoo.voodoo_multithreading",
                     "voodoo.voodoo_bilinear_filtering", "voodoo.voodoo_perf" -> {
+                        if (key == "voodoo_multithreading" && value !in setOf("true", "false")) {
+                            unsupported("$section.$key=$value")
+                        }
                         if (("$section.$key" == "voodoo.voodoo" && value == "false")) {
                             stagingCompatibility = true
                             continue
@@ -319,15 +337,18 @@ internal object ExoDosConfig {
                     value.endsWith(".sf2")
                 }
                 "fluidsynth.soundfont" -> {
-                    if (value.isNotEmpty() && value.endsWith(".sf2") && approveMcbCompatibility()) {
-                        stagingCompatibility = true
+                    if (value.endsWith(".sf2") && selectedSoundFont) {
+                        if (!seen.add("fluid.soundfont")) unsupported("multiple SoundFont settings")
+                        settings.getOrPut("fluid") { mutableListOf() } += "soundfont=$originalValue"
                         continue
                     }
-                    unsupported("fluidsynth.soundfont=$value requires Staging FluidSynth compatibility")
+                    if (value.endsWith(".sf2")) bankRequired()
+                    unsupported("fluidsynth.soundfont=$value")
                 }
-                "fluidsynth.gain" -> {
-                    if (value.toDoubleOrNull() == null || !approveMcbCompatibility()) {
-                        unsupported("fluidsynth.gain=$value requires Staging/FluidSynth compatibility")
+                "fluidsynth.gain", "fluid.gain", "midi.fluid.gain" -> {
+                    if (value.toDoubleOrNull()?.let { it.isFinite() && it in 0.0..10.0 } != true ||
+                        !approveMcbCompatibility()) {
+                        unsupported("$section.$key=$value requires FluidSynth gain compatibility")
                     }
                     stagingCompatibility = true
                     continue
@@ -338,7 +359,15 @@ internal object ExoDosConfig {
                 "sblaster.dma", "sblaster.hdma" -> value in setOf("0", "1", "3", "5", "6", "7")
                 "sblaster.sbmixer" -> value in setOf("true", "false")
                 "sblaster.oplmode" -> value in setOf("auto", "cms", "opl2", "dualopl2", "opl3", "opl3gold", "none")
-                "sblaster.oplemu" -> value in setOf("default", "compat", "fast", "mame")
+                "sblaster.oplemu" -> {
+                    if (value == "nuked") {
+                        if (!approveMcbCompatibility()) unsupported("sblaster.oplemu=nuked requires an alternative OPL emulator")
+                        settings.getOrPut("sblaster") { mutableListOf() } += "oplemu=default"
+                        oplCompatibility = true
+                        continue
+                    }
+                    value in setOf("default", "compat", "fast", "mame")
+                }
                 "sblaster.cms" -> {
                     if (!approveMcbCompatibility()) unsupported("sblaster.cms=$value requires Staging CMS compatibility")
                     stagingCompatibility = true
@@ -378,7 +407,15 @@ internal object ExoDosConfig {
                 "joystick.timed", "joystick.autofire", "joystick.buttonwrap", "joystick.circularinput",
                     "joystick.use_joy_calibration_hotkeys" -> value in setOf("true", "false")
                 "joystick.deadzone" -> value.toIntOrNull()?.let { it in 0..100 } == true
+                "joystick.joy_x_calibration", "joystick.joy_y_calibration" -> {
+                    if (value != "auto" || !approveMcbCompatibility()) {
+                        unsupported("$section.$key=$value requires Staging joystick calibration compatibility")
+                    }
+                    stagingCompatibility = true
+                    continue
+                }
                 "dos.xms", "dos.ems", "dos.umb" -> value in setOf("true", "false")
+                "dos.keyboardlayout" -> value == "none"
                 "dos.ver" -> {
                     if (value != "5.0" || !approveMcbCompatibility()) {
                         unsupported("dos.ver=$value requires Staging DOS-version compatibility")
@@ -556,6 +593,9 @@ internal object ExoDosConfig {
             }
             if (stagingCompatibility) {
                 append("# Dos4All: user approved classic-core compatibility for Staging-only settings\n")
+            }
+            if (oplCompatibility) {
+                append("# Dos4All: user approved default OPL emulation instead of Nuked OPL\n")
             }
             monochromeCompatibility?.let { palette ->
                 append("# Dos4All: Staging render.monochrome_palette=$palette is not a classic-core setting; ")

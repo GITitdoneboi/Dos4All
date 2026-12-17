@@ -73,13 +73,33 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   gameplay evidence. Fourteen of the 7,666 primary configs in the metadata
   snapshot contain bare directory-display commands; this is exposure, not
   fourteen confirmed playable games.
+- A later first-blocker scan covered all 7,666 primary configs in the same
+  snapshot with compatibility and built-in-audio approvals simulated and an
+  empty archive: 5,375 reached executable lookup, versus 4,449 before this
+  compatibility pass. This does not verify game archives, menu scripts, or
+  playable games. Six real SHA-1-verified archives were then passed through
+  the production translator and session bundle staging. 007: Licence to Kill,
+  1st Chess Tutor, High Stakes, Word Rescue and Elvira reached the packaged
+  headless DOS worker. Actual title/intro frames appeared for all five after
+  selecting the applicable menu options. The worker did not report panics in
+  those brief runs; sustained gameplay, audio, Android WebView and physical
+  device behavior remain unverified. 1830 still fails batch validation and was
+  not launched. Multi-disc mounts, other unsupported startup commands, missing
+  hardware and settings can still block games; none are silently bypassed.
 - Additional eXoDOS settings preserve native CGA/EGA/Tandy/PCjr and supported
-  SVGA modes, CPU cycle-step values, XMS/EMS/UMB booleans and Sound Blaster
+  SVGA modes, CPU cycle-step values, `keyboardlayout=none`, XMS/EMS/UMB booleans and Sound Blaster
   IRQs. Native Sound Blaster types, I/O bases, DMA channels, mixer enable
   and OPL modes/engines are preserved, including explicit sound disable.
   `386_prefetch` works with the normal/auto core, not simple; unregistered
   `486_prefetch` and unsupported `oplemu=nuked` remain rejected rather than
-  falling back. Mixer and OPL sample rates retain the native values 8000, 11025,
+  falling back unless the user approves compatibility mode: Nuked OPL uses
+  the classic default OPL implementation, and `core=dynamic` uses the normal
+  interpreter. Approved Staging Voodoo multithreading, automatic joystick
+  calibration and recognized FluidSynth gain are omitted; the user is warned
+  that performance, graphics, controls and audio may differ. The Staging
+  `[fluidsynth] soundfont` is mapped to the selected local SoundFont, or
+  explicit approval is required to disable MIDI and use AdLib instead. No
+  SoundFont is silently supplied. Mixer and OPL sample rates retain the native values 8000, 11025,
   16000, 22050, 32000, 44100, 48000 and 49716; 49716 is not replaced with
   44100 or 48000. The packaged js-dos mixer uses fixed 2048-frame blocks:
   only a matching `mixer.blocksize=2048` is accepted, not unused desktop

@@ -1422,13 +1422,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun approveMcbCompatibility(title: String, isCancelled: () -> Boolean): Boolean {
         if (sessionCompatibilityFallbackApproved) return true
-        val approved = approveWorkerAction("Memory compatibility: $title",
+        val approved = approveWorkerAction("Emulator compatibility: $title",
             "This game requests DOSBox Staging memory settings such as mcb_fault_strategy=deny or vmemsize=auto. " +
                 "It may also include Staging-only composite, Voodoo, mouse, shader, CPU, video, audio or serial settings. " +
-                "The current emulator uses classic fixed checks and does not reproduce every Staging setting. " +
+                "Nuked OPL may be replaced by the current emulator's default OPL implementation. " +
+                "A requested dynamic CPU core may use the slower normal interpreter. " +
+                "The current emulator uses classic fixed checks and does not reproduce every Staging setting; " +
+                "graphics, joystick behavior or sound may differ, and Voodoo hardware may be unavailable. " +
                 "Behavior may differ and the game may crash. Continue with classic compatibility fallbacks for this app session? " +
                 "If you save this game, this choice applies to the saved copy.",
-            "Use current checks", isCancelled)
+            "Use compatibility mode", isCancelled)
         if (approved) sessionCompatibilityFallbackApproved = true
         return approved
     }

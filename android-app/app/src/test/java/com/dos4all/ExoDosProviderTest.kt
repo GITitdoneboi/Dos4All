@@ -609,6 +609,69 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun stagingBankAndAutoMidiRequireExplicitAudioChoice() {
+        val source = config.replace("[autoexec]",
+            "[midi]\nmididevice=auto\n[fluidsynth]\nsoundfont=.\\mt32\\SoundCanvas.sf2\n[autoexec]")
+        assertThrows(IOException::class.java) { ExoDosConfig.prepareAudio(source) { false } }
+        assertThrows(IOException::class.java) {
+            ExoDosConfig.prepareAudio(source, selectedMt32 = true) { false }
+        }
+        val fallback = ExoDosConfig.prepareAudio(source) { true }
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val muted = ExoDosConfig.translate("GAME", fallback, input)
+                assertTrue(muted.contains("mididevice=none"))
+                assertFalse(muted.contains("SoundCanvas.sf2"))
+                val selected = ExoDosConfig.prepareAudio(source, selectedSoundFont = true) {
+                    throw AssertionError("Selected bank must not request fallback")
+                }
+                val translated = ExoDosConfig.translate("GAME", selected, input, selectedSoundFont = true)
+                assertTrue(translated.contains("[fluid]\nsoundfont=.\\mt32\\SoundCanvas.sf2"))
+                assertTrue(SoundFontConfiguration.apply(translated, true)
+                    .contains("midiconfig=.jsdos/dos4all-selected.sf2"))
+                assertThrows(IOException::class.java) {
+                    ExoDosConfig.translate("GAME",
+                        selected.replace("[autoexec]", "[fluid]\nsoundfont=OTHER.sf2\n[autoexec]"),
+                        input, selectedSoundFont = true)
+                }
+            }
+        } finally { game.delete() }
+    }
+
+    @Test fun commonClassicAndApprovedStagingSettingsKeepTheirMeaningVisible() {
+        val original = config.replace("[autoexec]",
+            "[sblaster]\noplemu=nuked\n[dos]\nkeyboardlayout=none\n" +
+                "[voodoo]\nvoodoo_multithreading=true\n" +
+                "[joystick]\njoy_x_calibration=auto\n[midi]\nfluid.gain=.2\n[autoexec]")
+            .replace("core=normal", "core=dynamic")
+            .replace("[joystick]\ntimed=false\n", "")
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                assertThrows(IOException::class.java) { ExoDosConfig.translate("GAME", original, input) }
+                val translated = ExoDosConfig.translate("GAME", original, input, approveMcbCompatibility = { true })
+                assertTrue(translated.contains("keyboardlayout=none"))
+                assertTrue(translated.contains("oplemu=default"))
+                assertTrue(translated.contains("core=normal"))
+                assertFalse(translated.contains("fluid.gain"))
+                assertTrue(translated.contains("user approved default OPL emulation instead of Nuked OPL"))
+                assertTrue(translated.contains("user approved classic-core compatibility"))
+                assertFalse(translated.contains("voodoo_multithreading"))
+                for (bad in listOf(
+                    original.replace("voodoo_multithreading=true", "voodoo_multithreading=maybe"),
+                    original.replace("joy_x_calibration=auto", "joy_x_calibration=unsafe"),
+                    original.replace("fluid.gain=.2", "fluid.gain=NaN"),
+                    original.replace("keyboardlayout=none", "keyboardlayout=unknown")
+                )) {
+                    assertThrows(IOException::class.java) {
+                        ExoDosConfig.translate("GAME", bad, input, approveMcbCompatibility = { true })
+                    }
+                }
+            }
+        } finally { game.delete() }
+    }
+
     @Test fun selectedMt32PreservesRequestedMidiAndRejectsUnsupportedSettings() {
         val original = config.replace("[autoexec]",
             "[midi]\nmididevice=mt32\nmpu401=intelligent\nfluid.soundfont=.\\mt32\\SoundCanvas.sf2\n" +

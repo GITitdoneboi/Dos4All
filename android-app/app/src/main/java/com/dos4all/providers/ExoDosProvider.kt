@@ -3,7 +3,6 @@ package com.dos4all.providers
 import com.dos4all.ArchiveReleaseLoader
 import com.dos4all.BuildConfig
 import com.dos4all.HostedArchiveLoader
-import com.dos4all.JsdosBundleValidator
 import com.dos4all.moveIntoPlace
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -417,7 +416,6 @@ internal class ExoDosProvider(private val cacheDir: File) {
                     restricted -> "This game archive is restricted."
                     invalidSize -> "The game archive size is invalid."
                     size == 0L -> "The game archive is empty."
-                    size > JsdosBundleValidator.MAX_ARCHIVE_BYTES -> "The game archive exceeds the 512 MiB safety limit."
                     !hashPattern.matches(sha1) -> "The game archive checksum is missing."
                     else -> null
                 }

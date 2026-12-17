@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.InterruptedIOException
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -26,9 +27,9 @@ class HostedArchiveLoaderTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun unknownLengthRequiresApprovalOnlyAfterActual64MiBBoundary() {
+    fun unknownLengthRequiresApprovalOnlyAfterActual512MiBBoundary() {
         val directory = temporaryFolder.newFolder()
-        val threshold = HostedArchiveLoader.WARNING_BYTES
+        val threshold = 512L * 1024 * 1024
         val stream = object : InputStream() {
             private var remaining = threshold + 1
             override fun read(): Int {
@@ -151,7 +152,7 @@ class HostedArchiveLoaderTest {
             val progress = mutableListOf<Long>()
             val file = HostedArchiveLoader(directory) { FakeConnection(bytes, length = length) }.loadToFile(
                 "https://example.test/game.zip",
-                warningBytes = 1, maxBytes = bytes.size.toLong() + 1,
+                warningBytes = 1,
                 approveLargeDownload = { warnings += it; true },
                 onProgress = { loaded, _ -> progress += loaded }
             )
@@ -239,21 +240,41 @@ class HostedArchiveLoaderTest {
     }
 
     @Test
-    fun streamingEnforcesHardSizeAndArchiveSafety() {
+    fun streamingStillEnforcesArchiveSafety() {
         val directory = temporaryFolder.newFolder()
-        val bytes = zip("GAME.COM")
-        assertThrows(IOException::class.java) {
-            HostedArchiveLoader(directory) { FakeConnection(bytes, length = -1) }.loadToFile(
-                "https://example.test/game.zip", warningBytes = 1, maxBytes = bytes.size.toLong() - 1,
-                approveLargeDownload = { true }
-            )
-        }
         assertThrows(IOException::class.java) {
             HostedArchiveLoader(directory) { FakeConnection(zip("../escape")) }.loadToFile(
                 "https://example.test/game.zip", approveLargeDownload = { true }
             )
         }
         assertEquals(0, directory.listFiles()!!.size)
+    }
+
+    @Test
+    fun approvedArchiveAbove512MiBDownloadsAndValidatesWithoutAnUpperFileSizeGate() {
+        val source = temporaryFolder.newFile("large-source.zip")
+        val prefix = 512L * 1024 * 1024 + 1
+        RandomAccessFile(source, "rw").use { file ->
+            file.seek(prefix)
+            file.write(zip("GAME.COM"))
+        }
+        val directory = temporaryFolder.newFolder()
+        var approvals = 0
+        val connection = FakeConnection(ByteArray(0), length = source.length(), stream = source.inputStream())
+        val result = HostedArchiveLoader(directory) { connection }.loadToFile(
+            "https://example.test/large.zip", expectedBytes = source.length(),
+            approveLargeDownload = {
+                approvals++
+                assertEquals(source.length(), it.expectedBytes)
+                assertEquals(0L, it.downloadedBytes)
+                true
+            }
+        )
+        assertEquals(1, approvals)
+        assertEquals(source.length(), result.length())
+        JsdosBundleValidator.validatePlainArchive(result)
+        assertTrue(connection.disconnected)
+        assertTrue(result.delete())
     }
 
     @Test

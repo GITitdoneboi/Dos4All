@@ -10,7 +10,7 @@ import java.util.zip.ZipOutputStream
 
 internal object JsDosBundleWriter {
     const val CONFIG_PATH = ".jsdos/dosbox.conf"
-    private const val MAX_UNCOMPRESSED_BYTES = 256L * 1024 * 1024
+    private const val MAX_UNCOMPRESSED_BYTES = JsdosBundleValidator.MAX_EXPANDED_BYTES
 
     fun write(source: InputStream, dosboxConf: String, output: OutputStream, bank: SoundFontStore.Bank? = null, stripSelectedBank: Boolean = false, maxUncompressedBytes: Long = MAX_UNCOMPRESSED_BYTES, preserveConfiguration: Boolean = false, isCancelled: () -> Boolean = { false }, mt32: Mt32RomStore.Pair? = null) {
         val configuration = if (preserveConfiguration) dosboxConf else dosboxConf.trim()

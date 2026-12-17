@@ -7,6 +7,7 @@ import java.io.IOException
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import java.util.zip.ZipFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -141,6 +142,25 @@ class InstalledGameTest {
             val entries = readZip(file.readBytes())
             assertEquals(listOf<Byte>(1, 2, 3), entries.getValue("GAME.EXE").toList())
             assertEquals("[autoexec]\nGAME.EXE", entries.getValue(".jsdos/dosbox.conf").toString(Charsets.UTF_8))
+        }
+    }
+
+    @Test
+    fun stagesGameDataAboveTheOld256MiBLimit() {
+        val source = temporaryFolder.newFile("large-game.zip")
+        val chunk = ByteArray(64 * 1024)
+        val chunks = 4097
+        ZipOutputStream(source.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("GAME.DAT"))
+            repeat(chunks) { zip.write(chunk) }
+            zip.closeEntry()
+        }
+        val staged = SessionBundleStaging(temporaryFolder.newFolder("large-session"))
+            .stage(source, "[autoexec]\nGAME.EXE", "session-1.jsdos")
+        ZipFile(staged).use { zip ->
+            assertEquals(chunks.toLong() * chunk.size, zip.getEntry("GAME.DAT").size)
+            assertEquals("[autoexec]\nGAME.EXE",
+                zip.getInputStream(zip.getEntry(".jsdos/dosbox.conf")).reader().readText())
         }
     }
 

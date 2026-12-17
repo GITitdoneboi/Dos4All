@@ -257,11 +257,11 @@ internal class InstalledGameInstaller(
 
 internal class SessionBundleStaging(private val directory: File) {
     fun stage(zip: ByteArray, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank? = null): File =
-        stageInput(ByteArrayInputStream(zip), dosboxConf, fileName, bank, 256L * 1024 * 1024)
+        stageInput(ByteArrayInputStream(zip), dosboxConf, fileName, bank, JsdosBundleValidator.MAX_EXPANDED_BYTES)
 
     fun stage(zip: File, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank? = null,
               isCancelled: () -> Boolean = { false }, mt32: Mt32RomStore.Pair? = null): File =
-        zip.inputStream().use { stageInput(it, dosboxConf, fileName, bank, 256L * 1024 * 1024, isCancelled, mt32) }
+        zip.inputStream().use { stageInput(it, dosboxConf, fileName, bank, JsdosBundleValidator.MAX_EXPANDED_BYTES, isCancelled, mt32) }
 
     fun readConfiguration(source: File): String =
         ZipFile(source).use { zip ->
@@ -314,7 +314,7 @@ internal class SessionBundleStaging(private val directory: File) {
 
     fun stageExisting(source: File, fileName: String, bank: SoundFontStore.Bank?, mt32: Mt32RomStore.Pair? = null): File {
         val configuration = readConfiguration(source)
-        return stageInput(source.inputStream(), configuration, fileName, bank, 2L * 1024 * 1024 * 1024, mt32 = mt32)
+        return stageInput(source.inputStream(), configuration, fileName, bank, JsdosBundleValidator.MAX_EXPANDED_BYTES, mt32 = mt32)
     }
 
     private fun stageInput(source: java.io.InputStream, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank?, maxBytes: Long,

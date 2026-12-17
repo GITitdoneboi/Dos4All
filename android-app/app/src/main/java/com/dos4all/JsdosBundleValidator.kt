@@ -6,8 +6,7 @@ import java.io.InterruptedIOException
 import java.util.zip.ZipFile
 
 internal object JsdosBundleValidator {
-    const val MAX_ARCHIVE_BYTES = 512L * 1024L * 1024L
-    private const val MAX_EXPANDED_BYTES = 2L * 1024L * 1024L * 1024L
+    const val MAX_EXPANDED_BYTES = 2L * 1024L * 1024L * 1024L
     private const val MAX_ENTRIES = 100_000
     private const val REQUIRED_CONFIG = ".jsdos/dosbox.conf"
     private val WINDOWS_DRIVE_PATH = Regex("^[A-Za-z]:")
@@ -29,10 +28,6 @@ internal object JsdosBundleValidator {
         if (!file.isFile || file.length() == 0L) {
             throw IOException("The selected file is empty or unavailable")
         }
-        if (file.length() > MAX_ARCHIVE_BYTES) {
-            throw IOException("The bundle exceeds the 512 MiB import limit")
-        }
-
         var entryCount = 0
         var declaredExpandedBytes = 0L
         var streamedExpandedBytes = 0L

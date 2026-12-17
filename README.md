@@ -90,8 +90,12 @@ browsing does not require installing a game; missing artwork shows a placeholder
 require unsupported configurations, multiple drives or scripts and are
 reported as unsupported rather than converted silently.
 Public availability is not a license.
-Downloads over 64 MiB require explicit approval; the 512 MiB download and
-256 MiB expanded game-data safety limits still apply.
+Games over 512 MiB display a **Continue / Cancel** warning rather than a
+download-size rejection, including local imports. Known sizes warn before the
+download; unknown or understated sizes warn when the transfer crosses the
+threshold. Provider restrictions, checksums, available storage, unsafe-path
+checks and the 2 GiB expanded-data safety limit still apply. Session staging
+and supported disc inspection use that same expanded-data limit.
 Internet Archive browse defaults to the Software Library: MS-DOS Games collection,
 in a seeded random page-and-tile order. Enter another collection identifier or
 `archive.org/details/` URL, or clear the field for all software collections.

@@ -3,6 +3,7 @@ package com.dos4all
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.nio.file.Files
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -66,6 +67,34 @@ class JsdosBundleImporterTest {
         }
 
         assertTrue(error.message.orEmpty().contains(".jsdos/dosbox.conf"))
+    }
+
+    @Test
+    fun oversizedImportRequiresApprovalAndDeclineLeavesNoPartialOrLibraryEntry() {
+        val directory = temporaryFolder.newFolder("approval")
+        val catalog = MemoryCatalog()
+        val importer = BundleImporter(directory, catalog)
+        val bundle = createZip(
+            ".jsdos/dosbox.conf" to "[autoexec]\n".toByteArray(),
+            "GAME.COM" to byteArrayOf(0xCD.toByte(), 0x20)
+        )
+        var warnings = 0
+        assertThrows(InterruptedIOException::class.java) {
+            importer.import(ByteArrayInputStream(bundle), "large.jsdos", warningBytes = 1) {
+                warnings++
+                false
+            }
+        }
+        assertEquals(1, warnings)
+        assertTrue(catalog.all().isEmpty())
+        assertEquals(0, directory.listFiles()!!.size)
+        val imported = importer.import(ByteArrayInputStream(bundle), "large.jsdos", warningBytes = 1) {
+            warnings++
+            true
+        }
+        assertEquals(2, warnings)
+        assertEquals(listOf(imported), catalog.all())
+        assertEquals(1, directory.listFiles()!!.size)
     }
 
     private fun createZip(vararg entries: Pair<String, ByteArray>): ByteArray {

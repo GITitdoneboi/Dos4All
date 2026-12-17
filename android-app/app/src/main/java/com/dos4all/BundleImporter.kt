@@ -3,13 +3,20 @@ package com.dos4all
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.security.MessageDigest
 
 internal class BundleImporter(
     private val bundleDirectory: File,
     private val library: LocalGameCatalog
 ) {
-    fun import(input: InputStream, displayName: String): LocalGame {
+    fun import(
+        input: InputStream,
+        displayName: String,
+        warningBytes: Long = HostedArchiveLoader.WARNING_BYTES,
+        approveLargeImport: (HostedArchiveLoader.LargeDownloadWarning) -> Boolean = { false }
+    ): LocalGame {
+        require(warningBytes >= 0)
         if (!bundleDirectory.exists() && !bundleDirectory.mkdirs()) {
             throw IOException("Could not create the local bundle directory")
         }
@@ -17,18 +24,22 @@ internal class BundleImporter(
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L
+            var approved = false
             input.use { source ->
                 temporary.outputStream().buffered().use { target ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
                         val read = source.read(buffer)
                         if (read < 0) break
-                        total += read
-                        if (total > JsdosBundleValidator.MAX_ARCHIVE_BYTES) {
-                            throw IOException("The bundle exceeds the 512 MiB import limit")
+                        if (!approved && read > warningBytes - total) {
+                            if (!approveLargeImport(HostedArchiveLoader.LargeDownloadWarning(null, total))) {
+                                throw InterruptedIOException("The large import was declined")
+                            }
+                            approved = true
                         }
                         digest.update(buffer, 0, read)
                         target.write(buffer, 0, read)
+                        total += read
                     }
                 }
             }

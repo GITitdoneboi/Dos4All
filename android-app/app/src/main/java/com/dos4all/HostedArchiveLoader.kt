@@ -25,14 +25,12 @@ internal class HostedArchiveLoader(
         allowedRedirect: ((URL) -> Boolean)? = null,
         expectedBytes: Long? = null,
         warningBytes: Long = WARNING_BYTES,
-        maxBytes: Long = JsdosBundleValidator.MAX_ARCHIVE_BYTES,
         approveLargeDownload: (LargeDownloadWarning) -> Boolean,
         onProgress: (loaded: Long, total: Long) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false }
     ): File {
-        require(warningBytes >= 0 && maxBytes > warningBytes && maxBytes <= JsdosBundleValidator.MAX_ARCHIVE_BYTES)
+        require(warningBytes >= 0)
         if (expectedBytes != null && expectedBytes <= 0) throw IOException("The expected archive size is invalid")
-        if (expectedBytes != null && expectedBytes > maxBytes) throw IOException("The online archive exceeds the 512 MiB safety limit")
         var current = URL(url)
         if (allowedRedirect != null && !allowedRedirect(current)) throw IOException("Provider URL is not allowed")
         var redirects = 0
@@ -75,7 +73,6 @@ internal class HostedArchiveLoader(
                 }
                 if (status !in 200..299) throw IOException("Provider returned HTTP $status")
                 val declared = connection.contentLengthLong.takeIf { it >= 0 }
-                if (declared != null && declared > maxBytes) throw IOException("The online archive exceeds the 512 MiB safety limit")
                 if (declared != null && declared > warningBytes) approve(declared, 0)
                 val temporary = File.createTempFile("hosted-download-", ".part", cacheDir)
                 try {
@@ -90,7 +87,6 @@ internal class HostedArchiveLoader(
                                 val count = input.read(buffer)
                                 if (count < 0) break
                                 if (count == 0) continue
-                                if (count > maxBytes - loaded) throw IOException("The online archive exceeds the 512 MiB safety limit")
                                 if (loaded + count > warningBytes) approve(declared ?: expectedBytes, loaded)
                                 output.write(buffer, 0, count)
                                 loaded += count
@@ -184,7 +180,7 @@ internal class HostedArchiveLoader(
     }
 
     companion object {
-        const val WARNING_BYTES = 64L * 1024 * 1024
+        const val WARNING_BYTES = 512L * 1024 * 1024
         private const val MAX_BYTES = 64 * 1024 * 1024
     }
 }

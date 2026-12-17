@@ -209,7 +209,7 @@ class ExoDosProviderTest {
         assertTrue(entry.id.startsWith("exodos:"))
         assertNull(entry.unavailable)
         assertTrue(index.entries.single { it.title == "Locked" }.unavailable!!.contains("restricted"))
-        assertTrue(index.entries.single { it.title == "Huge" }.unavailable!!.contains("512 MiB"))
+        assertNull(index.entries.single { it.title == "Huge" }.unavailable)
         assertNull(index.entries.single { it.title == "Large" }.unavailable)
         assertNull(index.entries.single { it.title == "Unknown" }.unavailable)
         assertTrue(index.entries.single { it.title == "Empty" }.unavailable!!.contains("empty"))

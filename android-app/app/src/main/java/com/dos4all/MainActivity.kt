@@ -1377,11 +1377,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         isCancelled: () -> Boolean
     ): Boolean {
         val size = warning.expectedBytes?.let(::formatBytes) ?: "unknown"
-        val message = "This download exceeds 64 MiB (reported size: $size; " +
-            "downloaded so far: ${formatBytes(warning.downloadedBytes)}). " +
-            "It may use significant storage and data. Downloads above 512 MiB and archives " +
-            "expanding beyond 256 MiB cannot be used. Continue?"
-        return approveWorkerAction("Large download: $title", message, "Download", isCancelled)
+        val message = "This game exceeds 512 MB. Do you want to continue?\n\n" +
+            "Reported size: $size; copied so far: ${formatBytes(warning.downloadedBytes)}. " +
+            "It may use significant storage, data and memory. Available storage, integrity and " +
+            "archive safety checks still apply."
+        return approveWorkerAction("Large game: $title", message, "Continue", isCancelled)
     }
 
     private fun approveBuiltInAudio(title: String, isCancelled: () -> Boolean): Boolean {
@@ -1479,7 +1479,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val omitted = if (choice.omitted == 0) "" else {
             val noun = if (choice.omitted == 1) "file was" else "files were"
             val pronoun = if (choice.omitted == 1) "it is" else "they are"
-            " ${choice.omitted} other ZIP $noun omitted because $pronoun restricted, missing a checksum, or above the 512 MiB safety limit."
+            " ${choice.omitted} other ZIP $noun omitted because $pronoun restricted or missing a checksum."
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2659,7 +2659,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val title = displayName(uri)
                 val input = contentResolver.openInputStream(uri)
                     ?: throw IllegalStateException("Could not open the selected file")
-                BundleImporter(bundleDirectory, library).import(input, title)
+                BundleImporter(bundleDirectory, library).import(input, title) { warning ->
+                    approveLargeDownload(title, warning) { activityDestroyed }
+                }
                 runOnUiThread {
                     importMessage?.text = "Bundle imported and ready to play."
                     refreshLibrary()

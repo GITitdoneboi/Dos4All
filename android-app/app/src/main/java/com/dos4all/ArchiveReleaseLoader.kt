@@ -24,7 +24,7 @@ internal class ArchiveReleaseLoader(
         val directory = File(cacheDir, "internet-archive")
         if (!directory.exists() && !directory.mkdirs()) throw IOException("Could not create the Internet Archive cache")
         val cache = File(directory, "${release.sha1}.zip")
-        if (cache.isFile && cache.length() in 1..JsdosBundleValidator.MAX_ARCHIVE_BYTES &&
+        if (cache.isFile && cache.length() > 0 &&
             (release.sizeBytes == null || cache.length() == release.sizeBytes) &&
             digest(cache, isCancelled) == release.sha1
         ) {

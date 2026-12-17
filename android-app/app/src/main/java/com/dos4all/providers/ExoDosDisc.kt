@@ -1,5 +1,6 @@
 package com.dos4all.providers
 
+import com.dos4all.JsdosBundleValidator
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -48,7 +49,7 @@ internal data class ExoDosDisc(
             } else if (!source.name.endsWith(".iso", true)) {
                 unsupported("expected a CUE or ISO image")
             }
-            if (image.size !in 1..(256L * 1024 * 1024)) unsupported("image exceeds the expanded-data limit")
+            if (image.size !in 1..JsdosBundleValidator.MAX_EXPANDED_BYTES) unsupported("image exceeds the expanded-data limit")
             val temporary = File.createTempFile("dos4all-disc-", ".img")
             try {
                 zip.getInputStream(image).use { input ->

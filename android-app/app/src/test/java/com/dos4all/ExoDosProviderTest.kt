@@ -980,6 +980,8 @@ class ExoDosProviderTest {
             [gus]
             gus=true
             ultradir=C:\ULTRASND
+            [imfc]
+            imfc=true
             [speaker]
             pcspeaker=discrete
             tandy=off

@@ -392,7 +392,15 @@ internal object ExoDosConfig {
                     stagingCompatibility = true
                     continue
                 }
-                "imfc.imfc" -> value == "false"
+                "imfc.imfc" -> {
+                    if (value == "false") true
+                    else if (value == "true" && approveMcbCompatibility()) {
+                        stagingCompatibility = true
+                        continue
+                    } else {
+                        unsupported("imfc.imfc=$value requires Staging IBM Music Feature Card compatibility; the pinned core has no IMFC emulation")
+                    }
+                }
                 "innovation.sidmodel" -> value == "none"
                 "reelmagic.reelmagic" -> value == "off"
                 "reelmagic.reelmagic_key", "reelmagic.reelmagic_fcode" -> {

@@ -277,6 +277,100 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun preservesDosFileRedirectionAcrossProgramsHelpersAndMenus() {
+        val programs = listOf(
+            "RUN.EXE DATA /s >tmp.txt",
+            "RUN.EXE>>.\\LOG.TXT",
+            "RUN.EXE <INPUT.DAT >LOGS\\OUT.TXT",
+            "RUN.EXE >LOGS\\OUT.TXT <INPUT.DAT",
+            "RUN.EXE >NUL:",
+            "RUN.EXE <nul >con",
+            "RUN.EXE %1 >LOG.TXT",
+            "RUN.EXE >FIRST.TXT >LAST.TXT",
+            "RUN.EXE <MISSING.DAT <INPUT.DAT",
+            "echo \"literal > character\"\nRUN.EXE",
+            "echo Started>TRACE.LOG\nRUN.EXE <TRACE.LOG",
+            "echo Started>\\GAME\\TRACE.LOG\nRUN.EXE <.\\TRACE.LOG",
+            "pause >NUL\nRUN.EXE",
+            "choice /C:12 /N\nif errorlevel 2 goto other\necho One>TRACE.LOG\ngoto ready\n" +
+                ":other\necho Two>>TRACE.LOG\n:ready\nRUN.EXE <TRACE.LOG"
+        )
+        for (batch in programs) {
+            val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic",
+                "GAME/INPUT.DAT" to "synthetic input", "GAME/LOGS/KEEP.DAT" to "synthetic")
+            try {
+                ZipFile(game).use { input ->
+                    val translated = ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@START"), input)
+                    assertTrue(batch, translated.contains("cd \\GAME\nSTART"))
+                    assertEquals(batch, input.getInputStream(input.getEntry("GAME/START.BAT")).reader().readText())
+                }
+            } finally { game.delete() }
+        }
+    }
+
+    @Test fun directoryDisplayDoesNotBecomeAProgramOrRejectTheFollowingCall() {
+        for (command in listOf("cd", "CD", "chdir", "CHDIR")) {
+            val batch = "$command\nRUN.EXE\nexit"
+            val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic")
+            try {
+                ZipFile(game).use { input ->
+                    val source = config.replace("c:\n", "c:\n$command\n").replace("@RUN", "@call START")
+                    val translated = ExoDosProvider.translateConfig("GAME", source, input)
+                    assertTrue(command, translated.contains("cd \\GAME\ncall START\nexit"))
+                    assertEquals(batch, input.getInputStream(input.getEntry("GAME/START.BAT")).reader().readText())
+                }
+            } finally { game.delete() }
+        }
+    }
+
+    @Test fun normalizesLiteralDirectorySyntaxBeforeResolvingTheConfiguredProgram() {
+        val game = zip("GAME/RUN.EXE" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                for (command in listOf("cd .\\GAME", "CD\\GAME", "CHDIR GAME", "cd GAME\\..\\GAME")) {
+                    val translated = ExoDosProvider.translateConfig("GAME", config.replace("cd GAME", command), input)
+                    assertTrue(command, translated.contains("cd \\GAME\nRUN\nexit"))
+                }
+            }
+        } finally { game.delete() }
+    }
+
+    @Test fun redirectedMenusStillRequireSafePathsDefiniteInputAndRealExecutables() {
+        val programs = listOf(
+            "RUN.EXE >",
+            "RUN.EXE >>>OUT.TXT",
+            "RUN.EXE >ONE.TXT>TWO.TXT",
+            "RUN.EXE >\"SPACE NAME.TXT\"",
+            "RUN.EXE >..\\OUT.TXT",
+            "RUN.EXE >C:\\OUT.TXT",
+            "RUN.EXE >%TEMP%\\OUT.TXT",
+            "RUN.EXE >*.TXT",
+            "RUN.EXE >MISSING\\OUT.TXT",
+            "RUN.EXE >LOGS",
+            "RUN.EXE <MISSING.DAT",
+            "RUN.EXE >RUN.EXE",
+            "RUN.EXE >NEW.BAT",
+            "RUN.EXE 2>ERROR.TXT",
+            "RUN.EXE >OUT.TXT & del SAVE.DAT",
+            "RUN.EXE >OUT.TXT | OTHER",
+            "RUN.EXE >OUT.TXT^more",
+            "MISSING.EXE >OUT.TXT",
+            "echo \"unterminated\nRUN.EXE",
+            "choice /C:12 /N\nif errorlevel 2 goto ready\necho One>TRACE.LOG\n:ready\nRUN.EXE <TRACE.LOG"
+        )
+        for (batch in programs) {
+            val game = zip("GAME/START.BAT" to batch, "GAME/RUN.EXE" to "synthetic",
+                "GAME/LOGS/KEEP.DAT" to "synthetic")
+            try {
+                ZipFile(game).use { input ->
+                    assertThrows(batch, IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME", config.replace("@RUN", "@START"), input)
+                    }
+                }
+            } finally { game.delete() }
+        }
+    }
+
     @Test fun indexesOnlyRootGameArchivesAndRetainsIdentityAndRestrictions() {
         val index = ExoDosProvider.parseIndex(metadata(
             """$gameFile,
@@ -1689,8 +1783,8 @@ class ExoDosProviderTest {
             }
         } finally { game.delete() }
         for (command in listOf("IB.COM %PATH%", "IB.COM %1%2", "IB.COM %*", "IB.COM %0",
-            "IB.COM %1 & del SAVE.DAT", "IB.COM %1 > SAVE.DAT", "IB.COM /Sound_Blaster|other",
-            "OTHER.BAT %1", "IB.COM %1 /../OTHER", "pause > SAVE.DAT")) {
+            "IB.COM %1 & del SAVE.DAT", "IB.COM %1 > ..\\SAVE.DAT", "IB.COM /Sound_Blaster|other",
+            "OTHER.BAT %1", "IB.COM %1 /../OTHER", "pause > ..\\SAVE.DAT")) {
             val unsafe = zip("GAME/INTRO.BAT" to command, "GAME/IB.COM" to "synthetic")
             try {
                 ZipFile(unsafe).use { input ->

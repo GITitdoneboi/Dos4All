@@ -20,6 +20,7 @@ internal object ExoDosConfig {
     private val imageFilename = Regex("[A-Za-z0-9_+\\$~ .-]{1,251}\\.(?:cue|iso)", RegexOption.IGNORE_CASE)
     private val batchSwitch = Regex("/[A-Za-z0-9_+\\$~-]{1,64}")
     private val positionalArgument = Regex("%[1-9]")
+    private val directoryCommand = Regex("^(?:cd|chdir)(?:\\s+(.*)|([.\\\\/].*))?$", RegexOption.IGNORE_CASE)
     private val call = Regex("^call\\s+([A-Za-z0-9_+\\$~-]{1,8}(?:\\.(?:bat|exe|com))?)$", RegexOption.IGNORE_CASE)
     private val machines = setOf("svga_s3", "cga", "tandy", "pcjr", "ega", "hercules",
         "svga_et3000", "svga_et4000", "svga_paradise", "vesa_nolfb", "vesa_oldvbe", "vgaonly")
@@ -441,9 +442,10 @@ internal object ExoDosConfig {
             val mountedPath = mount.matchEntire(command)
             val imagePath = imageMount.matchEntire(command)
             val directoryPath = directoryMount.matchEntire(command)
+            val requestedDirectory = directoryArgument(command)
             when {
                 program == null && lower in setOf("cls", "echo off", "echo.") -> Unit
-                !mounted && lower == "cd .." -> Unit
+                !mounted && requestedDirectory == ".." -> Unit
                 !mounted && mountedPath != null -> {
                     mountedDirectory = mountedPath.groupValues[1]
                     if (mountedDirectory.isNotEmpty() && !mountedDirectory.equals(directory, ignoreCase = true)) {
@@ -475,15 +477,13 @@ internal object ExoDosConfig {
                 }
                 lower == "cls" || lower == "echo off" || lower == "echo." ||
                     lower.startsWith("echo ") || lower == "pause" ||
+                    requestedDirectory == "" ||
                     Regex("^set\\s+[A-Za-z_][A-Za-z0-9_]*=[^%&|<>^]*$", RegexOption.IGNORE_CASE).matches(command) ->
                     Unit
                 !drive -> unsupported("startup command $command")
-                program == null && lower.startsWith("cd ") -> {
-                    val path = command.substring(3).trim().replace('\\', '/')
-                    if (path.isEmpty() || path.split('/').any { !name.matches(it) }) {
-                        unsupported("working directory $path")
-                    }
-                    workingDirectory = listOf(workingDirectory, path).filter(String::isNotEmpty).joinToString("/")
+                program == null && requestedDirectory != null -> {
+                    workingDirectory = normalizedDirectory(workingDirectory, requestedDirectory)
+                        ?: unsupported("working directory $requestedDirectory")
                 }
                 program != null && lower == "exit" && !exited -> exited = true
                 program == null && (call.matches(command) || name.matches(command)) -> {
@@ -577,6 +577,23 @@ internal object ExoDosConfig {
         }
     }
 
+    private fun directoryArgument(command: String): String? =
+        directoryCommand.matchEntire(command)?.let { it.groupValues[1].ifEmpty { it.groupValues[2] }.trim() }
+
+    private fun normalizedDirectory(current: String, requested: String): String? {
+        val path = requested.replace('\\', '/')
+        val parts = if (path == "/") emptyList() else path.trimStart('/').split('/')
+        if (parts.any { it != "." && it != ".." && !name.matches(it) }) return null
+        val resolved = if (path.startsWith('/')) mutableListOf() else
+            current.split('/').filter(String::isNotEmpty).toMutableList()
+        for (part in parts) when (part) {
+            "." -> Unit
+            ".." -> if (resolved.isNotEmpty()) resolved.removeAt(resolved.lastIndex)
+            else -> resolved += part
+        }
+        return resolved.joinToString("/")
+    }
+
     private fun executableCandidates(directory: String, program: String): List<String> {
         val base = listOf(directory, program).filter(String::isNotEmpty).joinToString("/").lowercase()
         return if ('.' in program) {
@@ -586,6 +603,72 @@ internal object ExoDosConfig {
 
     private fun validateBatch(text: String, directory: String, paths: Set<String>, directories: Set<String>) {
         fun unsupported(reason: String): Nothing = throw IOException("Unsupported eXoDOS batch: $reason")
+        data class Redirection(val input: Boolean, val target: String)
+        data class Command(val text: String, val redirects: List<Redirection>)
+        data class State(val variables: Set<String>, val files: Set<String>)
+
+        fun parseCommand(source: String): Command {
+            val command = StringBuilder()
+            val redirects = linkedMapOf<Boolean, Redirection>()
+            var quoted = false
+            var position = 0
+            while (position < source.length) {
+                val character = source[position++]
+                if (character in "&|^" || character.code < 32) unsupported("unsafe command")
+                if (character == '"') quoted = !quoted
+                if (quoted || character !in "<>") {
+                    command.append(character)
+                    continue
+                }
+                if (command.lastOrNull()?.isDigit() == true &&
+                    Regex("(?:^|\\s)[0-9]+$").containsMatchIn(command)) {
+                    unsupported("numbered stream redirection is not supported by this DOS shell")
+                }
+                val input = character == '<'
+                if (!input && source.getOrNull(position) == '>') position++
+                while (source.getOrNull(position) == ' ') position++
+                val start = position
+                val boundaries = if (input) " >|" else " <|"
+                while (position < source.length && source[position] !in boundaries) position++
+                val target = source.substring(start, position)
+                if (target.isEmpty()) unsupported("redirection requires a literal file")
+                if (!target.equals("nul:", true) && !target.equals("con:", true) &&
+                    (target.length > 128 || target.any { it in ":\"%*?&^<>" })) {
+                    unsupported("unsafe redirection target '$target'")
+                }
+                // DOSBox keeps the final input and output target, rather than chaining streams.
+                redirects[input] = Redirection(input, target)
+            }
+            if (quoted) unsupported("unterminated quote")
+            val line = command.toString().trim().let {
+                val path = directoryArgument(it)
+                if (path == null) it else if (path.isEmpty()) "cd" else "cd $path"
+            }
+            if (redirects.isNotEmpty() && (line.isEmpty() || line.startsWith(':'))) {
+                unsupported("redirection requires a command")
+            }
+            return Command(line, redirects.values.toList())
+        }
+
+        fun redirectionPath(current: String, redirect: Redirection): String? {
+            val target = redirect.target.replace('\\', '/').lowercase()
+            if (target in setOf("nul", "nul:", "con", "con:")) return null
+            val parts = target.trimStart('/').split('/')
+            if (parts.any { it != "." && !name.matches(it) } || parts.last() == ".") {
+                unsupported("unsafe redirection path '${redirect.target}'")
+            }
+            val relative = parts.filterNot { it == "." }.joinToString("/")
+            val resolved = if (target.startsWith('/')) relative else
+                listOf(current, relative).filter(String::isNotEmpty).joinToString("/")
+            val parent = resolved.substringBeforeLast('/', "")
+            if (parent !in directories) unsupported("redirection directory '$parent' is missing")
+            if (resolved in directories) unsupported("redirection target '$resolved' is a directory")
+            if (!redirect.input && resolved.substringAfterLast('.') in setOf("exe", "com", "bat")) {
+                unsupported("redirection cannot generate or overwrite executable files")
+            }
+            return resolved
+        }
+
         val labels = mutableMapOf<String, Int>()
         val targets = mutableSetOf<String>()
         var executableCount = 0
@@ -616,12 +699,12 @@ internal object ExoDosConfig {
             "^config(?:\\.com)?\\s+-set\\s+\"(?:sbtype|sblaster\\.sbtype)=(?:none|sb1|sb2|sbpro1|sbpro2|sb16|gb)\"$",
             RegexOption.IGNORE_CASE
         )
-        val lines = text.trimEnd('\u001a').lineSequence().map { raw ->
+        val parsed = text.trimEnd('\u001a').lineSequence().map { raw ->
             if (raw.any { it.code < 32 && it != '\t' }) unsupported("unsafe control character")
-            val line = raw.trim().removePrefix("@").trim().let {
-                if (it.equals("cd..", true)) "cd .." else it
-            }
-            if (line.any { it in "&|<>^" || it.code < 32 }) unsupported("unsafe command")
+            parseCommand(raw.trim().removePrefix("@").trim())
+        }.filter { it.text.isNotEmpty() }.toList()
+        val lines = parsed.map { it.text }
+        lines.forEach { line ->
             if ('%' in line && !booleanCondition.matches(line)) {
                 val tokens = line.split(Regex("\\s+"))
                 val executable = tokens.first()
@@ -631,8 +714,7 @@ internal object ExoDosConfig {
                     unsupported("unsafe parameter expansion")
                 }
             }
-            line
-        }.filter(String::isNotEmpty).toList()
+        }
         val booleanVariables = lines.mapNotNull {
             booleanCondition.matchEntire(it)?.groupValues?.get(1)?.lowercase()
         }.toSet()
@@ -658,54 +740,60 @@ internal object ExoDosConfig {
         if (!labels.keys.containsAll(targets)) unsupported("missing label: ${(targets - labels.keys).joinToString()}")
 
         fun changeDirectory(current: String, requested: String): String {
-            val path = requested.replace('\\', '/')
-            val components = if (path == "/") emptyList() else path.trimStart('/').split('/')
-            if (components.any { it != "." && it != ".." && !name.matches(it) }) {
-                unsupported("working directory $requested")
-            }
-            val resolved = if (path.startsWith('/')) mutableListOf<String>() else
-                current.split('/').filter(String::isNotEmpty).toMutableList()
-            for (component in components) when (component) {
-                "." -> Unit
-                ".." -> if (resolved.isNotEmpty()) resolved.removeAt(resolved.lastIndex)
-                else -> resolved += component.lowercase()
-            }
+            val resolved = normalizedDirectory(current, requested)?.lowercase()
+                ?: unsupported("working directory $requested")
             // DOS leaves the current directory unchanged when CD fails.
-            return resolved.joinToString("/").takeIf { it in directories } ?: current
+            return resolved.takeIf { it in directories } ?: current
         }
 
-        val incoming = List(lines.size) { mutableMapOf<String, Set<String>>() }
+        val incoming = List(lines.size) { mutableMapOf<String, State>() }
         val pending = java.util.ArrayDeque<Pair<Int, String>>()
         var states = 0
-        fun visit(position: Int, current: String, initialized: Set<String>) {
+        fun visit(position: Int, current: String, state: State) {
             if (position !in lines.indices) return
             val previous = incoming[position][current]
-            val definite = previous?.intersect(initialized) ?: initialized
+            val definite = if (previous == null) state else State(
+                previous.variables.intersect(state.variables), previous.files.intersect(state.files)
+            )
             if (previous == definite) return
             incoming[position][current] = definite
             if (++states > 8192) unsupported("batch control flow exceeds the analysis limit")
             pending.add(position to current)
         }
-        visit(0, directory.lowercase(), emptySet())
+        visit(0, directory.lowercase(), State(emptySet(), emptySet()))
         while (pending.isNotEmpty()) {
             val (position, current) = pending.removeFirst()
             val line = lines[position]
-            val initialized = incoming[position].getValue(current)
+            val state = incoming[position].getValue(current)
             val assigned = assignment.matchEntire(line)?.groupValues?.get(1)?.lowercase()
                 ?.takeIf { it in booleanVariables }
-            val nextInitialized = if (assigned == null) initialized else initialized + assigned
+            val created = parsed[position].redirects.filterNot { it.input }
+                .mapNotNull { redirectionPath(current, it) }
+            val nextState = State(
+                if (assigned == null) state.variables else state.variables + assigned,
+                state.files + created
+            )
             val arguments = line.split(Regex("\\s+"))
             val nextDirectory = if (arguments.first().equals("cd", true) && arguments.size == 2)
                 changeDirectory(current, arguments[1]) else current
             val target = branchTarget(line)
             if (target != null) {
-                visit(labels.getValue(target.lowercase()), nextDirectory, nextInitialized)
+                visit(labels.getValue(target.lowercase()), nextDirectory, nextState)
                 if (line.startsWith("goto ", true)) continue
             }
-            if (!line.equals("exit", true)) visit(position + 1, nextDirectory, nextInitialized)
+            if (!line.equals("exit", true)) visit(position + 1, nextDirectory, nextState)
         }
         for ((position, line) in lines.withIndex()) {
             val currentDirectories = incoming[position].keys.ifEmpty { setOf(directory.lowercase()) }
+            for (current in currentDirectories) {
+                for (redirect in parsed[position].redirects) {
+                    val target = redirectionPath(current, redirect) ?: continue
+                    if (redirect.input && target !in paths &&
+                        target !in incoming[position][current]?.files.orEmpty()) {
+                        unsupported("input redirection file '$target' is missing")
+                    }
+                }
+            }
             // Failed relative CDs can revisit a menu; successful executable resolutions must still agree.
             fun resolveExecutables(program: String): List<String> = currentDirectories.mapNotNull {
                 executableCandidates(it, program).firstOrNull(paths::contains)
@@ -721,7 +809,7 @@ internal object ExoDosConfig {
                 branch != null -> targets += branch.groupValues[1].lowercase()
                 booleanMatch != null -> {
                     val variable = booleanMatch.groupValues[1].lowercase()
-                    if (incoming[position].isEmpty() || incoming[position].values.any { variable !in it }) {
+                    if (incoming[position].isEmpty() || incoming[position].values.any { variable !in it.variables }) {
                         unsupported("conditional variable '$variable' is not initialized on every path")
                     }
                 }
@@ -769,8 +857,8 @@ internal object ExoDosConfig {
                     }
                     hasSafeBatchAction = true
                 }
-                executable.equals("cd", true) && arguments.size == 2 -> {
-                    currentDirectories.forEach { changeDirectory(it, arguments[1]) }
+                executable.equals("cd", true) && arguments.size in 1..2 -> {
+                    if (arguments.size == 2) currentDirectories.forEach { changeDirectory(it, arguments[1]) }
                 }
                 name.matches(executable) && arguments.drop(1).all {
                     name.matches(it) || batchSwitch.matches(it) || positionalArgument.matches(it)

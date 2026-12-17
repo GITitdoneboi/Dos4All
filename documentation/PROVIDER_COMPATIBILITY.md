@@ -29,8 +29,15 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   executable helpers follow the pinned DOS shell's current-directory
   `.COM`, `.EXE`, `.BAT` search order; provided `.COM` and `.EXE` files
   are not ambiguous. Nested batches remain unsupported. Batch executables may
-  have literal DOS-name arguments, but not shell operators, environment
-  expansion, traversal or missing external helpers.
+  have literal DOS-name arguments. Shared command parsing accepts DOS input,
+  output and append redirection (`<`, `>`, `>>`), including compact forms such
+  as `/s>tmp.txt`, relative/rooted bundle paths and `NUL`/`CON` devices.
+  The original batch retains the redirection; it is not stripped at runtime.
+  Input must exist in the archive or have been created by redirection on every
+  incoming path. Output directories must exist. Command chaining, pipes,
+  numbered streams, quoted redirection filenames, executable generation,
+  environment-expanded filenames, traversal and missing helpers remain
+  explicit errors. These checks are provider-wide, not title exceptions.
 - Validated batches may retain `CONFIG -set "tandy=on"`, `off` or `auto`,
   including the explicit `CONFIG.COM` form and mixed-case native values.
   The native builtin executes inside the original branch; the importer does
@@ -46,9 +53,26 @@ Carnage ZIP was downloaded for the owner's requested local-player test.
   keep precedence. The unavailable original utility's other options or
   semantics are not claimed. Literal batch `CD` follows archive directories;
   a nonexistent directory leaves the working directory unchanged, as in DOS.
-  Directory-changing flows with nonterminal branches remain explicit errors.
+  Bounded control-flow analysis follows directory-changing menu branches and
+  literal TRUE/FALSE variables initialized on every incoming path.
+  Bare `CD`/`CHDIR` displays the current directory and is not an executable.
+  It does not consume the configured startup slot before `CALL`; directory
+  arguments use the same command recognizer in autoexec and batch validation.
+  Literal directory paths normalize `.`/`..`, rooted paths and compact
+  `CD\directory` syntax inside the virtual bundle.
   The cached Adult Film Cameraman startup was verified without changing its
   batch, but gameplay was not tested. See the [INT 33h interface reference](https://www.ctyme.com/intr/rb-5956.htm).
+- Shared redirection/directory regressions were checked against six original
+  cached menus: Tolkien II, Police Quest II, Highway Patrol II, Elvira I,
+  ElfLand and Word Rescue. All six pass batch validation. Word Rescue's
+  original config also translates with its original menu and a synthetic
+  archive path inventory; no game executables were run by this audit.
+  A separate headless run of the packaged native DOSBox worker verified
+  synthetic COM stdout, append, stdin, `NUL`, quoted literal `>` and bare
+  directory commands. These are importer/runtime checks, not physical-device
+  gameplay evidence. Fourteen of the 7,666 primary configs in the metadata
+  snapshot contain bare directory-display commands; this is exposure, not
+  fourteen confirmed playable games.
 - Additional eXoDOS settings preserve native CGA/EGA/Tandy/PCjr and supported
   SVGA modes, CPU cycle-step values, XMS/EMS/UMB booleans and Sound Blaster
   IRQs. Native Sound Blaster types, I/O bases, DMA channels, mixer enable

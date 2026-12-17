@@ -88,6 +88,13 @@ validated without removing their startup commands. Conditional variables must
 be initialized to literal TRUE/FALSE values on every path; arbitrary environment
 expansion remains unsupported. Transferring saves from another game still
 requires those files in the original script's expected location.
+DOS batch file redirection is supported across eXoDOS games, including Elvira's
+`>tmp.txt` launch commands, append/input redirection and `NUL` output. Original
+scripts are preserved; unsafe paths, missing input files, unsupported shell
+operators and executable-file generation remain explicit errors.
+Directory-display commands (`CD`/`CHDIR`) no longer consume the startup program
+slot, fixing Word Rescue's rejected `call run` sequence. Literal directory
+changes share normalization across autoexec and batch validation.
 Selected tabs/filters and keyboard/controller focus have distinct highlights.
 **History**, above the catalogue controls, lists the 10 most recently launched
 distinct games, newest first. Local, installed and online provider launches

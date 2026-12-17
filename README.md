@@ -24,8 +24,13 @@ SF2 can use that bank without overriding their configuration. Local cards
 keep **Play** prominent; **Manage** contains favorites and removal (which keeps
 saves). The pause menu also offers **Add/Remove favorite** and **Save to library**,
 shows the current offline-install state, and saves an online game's already-loaded
-bundle without downloading it again. It groups library/progress and performance
-settings separately, with bounded scrolling for small landscape screens.
+bundle without downloading it again. One compact panel contains progress,
+library actions, CPU speed and gamepad mappings. **Close game** saves pending
+DOS-file changes before returning to the library; a save failure keeps the
+game open. This does not save the emulator's running state.
+Touch reveals a single number/function-key strip and a separate Y/N/A-G column,
+reserving game-display space for both. **Controls** and the emulator keyboard
+icon use the same six-row keyboard without overlapping control layers.
 In menus, D-pad/stick up/down moves focus, left/right changes a selected value,
 A confirms and B returns; touch and keyboard navigation remain available.
 Online game launch dialogs initially focus **Play**; B activates the focused

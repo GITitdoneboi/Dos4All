@@ -44,6 +44,7 @@ body {
 
 #game-title {
   flex: 1 1 100px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -60,6 +61,9 @@ body {
 #player-container {
   position: relative;
   overflow: hidden;
+  --tap-bottom: 62px;
+  --tap-right: 62px;
+  --keyboard-height: min(65%, 300px);
 }
 
 body.overlay-idle #player-toolbar,
@@ -81,15 +85,14 @@ body.overlay-idle #player .emulator-control-select {
 #dos4all-tap-shortcuts {
   position: absolute;
   left: 8px;
-  right: 72px;
+  right: calc(var(--tap-right) + 8px);
   bottom: 8px;
   z-index: 45;
-  height: 54px;
+  height: calc(var(--tap-bottom) - 16px);
   display: grid;
   grid-template-columns: repeat(22, minmax(0, 1fr));
   gap: 2px;
   padding: 2px;
-  overflow-x: auto;
   border: 1px solid rgb(117 214 193 / 35%);
   border-radius: 12px;
   background: rgb(17 21 28 / 94%);
@@ -107,8 +110,8 @@ body.overlay-idle #dos4all-tap-shortcuts {
 
 #dos4all-tap-shortcuts .touch-key {
   min-width: 0;
-  min-height: 44px;
-  max-height: 44px;
+  min-height: 0;
+  height: 100%;
   border-radius: 8px;
   font-size: 10px;
   padding: 2px;
@@ -117,10 +120,10 @@ body.overlay-idle #dos4all-tap-shortcuts {
 #dos4all-tap-right {
   position: absolute;
   right: 8px;
-  top: 64px;
-  bottom: 66px;
+  top: 8px;
+  bottom: var(--tap-bottom);
   z-index: 46;
-  width: 54px;
+  width: calc(var(--tap-right) - 8px);
   display: grid;
   grid-template-columns: 1fr;
   grid-template-rows: repeat(9, minmax(0, 1fr));
@@ -142,18 +145,38 @@ body.overlay-idle #dos4all-tap-right {
 }
 
 #dos4all-tap-right .touch-key {
-  width: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  max-height: 44px;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   border-radius: 8px;
   font-size: 12px;
   padding: 2px;
+  line-height: 1;
+}
+
+@media (max-height: 400px) {
+  #dos4all-tap-right { gap: 2px; padding: 2px; }
+  #dos4all-tap-right .touch-key { padding: 0; font-size: 10px; }
 }
 
 body.touch-controls-visible #player {
-  height: calc(100% - 66px) !important;
-  margin-bottom: 66px !important;
+  height: calc(100% - var(--tap-bottom));
+  width: calc(100% - var(--tap-right));
+}
+
+body.touch-controls-visible.keyboard-open #player {
+  height: calc(100% - var(--keyboard-height) - 16px);
+  width: 100%;
+}
+
+body.keyboard-open #dos4all-tap-shortcuts,
+body.keyboard-open #dos4all-tap-right,
+body.keyboard-open #player .emulator-button-touch-zone,
+body.keyboard-open #player .emulator-button-control,
+body.keyboard-open #player .emulator-control-select,
+body.keyboard-fallback #player .soft-keyboard {
+  display: none !important;
 }
 
 #speed-notice:not([hidden]) {
@@ -178,13 +201,16 @@ body.touch-controls-visible #player {
 
 #touch-fallback {
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  align-items: stretch;
-  justify-content: flex-end;
-  padding: 0;
-  pointer-events: none;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  height: var(--keyboard-height);
+  z-index: 45;
+  padding: 6px;
+  background: #11151c;
+  border: 1px solid rgb(117 214 193 / 35%);
+  border-radius: 12px;
+  pointer-events: auto;
   touch-action: none;
 }
 
@@ -202,28 +228,6 @@ body.touch-controls-visible #player {
 
 #direct-touch[hidden] {
   display: none;
-}
-
-.touch-cluster {
-  display: grid;
-  gap: 7px;
-  pointer-events: auto;
-  touch-action: none;
-}
-
-#touch-dpad {
-  position: absolute;
-  left: 12px;
-  bottom: 188px;
-  grid-template: repeat(3, 44px) / repeat(3, 44px);
-}
-
-#touch-actions {
-  position: absolute;
-  right: 12px;
-  bottom: 188px;
-  grid-template: repeat(2, 44px) / repeat(2, 52px);
-  align-items: end;
 }
 
 .touch-key {
@@ -246,136 +250,47 @@ body.touch-controls-visible #player {
   color: #0b1718;
 }
 
-.touch-keyboard {
-  position: absolute;
-  left: 160px;
-  right: 160px;
-  bottom: 188px;
-  display: grid;
-  gap: 5px;
-  pointer-events: auto;
-  touch-action: none;
-}
-
-.touch-keyboard-row {
-  display: flex;
-  justify-content: center;
-  gap: 5px;
-  min-width: 0;
-}
-
-.touch-keyboard-row .touch-key {
-  flex: 1 1 0;
-  min-width: 34px;
-  max-width: 72px;
-  min-height: 40px;
-  border-radius: 8px;
-  font-size: 14px;
-  padding: 4px;
-}
-
-.touch-keyboard-row .touch-key-wide {
-  flex-grow: 1.35;
-  max-width: 96px;
-}
-
-.touch-shortcuts {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  height: 164px;
-  display: grid;
-  grid-template-columns: repeat(11, minmax(44px, 1fr));
-  grid-template-rows: repeat(2, 72px);
-  gap: 6px;
-  pointer-events: auto;
-  touch-action: none;
-  overflow-x: auto;
-  padding: 4px;
-  background: rgb(17 21 28 / 94%);
-  border: 1px solid rgb(117 214 193 / 35%);
-  border-radius: 12px;
-}
-
-.touch-shortcuts .touch-key {
-  min-width: 44px;
-  min-height: 68px;
-  border-radius: 10px;
-  font-size: 16px;
-}
-
 #player .soft-keyboard {
-  position: absolute !important;
-  left: 72px !important;
-  right: 72px !important;
-  bottom: 68px !important;
+  position: fixed !important;
+  left: 8px !important;
+  right: 8px !important;
+  bottom: 8px !important;
   width: auto !important;
-  max-height: 42vh !important;
-  padding: 8px !important;
-  overflow: hidden !important;
-  background: rgb(17 21 28 / 96%) !important;
+  height: var(--keyboard-panel-height, 60vh) !important;
+  margin: 0 !important;
+  padding: 6px !important;
+  background: #11151c !important;
   border: 1px solid rgb(117 214 193 / 35%);
   border-radius: 14px;
   z-index: 40;
 }
 
-.dos4all-soft-overlay,
-.dos4all-soft-keyboard {
+.dos4all-keyboard {
   width: 100%;
+  height: 100%;
   display: grid;
+  grid-template-rows: repeat(6, minmax(0, 1fr));
   gap: 4px;
   pointer-events: auto;
   touch-action: none;
 }
 
-.dos4all-soft-shortcuts {
-  display: grid;
-  grid-template-columns: repeat(22, minmax(0, 1fr));
+.dos4all-keyboard-row {
+  display: flex;
   gap: 4px;
   width: 100%;
+  min-height: 0;
 }
 
-.dos4all-soft-row {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-}
-
-.dos4all-soft-key {
-  min-width: 34px;
-  min-height: 38px;
-  max-height: 38px;
+.dos4all-keyboard .touch-key {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: clamp(10px, 1.4vw, 12px);
+  line-height: 1.2;
   padding: 2px;
-}
-
-.dos4all-soft-key-wide {
-  font-weight: 800;
-}
-
-@media (max-height: 480px) {
-  #touch-dpad,
-  #touch-actions {
-    bottom: 122px;
-  }
-  .touch-keyboard {
-    left: 132px;
-    right: 132px;
-    bottom: 122px;
-  }
-  .touch-keyboard-row .touch-key {
-    min-height: 32px;
-    font-size: 12px;
-  }
-  .touch-shortcuts {
-    height: 108px;
-    grid-template-rows: repeat(2, 48px);
-  }
-  .touch-shortcuts .touch-key {
-    min-height: 44px;
-  }
 }
 
 #player-error {
@@ -500,8 +415,8 @@ body.settings-only #player-toolbar { display: none; }
   min-height: 0;
   overscroll-behavior: contain;
   display: grid;
-  gap: 12px;
-  padding: 24px;
+  gap: 8px;
+  padding: 18px;
   border: 1px solid #35404d;
   border-radius: 18px;
   background: #1c232d;
@@ -538,10 +453,14 @@ body.settings-only #player-toolbar { display: none; }
 }
 
 #speed-label {
-  display: grid;
-  gap: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   color: #aab3c1;
 }
+
+#speed-select { flex: 1; min-width: 0; max-width: 75%; }
 
 #speed-select, #gamepad-mappings select {
   min-height: 48px;
@@ -569,6 +488,13 @@ button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel 
   font: inherit;
   font-size: 14px;
   font-weight: 600;
+}
+
+#player-toolbar button { flex-shrink: 0; }
+
+#pause-panel button, #pause-panel select {
+  min-height: 44px;
+  padding: 6px 10px;
 }
 
 #pause-panel button:disabled {
@@ -600,30 +526,26 @@ button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel 
 }
 .menu-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .menu-heading h1, #gamepad-title { font-size: 24px; font-weight: 700; }
-.pause-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.menu-section {
+.pause-actions {
   display: grid;
-  align-content: start;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid #35404d;
-  border-radius: 12px;
-  background: #151d27;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
-.menu-section h2 { font-size: 15px; font-weight: 700; margin: 0; }
-.menu-section p, #gamepad-description, #gamepad-evidence { font-size: 13px; line-height: 1.5; color: #aab3c1; }
+.pause-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pause-footer button { flex-shrink: 0; }
+#pause-panel #close-game-button { border-color: #bf7a82; color: #ffb8bf; }
+#pause-panel p, #gamepad-description, #gamepad-evidence { font-size: 13px; line-height: 1.4; color: #aab3c1; }
 #gamepad-mappings label { padding: 8px 0; border-bottom: 1px solid #35404d; }
 #gamepad-mappings select { min-height: 48px; max-width: 60%; }
 #gamepad-actions button:disabled { background: #35404d; color: #cbd4df; }
-#save-status:empty, #speed-status:empty { display: none; }
+#save-status:empty, #speed-status:empty, #library-status:empty { display: none; }
 
 @media (max-height: 480px) {
   #pause-panel, #gamepad-panel { padding: 14px; }
-  .menu-section { padding: 12px; gap: 8px; }
 }
 
 @media (max-width: 480px) {
-  .pause-sections { grid-template-columns: 1fr; }
+  .pause-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #pause-menu, #gamepad-menu { padding: 12px; }
   #pause-panel, #gamepad-panel { padding: 16px; }
   #game-title { flex-basis: calc(100% - 110px); }

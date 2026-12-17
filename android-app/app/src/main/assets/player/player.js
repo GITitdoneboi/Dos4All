@@ -12,6 +12,7 @@ import { createOverlayVisibility } from "./overlay-visibility.js";
 import { createGamepadMouse, createMouseButtons } from "./gamepad-mouse.js";
 import { createMenuNavigation } from "./menu-navigation.js";
 import { createSaveCoordinator } from "./save-coordinator.js";
+import { appendKey, functionKeys, renderKeyboard } from "./touch-keyboard.js";
 
 const loadingNode = document.getElementById("loading");
 const loadingTitle = document.getElementById("loading-title");
@@ -158,22 +159,16 @@ document.addEventListener("keydown", event => menuNavigation.keydown(event), tru
 
 const overlayVisibility = createOverlayVisibility((visible) => {
   document.body.classList.toggle("overlay-idle", !visible);
-  document.body.classList.toggle("touch-controls-visible", visible);
-});
-
-function updateOverlayVisibilityLegacy() {
-  overlayVisibility.setEnabled(firstPictureVisible && !paused &&
+  document.body.classList.toggle("touch-controls-visible", visible && firstPictureVisible && !paused &&
     document.getElementById("gamepad-menu").hidden);
-  const tapShortcuts = document.getElementById("dos4all-tap-shortcuts");
-  if (tapShortcuts) {
-    tapShortcuts.hidden = !firstPictureVisible || paused ||
-      !document.getElementBy("gamepad-menu").hidden;
-  }
-}
+});
 
 function updateOverlayVisibility() {
   const gamepadMenu = document.getElementById("gamepad-menu");
-  overlayVisibility.setEnabled(firstPictureVisible && !paused && gamepadMenu.hidden);
+  const keyboardOpen = !touchFallback.hidden || Boolean(document.querySelector("#player .soft-keyboard"));
+  document.body.classList.toggle("keyboard-open", keyboardOpen);
+  document.body.classList.toggle("keyboard-fallback", !touchFallback.hidden);
+  overlayVisibility.setEnabled(firstPictureVisible && !paused && gamepadMenu.hidden && !keyboardOpen);
   const tapShortcuts = document.getElementById("dos4all-tap-shortcuts");
   const tapRight = document.getElementById("dos4all-tap-right");
   if (tapShortcuts) tapShortcuts.hidden = !firstPictureVisible || paused || !gamepadMenu.hidden;
@@ -264,64 +259,18 @@ async function loadTouchProfile() {
   return touchProfile;
 }
 
+let builtInKeyboard = null;
 function renderBuiltInSoftKeyboard() {
   const softKeyboard = document.querySelector("#player .soft-keyboard");
-  if (!softKeyboard || softKeyboard.dataset.dos4allCompact === "true") return;
-  softKeyboard.dataset.dos4allCompact = "true";
-
-  const overlay = document.createElement("div");
-  overlay.className = "dos4all-soft-overlay";
-
-  const shortcuts = document.createElement("div");
-  shortcuts.className = "dos4all-soft-shortcuts";
-  const addKey = (parent, label, keyCode, wide = false) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "touch-key dos4all-soft-key";
-    button.textContent = label;
-    button.setAttribute("aria-label", label);
-    button.dataset.keyCode = String(keyCode);
-    if (wide) {
-      button.classList.add("dos4all-soft-key-wide");
-      button.style.gridColumn = "span 2";
-    }
-    parent.appendChild(button);
-  };
-  for (let digit = 0; digit <= 9; digit++) addKey(shortcuts, String(digit), 48 + digit);
-  for (let functionKey = 1; functionKey <= 12; functionKey++) {
-    addKey(shortcuts, `F${functionKey}`, 281 + functionKey);
+  if (softKeyboard && softKeyboard.dataset.dos4allCompact !== "true") {
+    softKeyboard.dataset.dos4allCompact = "true";
+    renderKeyboard(softKeyboard);
   }
-
-  const keyboard = document.createElement("div");
-  keyboard.className = "dos4all-soft-keyboard";
-  const rows = [
-    [["Esc", 27], ["`", 96], ["1", 49], ["2", 50], ["3", 51], ["4", 52],
-      ["5", 53], ["6", 54], ["7", 55], ["8", 56], ["9", 57], ["0", 48],
-      ["-", 45], ["=", 61], ["Bksp", 8]],
-    [["Tab", 9], ["Q", 113], ["W", 119], ["E", 101], ["R", 114], ["T", 116],
-      ["Y", 121], ["U", 117], ["I", 105], ["O", 111], ["P", 112],
-      ["[", 91], ["]", 93], ["\\", 92]],
-    [["Caps", 1073741881], ["A", 97], ["S", 115], ["D", 100], ["F", 102],
-      ["G", 103], ["H", 104], ["J", 106], ["K", 107], ["L", 108],
-      [";", 59], ["'", 39], ["Enter", 257]],
-    [["Shift", 1073742049], ["Z", 122], ["X", 120], ["C", 99], ["V", 118],
-      ["B", 98], ["N", 110], ["M", 109], [",", 44], [".", 46], ["/", 47],
-      ["Shift", 1073742053]],
-    [["Ctrl", 1073742048], ["Alt", 1073742050], ["Space", 32],
-      ["Alt", 1073742050], ["Ctrl", 1073742048], ["←", 263], ["↓", 264],
-      ["↑", 265], ["→", 262]]
-  ];
-  for (const rowKeys of rows) {
-    const row = document.createElement("div");
-    row.className = "dos4all-soft-row";
-    row.style.gridTemplateColumns = `repeat(${rowKeys.length}, minmax(34px, 1fr))`;
-    for (const [label, keyCode] of rowKeys) {
-      addKey(row, label, keyCode, label === "Enter" || label === "Shift" || label === "Bksp");
-    }
-    keyboard.appendChild(row);
+  if (builtInKeyboard !== softKeyboard) {
+    builtInKeyboard = softKeyboard;
+    releaseAllKeys();
+    updateOverlayVisibility();
   }
-  overlay.append(shortcuts, keyboard);
-  softKeyboard.replaceChildren(overlay);
 }
 
 const softKeyboardObserver = new MutationObserver(renderBuiltInSoftKeyboard);
@@ -330,28 +279,19 @@ softKeyboardObserver.observe(document.getElementById("player") ?? document.body,
   subtree: true
 });
 renderBuiltInSoftKeyboard();
+new ResizeObserver(([entry]) => {
+  document.getElementById("player-container").style.setProperty(
+    "--keyboard-panel-height", `${Math.min(entry.contentRect.height * 0.65, 300)}px`
+  );
+}).observe(document.getElementById("player-container"));
 
 function renderTapShortcuts() {
   const container = document.getElementById("dos4all-tap-shortcuts");
   if (!container || container.childElementCount > 0) return;
   for (let digit = 0; digit <= 9; digit++) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "touch-key";
-    button.textContent = String(digit);
-    button.setAttribute("aria-label", `Key ${digit}`);
-    button.dataset.keyCode = String(48 + digit);
-    container.appendChild(button);
+    appendKey(container, [String(digit), 48 + digit]);
   }
-  for (let functionKey = 1; functionKey <= 12; functionKey++) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "touch-key";
-    button.textContent = `F${functionKey}`;
-    button.setAttribute("aria-label", `Key F${functionKey}`);
-    button.dataset.keyCode = String(281 + functionKey);
-    container.appendChild(button);
-  }
+  for (const key of functionKeys) appendKey(container, key);
 }
 
 renderTapShortcuts();
@@ -360,98 +300,16 @@ function renderTapRight() {
   const container = document.getElementById("dos4all-tap-right");
   if (!container || container.childElementCount > 0) return;
   for (const label of ["Y", "N", "A", "B", "C", "D", "E", "F", "G"]) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "touch-key";
-    button.textContent = label;
-    button.setAttribute("aria-label", `Key ${label}`);
-    button.dataset.keyCode = String(label.charCodeAt(0));
-    container.appendChild(button);
+    appendKey(container, [label, label.charCodeAt(0)]);
   }
 }
 
 renderTapRight();
 
-function renderTouchControls(profile) {
+function renderTouchControls() {
   const container = document.getElementById("touch-fallback");
   if (container.childElementCount > 0) return;
-  const addTouchKey = (parent, label, keyCode, className = "touch-key") => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = className;
-    button.textContent = label;
-    button.setAttribute("aria-label", label);
-    button.dataset.keyCode = String(keyCode);
-    parent.appendChild(button);
-    return button;
-  };
-
-  for (const group of ["dpad", "actions"]) {
-    const cluster = document.createElement("div");
-    cluster.id = group === "dpad" ? "touch-dpad" : "touch-actions";
-    cluster.className = "touch-cluster";
-    for (const control of profile.fallbackControls.filter((item) => item.group === group)) {
-      const button = addTouchKey(cluster, control.label, control.keyCode);
-      button.setAttribute("aria-label", control.id);
-      button.style.gridColumn = String(control.column);
-      button.style.gridRow = String(control.row);
-    }
-    container.appendChild(cluster);
-  }
-
-  const keyboard = document.createElement("div");
-  keyboard.id = "touch-keyboard";
-  keyboard.className = "touch-keyboard";
-  const keyboardRows = [
-    [
-      ["Esc", 27], ["`", 96], ["1", 49], ["2", 50], ["3", 51], ["4", 52],
-      ["5", 53], ["6", 54], ["7", 55], ["8", 56], ["9", 57], ["0", 48],
-      ["-", 45], ["=", 61], ["Bksp", 8]
-    ],
-    [
-      ["Tab", 9], ["Q", 113], ["W", 119], ["E", 101], ["R", 114], ["T", 116],
-      ["Y", 121], ["U", 117], ["I", 105], ["O", 111], ["P", 112],
-      ["[", 91], ["]", 93], ["\\", 92]
-    ],
-    [
-      ["Caps", 1073741881], ["A", 97], ["S", 115], ["D", 100], ["F", 102],
-      ["G", 103], ["H", 104], ["J", 106], ["K", 107], ["L", 108],
-      [";", 59], ["'", 39], ["Enter", 257]
-    ],
-    [
-      ["Shift", 1073742049], ["Z", 122], ["X", 120], ["C", 99], ["V", 118],
-      ["B", 98], ["N", 110], ["M", 109], [",", 44], [".", 46], ["/", 47],
-      ["Shift", 1073742053]
-    ],
-    [
-      ["Ctrl", 1073742048], ["Alt", 1073742050], ["Space", 32],
-      ["Alt", 1073742050], ["Ctrl", 1073742048], ["←", 263], ["↓", 264],
-      ["↑", 265], ["→", 262]
-    ]
-  ];
-  for (const rowKeys of keyboardRows) {
-    const row = document.createElement("div");
-    row.className = "touch-keyboard-row";
-    for (const [label, keyCode] of rowKeys) {
-      const key = addTouchKey(row, label, keyCode);
-      if (["Esc", "Tab", "Caps", "Shift", "Enter", "Bksp", "Ctrl", "Alt"].includes(label)) {
-        key.classList.add("touch-key-wide");
-      }
-    }
-    keyboard.appendChild(row);
-  }
-  container.appendChild(keyboard);
-
-  const shortcuts = document.createElement("div");
-  shortcuts.id = "touch-shortcuts";
-  shortcuts.className = "touch-shortcuts";
-  for (let digit = 0; digit <= 9; digit++) {
-    addTouchKey(shortcuts, String(digit), 48 + digit);
-  }
-  for (let functionKey = 1; functionKey <= 12; functionKey++) {
-    addTouchKey(shortcuts, `F${functionKey}`, 281 + functionKey);
-  }
-  container.appendChild(shortcuts);
+  renderKeyboard(container);
 }
 
 function pressKey(pointerId, keyCode) {
@@ -809,7 +667,7 @@ async function stop(keepLoading = false) {
   hostedSession = false;
   document.getElementById("save-button").hidden = false;
   document.getElementById("save-explanation").textContent =
-    "DOS game files are saved on this device, separately from the installed copy. Emulator save states are not provided.";
+    "Saves DOS files, not emulator save states.";
   gamepadMapping = null;
   gameControlProfile = null;
   gameControlError = "";
@@ -865,10 +723,8 @@ function setLibraryState(gameId, favorite, installed, saving) {
   const libraryButton = document.getElementById("library-button");
   libraryButton.disabled = installed || saving;
   libraryButton.textContent = installed ? "In your library" : saving ? "Saving to library…" : "Save to library";
-  document.getElementById("library-status").textContent = installed
-    ? "Available offline. DOS saves are kept separately."
-    : saving ? "Saving the loaded bundle; no new download."
-    : "Save this game to play offline. Favorites do not download games.";
+  document.getElementById("library-status").textContent =
+    saving ? "Saving the loaded bundle; no new download." : "";
 }
 
 async function toggleControls() {
@@ -879,17 +735,18 @@ async function toggleControls() {
       touchFallback.hidden = true;
       controlsButton.textContent = "Controls";
       saveControlMode(null);
+      updateOverlayVisibility();
       return;
     }
     if (!commandInterface) {
       throw new Error("The game input interface is not ready yet.");
     }
-    const profile = await loadTouchProfile();
     hideDirectTouch();
-    renderTouchControls(profile);
+    renderTouchControls();
     touchFallback.hidden = false;
     controlsButton.textContent = "Hide controls";
     saveControlMode("keyboard");
+    updateOverlayVisibility();
   } catch (error) {
     errorNode.textContent = error?.message || "Could not load touch controls.";
     errorNode.hidden = false;
@@ -927,6 +784,7 @@ async function toggleDirectTouch() {
     directTouch.hidden = false;
     pointerButton.textContent = "Hide pointer";
     saveControlMode("pointer");
+    updateOverlayVisibility();
   } catch (error) {
     errorNode.textContent = error?.message || "Could not load direct-touch controls.";
     errorNode.hidden = false;
@@ -949,6 +807,29 @@ async function saveProgress() {
   } catch (error) {
     status.textContent = error?.message || "Could not save game files.";
     console.error("Dos4All save failed", error);
+  }
+}
+
+let closingGame = false;
+async function closeGame() {
+  if (!dosPlayer || closingGame) return;
+  closingGame = true;
+  const generation = launchGeneration;
+  const button = document.getElementById("close-game-button");
+  button.disabled = true;
+  button.textContent = "Saving\u2026";
+  try {
+    const result = await flushSaves();
+    if (!result.ok || generation !== launchGeneration) return;
+    window.Dos4All.returnToLibrary();
+  } catch (error) {
+    document.getElementById("save-status").textContent =
+      `Could not close the game: ${error?.message || error}`;
+    console.error("Dos4All close game failed", error);
+  } finally {
+    closingGame = false;
+    button.disabled = false;
+    button.textContent = "Close game";
   }
 }
 
@@ -989,7 +870,7 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
   document.getElementById("save-button").hidden = hostedSession;
   if (hostedSession) {
     document.getElementById("save-explanation").textContent =
-      "Online test session: saving progress is not yet supported.";
+      "Online session: progress saving is unavailable.";
   }
   titleNode.textContent = title || "DOS game";
   errorNode.hidden = true;
@@ -1138,6 +1019,9 @@ window.Dos4AllPlayer = {
   },
   saveProgress() {
     return saveProgress();
+  },
+  closeGame() {
+    return closeGame();
   },
   flushSaves() {
     return flushSaves();

@@ -1,0 +1,248 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const browser = process.env.DOS4ALL_LAYOUT_BROWSER;
+const root = fileURLToPath(new URL("../", import.meta.url));
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+test("landscape controls and pause menu fit, and closing waits for a successful save", {
+  skip: browser ? false : "set DOS4ALL_LAYOUT_BROWSER to a Chromium executable",
+  timeout: 120000
+}, async t => {
+  const profile = await mkdtemp(path.join(tmpdir(), "dos4all-layout-"));
+  const server = createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url, "http://localhost");
+      const relative = decodeURIComponent(url.pathname).replace(/^\/+/, "");
+      const source = relative.startsWith("player/")
+        ? path.join(root, "android-app", "app", "src", "main", "assets", relative)
+        : relative.endsWith(".json")
+          ? path.join(root, "control-profiles", relative)
+          : path.join(root, "build", "dos4all-runtime", relative);
+      if (!source.startsWith(root) || relative.split("/").includes("..")) throw Error("Invalid path");
+      const bytes = await readFile(source);
+      const type = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
+        ".html": "text/html", ".json": "application/json", ".wasm": "application/wasm" }[path.extname(source)];
+      response.writeHead(200, { "Content-Type": type ?? "application/octet-stream" });
+      response.end(bytes);
+    } catch (error) {
+      response.writeHead(404);
+      response.end(error.message);
+    }
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const child = spawn(browser, ["--headless=new", "--no-first-run", "--no-default-browser-check",
+    "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+  let socket;
+  let send;
+  try {
+    let port;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      try { port = (await readFile(path.join(profile, "DevToolsActivePort"), "utf8")).split("\n")[0]; }
+      catch (error) { if (error.code !== "ENOENT") throw error; }
+      if (port) break;
+      await delay(100);
+    }
+    assert.ok(port, "headless browser started");
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+    socket = new WebSocket(targets.find(target => target.type === "page").webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+    let next = 0;
+    const pending = new Map();
+    socket.onmessage = ({ data }) => {
+      const result = JSON.parse(data);
+      const call = pending.get(result.id);
+      if (!call) return;
+      pending.delete(result.id);
+      clearTimeout(call.timer);
+      if (result.error) call.reject(Error(JSON.stringify(result.error)));
+      else call.resolve(result.result);
+    };
+    send = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++next;
+      const timer = setTimeout(() => { pending.delete(id); reject(Error(`${method} timed out`)); }, 30000);
+      pending.set(id, { resolve, reject, timer });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+    const evaluate = async expression => {
+      const result = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+      assert.ok(!result.exceptionDetails, JSON.stringify(result.exceptionDetails));
+      return result.result.value;
+    };
+    await send("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/player/player.html` });
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (await evaluate("Boolean(window.Dos4AllPlayer && window.Dos)")) break;
+      await delay(100);
+    }
+    await evaluate(`(async () => {
+      window.libraryReturns = 0;
+      window.Dos4All = {
+        requestLibraryState(gameId) { Dos4AllPlayer.setLibraryState(gameId, false, false, false); },
+        returnToLibrary() { libraryReturns++; }
+      };
+      await new Promise((resolve,reject) => {
+        const script = document.createElement("script"); script.src = "../emulators/emulators.js";
+        script.onload = resolve; script.onerror = reject; document.head.appendChild(script);
+      });
+      emulators.pathPrefix = new URL("../emulators/", location.href).href;
+      const bundle = await (await emulators.bundle()).autoexec("echo Layout regression fixture").toUint8Array();
+      const originalFetch = window.fetch;
+      window.fetch = (url, options) => String(url).includes("/installed/layout.jsdos")
+        ? Promise.resolve(new Response(bundle.slice())) : originalFetch(url, options);
+      const originalDos = window.Dos;
+      window.keyEvents = [];
+      window.Dos = (node, options) => {
+        const callback = options.onEvent;
+        options.onEvent = (event, ci) => {
+          if (event === "ci-ready") {
+            const send = ci.sendKeyEvent.bind(ci);
+            ci.sendKeyEvent = (key, down) => { keyEvents.push([key,down]); send(key,down); };
+          }
+          callback?.(event, ci);
+        };
+        window.layoutPlayer = originalDos(node, options);
+        return layoutPlayer;
+      };
+      await Dos4AllPlayer.launch("/installed/layout.jsdos", "layout:synthetic", "Keyboard layout fixture");
+    })()`);
+    for (let attempt = 0; attempt < 150; attempt++) {
+      if (await evaluate("document.getElementById('loading').hidden")) break;
+      await delay(100);
+    }
+    assert.equal(await evaluate("document.getElementById('loading').hidden"), true, "synthetic DOS frame rendered");
+
+    const geometry = () => evaluate(`(() => {
+      const visible = node => node.checkVisibility() && node.getBoundingClientRect().width > 0;
+      const rect = node => {
+        const r = node.getBoundingClientRect();
+        return { label: node.textContent, x:r.x, y:r.y, right:r.right, bottom:r.bottom, width:r.width, height:r.height };
+      };
+      const keys = [...document.querySelectorAll("[data-key-code]")].filter(visible);
+      const failures = [];
+      for (const key of keys) {
+        const r = rect(key);
+        if (r.x < 0 || r.y < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+          failures.push("offscreen: " + r.label);
+        if (key.scrollWidth > key.clientWidth + 1 || key.scrollHeight > key.clientHeight + 1)
+          failures.push("clipped label: " + r.label);
+        if (!key.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2)))
+          failures.push("obscured: " + r.label);
+      }
+      for (let i=0; i<keys.length; i++) for (let j=i+1; j<keys.length; j++) {
+        const a=rect(keys[i]), b=rect(keys[j]);
+        if (Math.min(a.right,b.right)-Math.max(a.x,b.x)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)>1)
+          failures.push("overlap: " + a.label + "/" + b.label);
+      }
+      const player = rect(document.getElementById("player"));
+      if (keys.some(key => { const r=rect(key); return r.x < player.right-1 && r.right > player.x+1 &&
+        r.y < player.bottom-1 && r.bottom > player.y+1; })) failures.push("controls overlap player");
+      return { failures, keys:keys.length, keyboards:[...document.querySelectorAll(".dos4all-keyboard")].filter(visible).length,
+        right:[...document.querySelectorAll("#dos4all-tap-right button")].filter(visible).map(rect),
+        bottom:[...document.querySelectorAll("#dos4all-tap-shortcuts button")].filter(visible).map(rect) };
+    })()`);
+    const screenshot = async name => {
+      if (!process.env.DOS4ALL_LAYOUT_SCREENSHOTS) return;
+      await mkdir(process.env.DOS4ALL_LAYOUT_SCREENSHOTS, { recursive: true });
+      const { data } = await send("Page.captureScreenshot", { format: "png" });
+      await writeFile(path.join(process.env.DOS4ALL_LAYOUT_SCREENSHOTS, `${name}.png`), Buffer.from(data, "base64"));
+    };
+    for (const [width, height] of [[853,480], [960,540], [1280,720], [640,360]]) {
+      await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+      await evaluate("Dos4AllPlayer.setPaused(false)");
+      await delay(150);
+      const bars = await geometry();
+      assert.deepEqual(bars.failures, [], `${width}x${height} tap bars`);
+      assert.equal(bars.right.length, 9);
+      assert.equal(bars.bottom.length, 22);
+      assert.ok(bars.bottom.every(key => Math.abs(key.y - bars.bottom[0].y) < 1));
+      if (width === 853) await screenshot("landscape-tap-bars");
+      await evaluate("Dos4AllPlayer.toggleControls()");
+      await delay(100);
+      const full = await geometry();
+      assert.deepEqual(full.failures, [], `${width}x${height} full keyboard`);
+      assert.equal(full.keyboards, 1);
+      assert.equal(full.keys, 81);
+      // Mount the real js-dos keyboard too, reproducing the previously duplicated layers.
+      await evaluate(`document.querySelector("#player .sidebar-button svg#Layer_1").closest(".sidebar-button").click()`);
+      await delay(100);
+      assert.equal((await geometry()).keyboards, 1, "fallback suppresses the built-in layer");
+      if (width === 853) await screenshot("landscape-full-keyboard");
+      await evaluate("Dos4AllPlayer.toggleControls()");
+      await delay(100);
+      const builtIn = await geometry();
+      assert.deepEqual(builtIn.failures, [], `${width}x${height} built-in keyboard`);
+      assert.equal(builtIn.keyboards, 1);
+      if (width === 853) {
+        await evaluate("layoutPlayer.setSoftFullscreen(true)");
+        await delay(100);
+        assert.deepEqual((await geometry()).failures, [], "fullscreen keyboard");
+        await screenshot("landscape-fullscreen-keyboard");
+        await evaluate("layoutPlayer.setSoftFullscreen(false)");
+        await delay(100);
+      }
+      if (width === 853) await screenshot("landscape-built-in-keyboard");
+      const positions = await evaluate(`[290,259,340,65,257].map(code => {
+        const r = document.querySelector('#player [data-key-code="' + code + '"]').getBoundingClientRect();
+        return { x:r.x+r.width/2, y:r.y+r.height/2 };
+      })`);
+      for (const position of positions) {
+        await send("Input.dispatchMouseEvent", { type:"mousePressed", ...position, button:"left", clickCount:1 });
+        await send("Input.dispatchMouseEvent", { type:"mouseReleased", ...position, button:"left", clickCount:1 });
+      }
+      assert.deepEqual(await evaluate("keyEvents.splice(0)"),
+        [290,259,340,65,257].flatMap(code => [[code,true],[code,false]]));
+      await evaluate(`document.querySelector("#player .sidebar-button svg#Layer_1").closest(".sidebar-button").click()`);
+      await delay(100);
+      await evaluate("Dos4AllPlayer.setPaused(true)");
+      const menu = await evaluate(`(() => {
+        const panel = document.getElementById("pause-panel");
+        const bounds = panel.getBoundingClientRect();
+        const actions = [...panel.querySelectorAll("button,select")].filter(node => node.checkVisibility());
+        return { scrolls:panel.scrollHeight > panel.clientHeight + 1,
+          actions:actions.length, failures:actions.filter(node => {
+            const r = node.getBoundingClientRect();
+            return r.x < bounds.x || r.right > bounds.right || r.y < bounds.y || r.bottom > bounds.bottom ||
+              !node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          }).map(node => node.id) };
+      })()`);
+      assert.deepEqual(menu.failures, [], `${width}x${height} pause actions visible`);
+      assert.equal(menu.scrolls, false, `${width}x${height} consolidated pause menu fits`);
+      assert.equal(menu.actions, 7);
+      if (width === 853) await screenshot("landscape-pause-menu");
+      t.diagnostic(`${width}x${height}: controls and pause menu fit; input press/release delivered`);
+    }
+    const close = await evaluate(`(async () => {
+      const originalSave = layoutPlayer.save;
+      layoutPlayer.save = () => new Promise((resolve,reject) => { window.rejectLayoutSave = reject; });
+      const first = Dos4AllPlayer.closeGame();
+      await new Promise(resolve => setTimeout(resolve,0));
+      const blockedWhileSaving = document.getElementById("close-game-button").disabled && libraryReturns === 0;
+      await Dos4AllPlayer.closeGame();
+      rejectLayoutSave(Error("Synthetic save failure"));
+      await first;
+      const stayedOnFailure = libraryReturns === 0 && !document.getElementById("pause-menu").hidden &&
+        document.getElementById("save-status").textContent === "Synthetic save failure" &&
+        !document.getElementById("close-game-button").disabled;
+      layoutPlayer.save = originalSave;
+      await Dos4AllPlayer.closeGame();
+      return {blockedWhileSaving,stayedOnFailure,libraryReturns};
+    })()`);
+    assert.deepEqual(close, { blockedWhileSaving:true, stayedOnFailure:true, libraryReturns:1 },
+      "Close game waits for saves and does not leave on a save failure");
+  } finally {
+    if (send && socket?.readyState === WebSocket.OPEN) {
+      try { await send("Browser.close"); } catch { /* Browser shutdown may close CDP first. */ }
+    }
+    socket?.close();
+    if (child.exitCode === null) child.kill();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+});

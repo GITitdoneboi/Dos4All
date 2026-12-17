@@ -56,31 +56,25 @@
     <section id="pause-menu" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
       <div id="pause-panel">
         <div class="menu-heading">
-          <div><p class="eyebrow">GAME MENU</p><h1 id="pause-title">Paused</h1></div>
+          <h1 id="pause-title">Paused</h1>
           <button id="resume-button" class="primary" type="button" onclick="window.Dos4AllPlayer.setPaused(false)">Resume</button>
         </div>
-        <div class="pause-sections">
-          <section class="menu-section" aria-labelledby="progress-title">
-            <h2 id="progress-title">Library &amp; progress</h2>
-            <button id="favorite-button" type="button" disabled onclick="window.Dos4AllPlayer.toggleFavorite()">Add favorite</button>
-            <button id="library-button" type="button" disabled onclick="window.Dos4AllPlayer.saveToLibrary()">Save to library</button>
-            <p id="library-status" role="status"></p>
-            <p id="save-explanation">DOS game files are saved on this device, separately from the installed copy. Emulator save states are not provided.</p>
-            <button id="save-button" type="button" onclick="window.Dos4AllPlayer.saveProgress()">Save progress</button>
-            <p id="save-status" role="status"></p>
-          </section>
-          <section class="menu-section" aria-labelledby="performance-title">
-            <h2 id="performance-title">Performance</h2>
-            <label id="speed-label" for="speed-select">Emulated CPU speed (this game)
-              <select id="speed-select" onchange="window.Dos4AllPlayer.setSpeed(this.value)"></select>
-            </label>
-            <p id="speed-status" role="status"></p>
-            <button id="pause-gamepad-button" type="button" onclick="window.Dos4AllPlayer.toggleGamepadSettings()">Gamepad mappings</button>
-            <p class="menu-hint">Pointer mode: either stick moves the mouse. L1 / R1 click and drag.</p>
-            <p class="menu-hint">Menu: D-pad moves focus; left / right changes a selection. A confirms, B returns.</p>
-          </section>
+        <div class="pause-actions">
+          <button id="save-button" type="button" onclick="window.Dos4AllPlayer.saveProgress()">Save progress</button>
+          <button id="favorite-button" type="button" disabled onclick="window.Dos4AllPlayer.toggleFavorite()">Add favorite</button>
+          <button id="library-button" type="button" disabled onclick="window.Dos4AllPlayer.saveToLibrary()">Save to library</button>
+          <button id="pause-gamepad-button" type="button" aria-label="Gamepad mappings" onclick="window.Dos4AllPlayer.toggleGamepadSettings()">Gamepad</button>
         </div>
-        <button class="secondary" type="button" onclick="window.Dos4All.returnToLibrary()">Return to library</button>
+        <label id="speed-label" for="speed-select">CPU speed
+          <select id="speed-select" onchange="window.Dos4AllPlayer.setSpeed(this.value)"></select>
+        </label>
+        <p id="library-status" role="status"></p>
+        <p id="save-status" role="status"></p>
+        <p id="speed-status" role="status"></p>
+        <div class="pause-footer">
+          <p id="save-explanation">Saves DOS files, not emulator save states.</p>
+          <button id="close-game-button" type="button" onclick="window.Dos4AllPlayer.closeGame()">Close game</button>
+        </div>
       </div>
     </section>
   </main>

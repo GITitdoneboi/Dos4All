@@ -274,7 +274,7 @@ internal object ExoDosConfig {
                         continue
                     }
                 "voodoo.voodoo", "voodoo.voodoo_memsize", "voodoo.voodoo_threads",
-                    "voodoo.voodoo_bilinear_filtering" -> {
+                    "voodoo.voodoo_bilinear_filtering", "voodoo.voodoo_perf" -> {
                         if (("$section.$key" == "voodoo.voodoo" && value == "false")) {
                             stagingCompatibility = true
                             continue
@@ -401,6 +401,11 @@ internal object ExoDosConfig {
                     continue
                 }
                 "ethernet.ne2000" -> value == "false"
+                "ethernet.nicbase", "ethernet.nicirq", "ethernet.macaddr",
+                    "ethernet.tcp_port_forwards", "ethernet.udp_port_forwards" -> {
+                        stagingCompatibility = true
+                        continue
+                    }
                 else -> false
             }
             if (!output) unsupported("$section.$key=$value")

@@ -936,6 +936,100 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun exactPoliceQuest2StagingConfigurationPassesApprovedFallbackTranslation() {
+        val game = zip("PQ2/RUN.BAT" to "@PQ2\nexit", "PQ2/PQ2.EXE" to "synthetic",
+            "PQ2/PQ2A.COM" to "synthetic")
+        val source = """
+            [dosbox]
+            machine=svga_s3
+            memsize=16
+            mcb_fault_strategy=deny
+            vmemsize=auto
+            [render]
+            aspect=true
+            monochrome_palette=green
+            glshader=sharp
+            integer_scaling=auto
+            [composite]
+            composite=auto
+            era=auto
+            hue=0
+            saturation=100
+            contrast=100
+            brightness=0
+            convergence=0
+            [voodoo]
+            voodoo_memsize=12
+            voodoo_perf=1
+            [cpu]
+            core=auto
+            cputype=auto
+            cycles=auto
+            [mixer]
+            rate=48000
+            [midi]
+            mididevice=auto
+            [fluidsynth]
+            soundfont=.\\mt32\\SoundCanvas.sf2
+            [mt32]
+            romdir=.\\mt32\\rev0
+            [sblaster]
+            sbtype=sb16
+            oplmode=auto
+            sb_filter=modern
+            [gus]
+            gus=true
+            ultradir=C:\ULTRASND
+            [speaker]
+            pcspeaker=discrete
+            tandy=off
+            lpt_dac=none
+            ps1audio=false
+            [mouse]
+            mouse_capture=onclick
+            mouse_sensitivity=100
+            [serial]
+            serial1=dummy
+            [dos]
+            xms=true
+            ems=true
+            umb=true
+            ver=5.0
+            [ipx]
+            ipx=false
+            [ethernet]
+            ne2000=false
+            nicbase=300
+            nicirq=3
+            macaddr=AC:DE:48:88:99:AA
+            tcp_port_forwards=
+            udp_port_forwards=
+            [autoexec]
+            mount c .\eXoDOS\PQ2
+            c:
+            cd pq2
+            call run.bat
+            exit
+        """.trimIndent()
+        try {
+            ZipFile(game).use { input ->
+                var approvals = 0
+                val translated = ExoDosProvider.translateConfig("PQ2", source, input, true) {
+                    approvals++
+                    true
+                }
+                assertTrue(approvals >= 1)
+                assertTrue(translated.contains("classic video memory"))
+                assertTrue(translated.contains("Staging-only settings"))
+                assertTrue(translated.lowercase().contains("call run"))
+                assertFalse(translated.contains("\nmcb_fault_strategy="))
+                assertFalse(translated.contains("\nvmemsize="))
+            }
+        } finally {
+            game.delete()
+        }
+    }
+
     @Test fun exactIshar1StagingConfigurationPassesApprovedFallbackTranslation() {
         val game = zip(
             "ISHAR1/START.EXE" to "synthetic",

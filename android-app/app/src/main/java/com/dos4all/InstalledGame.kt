@@ -335,6 +335,7 @@ internal class SessionBundleStaging(private val directory: File) {
             else SoundFontConfiguration.apply(dosboxConf, selectedBank != null)
         try {
             source.use { input ->
+                selectedMt32?.validate()
                 FileOutputStream(partial).use { output ->
                     JsDosBundleWriter.write(input, configuration, output, selectedBank,
                         maxUncompressedBytes = maxBytes, preserveConfiguration = selectedBank != null || selectedMt32 != null,

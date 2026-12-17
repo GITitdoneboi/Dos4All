@@ -9,8 +9,11 @@ Run the landscape keyboard regression against the packaged runtime with
 `node --test tests\player-layout.test.mjs`, setting `DOS4ALL_LAYOUT_BROWSER` to
 a Chromium executable first. It starts an isolated headless profile and a
 synthetic DOS session, checks actual key rectangles and input delivery at four
-landscape sizes, exercises both keyboard entry points together, and checks that
-the consolidated pause menu fits. It also checks that Close game waits for
+landscape sizes, checks full-width and uniform bar alignment, exercises both
+keyboard entry points together, and checks that the consolidated pause menu
+fits. An actual worker MT-32 startup failure must replace loading with an
+actionable error, retain Settings/Close game and allow a subsequent normal launch.
+It also checks that Close game waits for
 saves, ignores duplicate requests, and stays open when saving fails.
 Set `DOS4ALL_LAYOUT_SCREENSHOTS` to an output directory to retain screenshots.
 

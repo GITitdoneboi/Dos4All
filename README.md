@@ -32,8 +32,9 @@ on the next game launch; they do not change a game's requested audio device.
 **Close game** saves pending DOS-file changes before returning to the library;
 a save failure keeps the
 game open. This does not save the emulator's running state.
-Touch reveals a single number/function-key strip and a separate Y/N/A-G column,
-reserving game-display space for both. **Controls** and the emulator keyboard
+Touch reveals a full-width number/function-key strip and an aligned Y/N/A-G
+column with matching spacing and squarer key corners, reserving game-display
+space for both. **Controls** and the emulator keyboard
 icon use the same six-row keyboard without overlapping control layers.
 In menus, D-pad/stick up/down moves focus, left/right changes a selected value,
 A confirms and B returns; touch and keyboard navigation remain available.
@@ -45,8 +46,14 @@ Image paths, directory extents and startup batches are validated; unsupported
 disc layouts report an error rather than silently changing launch commands.
 The experimental Munt MT-32 backend uses a user-supplied matching ROM pair;
 no ROMs are included. Unsupported MT-32 options are reported instead of
-silently changed. ROM identity is checked when launching; real ROM audio and
-device performance have not yet been verified.
+silently changed. Selection checks complete-ROM identity, the chosen control/PCM
+type and matching model family before replacing existing ROMs. MT-32 requires
+its 512 KiB PCM ROM; CM-32L requires its 1 MiB PCM ROM. Mixing these families
+shows a warning with the required correction under **Settings > MT-32 ROMs**.
+Previously selected files are checked again for MT-32 launches. Startup failures
+replace the loading screen with an error and a route to Settings or Close game,
+without silently switching audio devices. Real ROM audio and device performance
+have not yet been verified.
 For eXoDOS configurations selecting MT-32 without a selected ROM pair, or requesting an unavailable SF2,
 an explicit **Use AdLib**
 warning selects an AdLib (OPL2) fallback and disables MIDI, retaining Sound Blaster

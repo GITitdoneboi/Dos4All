@@ -22,6 +22,7 @@ const loadingDetail = document.getElementById("loading-detail");
 let loadingStartedAt = 0;
 let loadingBytes = "";
 let loadingTimer = null;
+let initializationTimer = null;
 let timingOrigin = 0;
 
 function renderLoadingDetail() {
@@ -56,6 +57,26 @@ function hideLoading() {
 
 function markTiming(phase) {
   console.info(`Dos4All timing: ${phase} +${Math.round(performance.now() - timingOrigin)}ms`);
+}
+
+function stopInitializationMonitor() {
+  if (initializationTimer !== null) clearInterval(initializationTimer);
+  initializationTimer = null;
+}
+
+function monitorInitialization(player, generation) {
+  stopInitializationMonitor();
+  initializationTimer = setInterval(() => {
+    if (generation !== launchGeneration || player !== dosPlayer) return;
+    const state = player.editor.state();
+    if (state.step !== "emu-error" && state.step !== "bnd-error") return;
+    stopInitializationMonitor();
+    hideLoading();
+    const message = state.error || "The DOS emulator could not be started.";
+    errorNode.textContent = `${message} Use Menu > Settings to check audio options, or Close game to return to the library.`;
+    errorNode.hidden = false;
+    console.error("Dos4All emulator initialization failed", message);
+  }, 100);
 }
 
 function monitorStartup(ci, generation) {
@@ -649,6 +670,7 @@ async function flushSaves() {
 
 async function stop(keepLoading = false) {
   const generation = ++launchGeneration;
+  stopInitializationMonitor();
   firstPictureVisible = false;
   updateOverlayVisibility();
   if (!keepLoading) hideLoading();
@@ -922,15 +944,16 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
           showLoading(null, "Starting the DOS emulator…");
         }
         if (event === "ci-ready") {
+          stopInitializationMonitor();
           commandInterface = arg;
           showLoading(null, "DOS is running · waiting for the game's first picture…");
           monitorStartup(arg, generation);
           restoreControlMode();
           applySavedSpeed(arg, generation);
         }
-        if (event === "emu-error" || event === "bnd-error") hideLoading();
       }
     });
+    monitorInitialization(dosPlayer, generation);
     markTiming("player-created");
   } catch (error) {
     await stop();

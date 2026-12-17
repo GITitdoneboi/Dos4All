@@ -94,6 +94,7 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
       });
       emulators.pathPrefix = new URL("../emulators/", location.href).href;
       const bundle = await (await emulators.bundle()).autoexec("echo Layout regression fixture").toUint8Array();
+      window.layoutFixtureBundle = bundle;
       const originalFetch = window.fetch;
       window.fetch = (url, options) => String(url).includes("/installed/layout.jsdos")
         ? Promise.resolve(new Response(bundle.slice())) : originalFetch(url, options);
@@ -142,6 +143,21 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
           failures.push("overlap: " + a.label + "/" + b.label);
       }
       const player = rect(document.getElementById("player"));
+      const container = rect(document.getElementById("player-container"));
+      const shortcuts = document.getElementById("dos4all-tap-shortcuts");
+      if (visible(shortcuts)) {
+        const bar = rect(shortcuts);
+        if (Math.abs(bar.x - container.x - 8) > 1 || Math.abs(container.right - bar.right - 8) > 1)
+          failures.push("bottom shortcut bar does not span the container");
+        const rail = rect(document.getElementById("dos4all-tap-right"));
+        if (Math.abs(bar.right - rail.right) > 1 || Math.abs(bar.height - rail.width) > 1 || rail.bottom > bar.y)
+          failures.push("control bars are not uniformly aligned");
+        const bottomStyle = getComputedStyle(shortcuts.firstElementChild);
+        const rightStyle = getComputedStyle(document.querySelector("#dos4all-tap-right button"));
+        if (bottomStyle.borderRadius !== rightStyle.borderRadius || bottomStyle.padding !== rightStyle.padding ||
+          bottomStyle.fontSize !== rightStyle.fontSize)
+          failures.push("shortcut key styles are inconsistent");
+      }
       if (keys.some(key => { const r=rect(key); return r.x < player.right-1 && r.right > player.x+1 &&
         r.y < player.bottom-1 && r.bottom > player.y+1; })) failures.push("controls overlap player");
       return { failures, keys:keys.length, keyboards:[...document.querySelectorAll(".dos4all-keyboard")].filter(visible).length,
@@ -246,6 +262,48 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
     })()`);
     assert.deepEqual(close, { blockedWhileSaving:true, stayedOnFailure:true, libraryReturns:1 },
       "Close game waits for saves and does not leave on a save failure");
+    await evaluate(`(async () => {
+      const badBundle = await emulators.bundleUpdateConfig(layoutFixtureBundle, {
+        dosboxConf: "[midi]\\nmpu401=uart\\nmididevice=mt32\\n[autoexec]\\necho MT-32 regression fixture",
+        jsdosConf: { version: "8" }
+      });
+      const originalFetch = window.fetch;
+      window.fetch = (url, options) => String(url).includes("/installed/mt32-missing.jsdos")
+        ? Promise.resolve(new Response(badBundle.slice())) : originalFetch(url, options);
+      await Dos4AllPlayer.launch("/installed/mt32-missing.jsdos", "layout:missing-roms", "Missing ROM fixture");
+    })()`);
+    for (let attempt = 0; attempt < 150; attempt++) {
+      if (await evaluate("!document.getElementById('player-error').hidden")) break;
+      await delay(100);
+    }
+    const failure = await evaluate(`(() => {
+      const notice = document.getElementById("player-error");
+      const r = notice.getBoundingClientRect();
+      return {
+        step:layoutPlayer.editor.state().step,
+        loading:!document.getElementById("loading").hidden,
+        message:notice.textContent,
+        unobscured:[r.x+14,r.x+r.width/2,r.right-14].every(x =>
+          notice.contains(document.elementFromPoint(x,r.y+r.height/2)))
+      };
+    })()`);
+    assert.equal(failure.step, "emu-error", "actual packaged worker failed to initialize");
+    assert.equal(failure.loading, false, "startup errors replace the loading screen");
+    assert.equal(failure.unobscured, true, "runtime panels do not obscure the error or recovery instructions");
+    assert.match(failure.message, /MT-32: control ROM is missing or unreadable/);
+    assert.match(failure.message, /Menu > Settings/);
+    await screenshot("landscape-startup-error");
+    await evaluate("Dos4AllPlayer.setPaused(true); Dos4AllPlayer.openSettings();");
+    assert.equal(await evaluate("settingsRequests"), 5, "Settings remains available after startup failure");
+    await evaluate("Dos4AllPlayer.closeGame()");
+    assert.equal(await evaluate("libraryReturns"), 2, "Close game returns after startup failure");
+    await evaluate('Dos4AllPlayer.launch("/installed/layout.jsdos", "layout:synthetic", "Recovered fixture")');
+    for (let attempt = 0; attempt < 150; attempt++) {
+      if (await evaluate("document.getElementById('loading').hidden")) break;
+      await delay(100);
+    }
+    assert.equal(await evaluate(`layoutPlayer.editor.state().ready && document.getElementById("player-error").hidden`),
+      true, "a normal launch recovers without stale errors or loading monitors");
   } finally {
     if (send && socket?.readyState === WebSocket.OPEN) {
       try { await send("Browser.close"); } catch { /* Browser shutdown may close CDP first. */ }

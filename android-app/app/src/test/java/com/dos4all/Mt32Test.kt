@@ -16,19 +16,48 @@ class Mt32Test {
     @Rule @JvmField val folder = TemporaryFolder()
 
     @Test fun romSelectionIsBoundedAndFailedReplacementPreservesExistingFiles() {
-        val store = Mt32RomStore(folder.newFolder("roms"))
-        store.select(Mt32RomStore.Kind.CONTROL, ByteArrayInputStream(byteArrayOf(1, 2)))
+        val directory = folder.newFolder("roms")
+        val store = Mt32RomStore(directory)
+        File(directory, "control.rom").writeBytes(byteArrayOf(1, 2))
         assertNull(store.pair())
-        store.select(Mt32RomStore.Kind.PCM, ByteArrayInputStream(byteArrayOf(3, 4)))
+        File(directory, "pcm.rom").writeBytes(byteArrayOf(3, 4))
         assertArrayEquals(byteArrayOf(1, 2), store.pair()!!.control.readBytes())
-        for (invalid in listOf(byteArrayOf(), ByteArray(Mt32RomStore.MAX_BYTES.toInt() + 1))) {
+        for (invalid in listOf(byteArrayOf(), byteArrayOf(5, 6), ByteArray(Mt32RomStore.MAX_BYTES.toInt() + 1))) {
             assertThrows(IOException::class.java) {
                 store.select(Mt32RomStore.Kind.CONTROL, ByteArrayInputStream(invalid))
             }
             assertArrayEquals(byteArrayOf(1, 2), store.pair()!!.control.readBytes())
+            assertFalse(File(directory, "control.rom.partial").exists())
         }
         store.remove(Mt32RomStore.Kind.PCM)
         assertNull(store.pair())
+    }
+
+    @Test fun romIdentityRejectsWrongTypeAndMismatchedFamiliesWithActionableWarnings() {
+        val mt32Pcm = Mt32RomValidation.identify(Mt32RomStore.Kind.PCM, "f6b1eebc4b2d200ec6d3d21d51325d5b48c60252")
+        val cm32lPcm = Mt32RomValidation.identify(Mt32RomStore.Kind.PCM, "289cc298ad532b702461bfc738009d9ebe8025ea")
+        for (hash in listOf("73683d585cd6948cc19547942ca0e14a0319456d",
+            "a439fbb390da38cada95a7cbb1d6ca199cd66ef8", "dc1c5b1b90a4646d00f7daf3679733c7badc7077")) {
+            val control = Mt32RomValidation.identify(Mt32RomStore.Kind.CONTROL, hash)
+            Mt32RomValidation.requireMatching(control, cm32lPcm)
+            val error = assertThrows(IOException::class.java) { Mt32RomValidation.requireMatching(control, mt32Pcm) }
+            assertTrue(error.message!!.contains("1024 KiB CM-32L"))
+            assertTrue(error.message!!.contains("MT-32 (512 KiB)"))
+            assertTrue(error.message!!.contains("Settings > MT-32 ROMs"))
+        }
+        for (hash in listOf("b083518fffb7f66b03c23b7eb4f868e62dc5a987", "47b52adefedaec475c925e54340e37673c11707c")) {
+            val control = Mt32RomValidation.identify(Mt32RomStore.Kind.CONTROL, hash)
+            Mt32RomValidation.requireMatching(control, mt32Pcm)
+            assertThrows(IOException::class.java) { Mt32RomValidation.requireMatching(control, cm32lPcm) }
+        }
+        val wrongType = assertThrows(IOException::class.java) {
+            Mt32RomValidation.identify(Mt32RomStore.Kind.CONTROL, "f6b1eebc4b2d200ec6d3d21d51325d5b48c60252")
+        }
+        assertTrue(wrongType.message!!.contains("Wrong ROM type"))
+        assertTrue(wrongType.message!!.contains("Choose PCM ROM"))
+        assertThrows(IOException::class.java) {
+            Mt32RomValidation.identify(Mt32RomStore.Kind.CONTROL, "13f06b38f0d9e0fc050b6503ab777bb938603260")
+        }
     }
 
     @Test fun activeMt32RequiresRomsAndRejectsUnsupportedAudioSettings() {
@@ -56,9 +85,9 @@ class Mt32Test {
     }
 
     @Test fun selectedRomsAreOnlyInTransientSessionAndDoNotAlterOriginal() {
-        val roms = Mt32RomStore(folder.newFolder("selected"))
-        roms.select(Mt32RomStore.Kind.CONTROL, ByteArrayInputStream(byteArrayOf(1)))
-        roms.select(Mt32RomStore.Kind.PCM, ByteArrayInputStream(byteArrayOf(2)))
+        val control = folder.newFile("control.rom").apply { writeBytes(byteArrayOf(1)) }
+        val pcm = folder.newFile("pcm.rom").apply { writeBytes(byteArrayOf(2)) }
+        val pair = Mt32RomStore.Pair(control, pcm)
         val config = "[midi]\nmpu401=uart\nmididevice=mt32\n[autoexec]\ngame.exe"
         val source = File(folder.root, "game.jsdos")
         ZipOutputStream(source.outputStream()).use { zip ->
@@ -71,7 +100,15 @@ class Mt32Test {
         }
         val staging = SessionBundleStaging(folder.newFolder("sessions"))
         assertThrows(IOException::class.java) { staging.stageExisting(source, "session-1.jsdos", null) }
-        val staged = staging.stageExisting(source, "session-1.jsdos", null, roms.pair())
+        assertThrows(IOException::class.java) { staging.stageExisting(source, "session-1.jsdos", null, pair) }
+        val ordinary = staging.stage(source, "[midi]\nmididevice=default\n[autoexec]\ngame.exe",
+            "ordinary.jsdos", mt32 = pair)
+        ZipFile(ordinary).use { zip ->
+            assertNull(zip.getEntry(Mt32RomStore.Kind.CONTROL.sessionPath))
+            assertNull(zip.getEntry(Mt32RomStore.Kind.PCM.sessionPath))
+        }
+        val staged = File(folder.root, "synthetic-session.jsdos")
+        staged.outputStream().use { JsDosBundleWriter.write(source.inputStream(), config, it, preserveConfiguration = true, mt32 = pair) }
         ZipFile(staged).use { zip ->
             assertArrayEquals(byteArrayOf(1), zip.getInputStream(zip.getEntry(Mt32RomStore.Kind.CONTROL.sessionPath)).readBytes())
             assertArrayEquals(byteArrayOf(2), zip.getInputStream(zip.getEntry(Mt32RomStore.Kind.PCM.sessionPath)).readBytes())

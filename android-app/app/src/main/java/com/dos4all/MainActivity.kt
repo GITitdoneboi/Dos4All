@@ -1387,8 +1387,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun approveBuiltInAudio(title: String, isCancelled: () -> Boolean): Boolean {
         if (sessionAdlibFallbackApproved) return true
         val approved = approveWorkerAction("Requested MIDI audio unavailable: $title",
-            "The requested MIDI audio cannot be used without its required SoundFont or MT-32 support. " +
-                "The packaged emulator does not emulate MT-32 or include its proprietary ROMs. " +
+            "The requested MIDI audio needs its required SoundFont or a matching MT-32 ROM pair. " +
+                "No proprietary ROMs are included. " +
                 "Continue with AdLib (OPL2) enabled and MIDI disabled? " +
                 "Select AdLib in the game's setup where supported. Sound Blaster and speaker audio remain available. " +
                 "MIDI-only music will be missing. This does not reproduce the requested SoundFont or emulate MT-32.",
@@ -2528,7 +2528,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             .setNeutralButton("Info") { _, _ ->
                 AlertDialog.Builder(this).setMessage(
-                    "Experimental: choose your own compatible full MT-32 control and PCM ROMs. " +
+                    "Experimental: choose your own compatible full MT-32 or CM-32L control and PCM ROMs. " +
+                        "Do not mix the two families: MT-32 needs its 512 KiB PCM ROM; CM-32L needs its 1 MiB PCM ROM. " +
                         "No ROMs are included. Changes apply on the next launch of a game requesting MT-32. " +
                         "Audio output and device performance have not yet been verified."
                 ).setPositiveButton("OK", null).show()
@@ -2594,7 +2595,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                             soundFontImportInProgress = false
                             if (!isFinishing && !isDestroyed) {
                                 AlertDialog.Builder(this).setMessage(
-                                    "ROM selected. Munt will check its identity and compatibility when a game starts."
+                                    "ROM selected and identified. " +
+                                        if (mt32Roms.pair() == null) "Choose the matching other ROM under Settings > MT-32 ROMs."
+                                        else "The selected control and PCM ROMs are a matching pair."
                                 ).setPositiveButton("OK", null).show()
                             }
                         }

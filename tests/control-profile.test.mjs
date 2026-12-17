@@ -91,3 +91,24 @@ test("tap-reveal controls contain their own single-row shortcut bar", async () =
   assert.match(source, /for \(let digit = 0; digit <= 9; digit\+\+\)/);
   assert.match(source, /for \(let functionKey = 1; functionKey <= 12; functionKey\+\+\)/);
 });
+
+test("tap reveal shrinks game and adds right-hand YNABCDEFG keys", async () => {
+  const html = await readFile(
+    new URL("../android-app/app/src/main/assets/player/player.html", import.meta.url),
+    "utf8"
+  );
+  const css = await readFile(
+    new URL("../android-app/app/src/main/assets/player/player.css", import.meta.url),
+    "utf8"
+  );
+  const source = await readFile(
+    new URL("../android-app/app/src/main/assets/player/player.js", import.meta.url),
+    "utf8"
+  );
+  assert.match(html, /id="dos4all-tap-right"/);
+  assert.match(css, /body\.touch-controls-visible #player/);
+  assert.match(css, /#dos4all-tap-right/);
+  assert.match(source, /function renderTapRight/);
+  assert.match(source, /\["Y", "N", "A", "B", "C", "D", "E", "F", "G"\]/);
+  assert.match(source, /touch-controls-visible/);
+});

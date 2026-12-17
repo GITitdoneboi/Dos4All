@@ -158,6 +158,7 @@ document.addEventListener("keydown", event => menuNavigation.keydown(event), tru
 
 const overlayVisibility = createOverlayVisibility((visible) => {
   document.body.classList.toggle("overlay-idle", !visible);
+  document.body.classList.toggle("touch-controls-visible", visible);
 });
 
 function updateOverlayVisibilityLegacy() {
@@ -174,7 +175,9 @@ function updateOverlayVisibility() {
   const gamepadMenu = document.getElementById("gamepad-menu");
   overlayVisibility.setEnabled(firstPictureVisible && !paused && gamepadMenu.hidden);
   const tapShortcuts = document.getElementById("dos4all-tap-shortcuts");
+  const tapRight = document.getElementById("dos4all-tap-right");
   if (tapShortcuts) tapShortcuts.hidden = !firstPictureVisible || paused || !gamepadMenu.hidden;
+  if (tapRight) tapRight.hidden = !firstPictureVisible || paused || !gamepadMenu.hidden;
 }
 
 const speedSelect = document.getElementById("speed-select");
@@ -349,6 +352,22 @@ function renderTapShortcuts() {
 }
 
 renderTapShortcuts();
+
+function renderTapRight() {
+  const container = document.getElementById("dos4all-tap-right");
+  if (!container || container.childElementCount > 0) return;
+  for (const label of ["Y", "N", "A", "B", "C", "D", "E", "F", "G"]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "touch-key";
+    button.textContent = label;
+    button.setAttribute("aria-label", `Key ${label}`);
+    button.dataset.keyCode = String(label.charCodeAt(0));
+    container.appendChild(button);
+  }
+}
+
+renderTapRight();
 
 function renderTouchControls(profile) {
   const container = document.getElementById("touch-fallback");

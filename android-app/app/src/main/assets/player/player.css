@@ -114,6 +114,47 @@ body.overlay-idle #dos4all-tap-shortcuts {
   padding: 2px;
 }
 
+#dos4all-tap-right {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 46;
+  width: 54px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgb(117 214 193 / 35%);
+  border-radius: 12px;
+  background: rgb(17 21 28 / 94%);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#dos4all-tap-right[hidden] {
+  display: none;
+}
+
+body.overlay-idle #dos4all-tap-right {
+  visibility: hidden;
+}
+
+#dos4all-tap-right .touch-key {
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  border-radius: 8px;
+  font-size: 12px;
+  padding: 2px;
+}
+
+body.touch-controls-visible #player {
+  height: calc(100% - 66px) !important;
+  margin-bottom: 66px !important;
+}
+
 #speed-notice:not([hidden]) {
   position: absolute;
   z-index: 20;

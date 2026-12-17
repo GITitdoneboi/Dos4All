@@ -6,6 +6,8 @@ import com.dos4all.providers.ArchiveReleaseResolver
 import java.io.IOException
 import java.net.URL
 import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -25,6 +27,60 @@ class ArchiveReleaseTest {
         extra: String = ""
     ) = """{"metadata":{"identifier":"$identifier","mediatype":"software","emulator":"$emulator",
           "emulator_ext":"$extension","emulator_start":"$start"$extra},"files":[$file]}"""
+
+    private fun archive(name: String, vararg entries: Pair<String, String>): java.io.File =
+        folder.newFile(name).also { file ->
+            ZipOutputStream(file.outputStream()).use { zip ->
+                entries.forEach { (path, contents) ->
+                    zip.putNextEntry(ZipEntry(path))
+                    zip.write(contents.toByteArray())
+                    zip.closeEntry()
+                }
+            }
+        }
+
+    @Test fun resolvesPublicCompanionDriveAndRetainsCurrentGameDrive() {
+        val source = metadata(start = "D:RUNAGI", extra = ""","dosbox_drive_d":"runtime/engine.zip"""")
+        val helper = """{"metadata":{"identifier":"runtime"},"files":[{"name":"engine.zip","sha1":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","size":"42"}]}"""
+        val release = (ArchiveReleaseResolver.resolve("textinv", source) { id ->
+            assertEquals("runtime", id)
+            helper
+        } as ArchiveCompatibility.Playable).release
+        assertEquals("runtime", release.additionalDrive!!.identifier)
+        assertEquals(42L, release.additionalDrive!!.sizeBytes)
+        assertTrue(release.dosboxConf.endsWith("mount d DOS4DRV\nc:\nD:\\RUNAGI\n"))
+        for (invalid in listOf(
+            helper.replace("engine.zip", "other.zip"),
+            helper.replace("\"size\":\"42\"", "\"restricted\":\"true\""),
+            helper.replace("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "missing"),
+            helper.replace("\"identifier\":\"runtime\"", "\"identifier\":\"different\""),
+            helper.replace("\"metadata\":", "\"is_dark\":true,\"metadata\":")
+        )) assertTrue(ArchiveReleaseResolver.resolve("textinv", source) { invalid } is ArchiveCompatibility.Unavailable)
+        for (reference in listOf("../engine.zip", "runtime/../engine.zip", "runtime/engine.iso")) {
+            assertTrue(ArchiveReleaseResolver.resolve("textinv",
+                metadata(start = "D:RUNAGI", extra = ""","dosbox_drive_d":"$reference"""")) { helper } is ArchiveCompatibility.Unavailable)
+        }
+    }
+
+    @Test fun combinesSafeDrivesWithoutOverwritingGameFilesOrInventingTheLauncher() {
+        val game = archive("game.zip", "GAME.DAT" to "game")
+        val helper = archive("helper.zip", "RUNAGI.BAT" to "C:", "DATA.TXT" to "helper")
+        val target = folder.newFile("combined.zip")
+        ArchiveDriveBundle.combine(game, helper, "D:\\RUNAGI\n", target)
+        java.util.zip.ZipFile(target).use {
+            assertEquals("game", it.getInputStream(it.getEntry("GAME.DAT")).reader().readText())
+            assertEquals("helper", it.getInputStream(it.getEntry("DOS4DRV/DATA.TXT")).reader().readText())
+        }
+        assertThrows(IOException::class.java) {
+            ArchiveDriveBundle.combine(game, helper, "D:\\MISSING\n", target)
+        }
+        val collision = archive("collision.zip", "dos4drv/unsafe.txt" to "bad")
+        assertThrows(IOException::class.java) { ArchiveDriveBundle.combine(collision, helper, "D:\\RUNAGI\n", target) }
+        val unsafe = archive("unsafe.zip", "../escape" to "bad")
+        assertThrows(IOException::class.java) { ArchiveDriveBundle.combine(game, unsafe, "D:\\RUNAGI\n", target) }
+        val duplicate = archive("duplicate.zip", "Runagi.bat" to "one", "RUNAGI.BAT" to "two")
+        assertThrows(IOException::class.java) { ArchiveDriveBundle.combine(game, duplicate, "D:\\RUNAGI\n", target) }
+    }
 
     @Test
     fun acceptsPublicDosboxZipUsingItsOwnChecksumAndStartup() {

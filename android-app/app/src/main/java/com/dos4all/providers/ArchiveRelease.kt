@@ -13,12 +13,15 @@ internal data class ArchiveRelease(
     val sha1: String,
     val dosboxConf: String,
     val sourceUrl: String,
-    val sizeBytes: Long? = null
+    val sizeBytes: Long? = null,
+    val additionalDrive: ArchiveDrive? = null
 ) {
     val downloadUrl: String
         get() = "https://archive.org/download/$identifier/" +
             URLEncoder.encode(fileName, StandardCharsets.UTF_8.name()).replace("+", "%20")
 }
+
+internal data class ArchiveDrive(val identifier: String, val fileName: String, val sha1: String, val sizeBytes: Long?)
 
 internal sealed interface ArchiveCompatibility {
     data class Playable(val release: ArchiveRelease) : ArchiveCompatibility
@@ -32,7 +35,9 @@ internal object ArchiveReleaseResolver {
     private val argument = Regex("^-?[A-Za-z0-9][A-Za-z0-9_.~+/-]{0,80}$")
     private val programExtensions = setOf("exe", "com", "bat")
 
-    fun resolve(identifier: String, payload: String): ArchiveCompatibility {
+    fun resolve(identifier: String, payload: String, companionMetadata: (String) -> String = {
+        throw IOException("The additional DOS drive metadata is unavailable.")
+    }): ArchiveCompatibility {
         val root = try {
             JSONObject(payload)
         } catch (error: JSONException) {
@@ -57,17 +62,49 @@ internal object ArchiveReleaseResolver {
         ) {
             return ArchiveCompatibility.Unavailable("Unsupported or unspecified emulator type.")
         }
-        if (metadata.keys().asSequence().any { it.startsWith("dosbox_drive_", ignoreCase = true) }) {
-            return ArchiveCompatibility.Unavailable("This release requires an additional DOS drive.")
+        val driveKeys = metadata.keys().asSequence().filter { it.startsWith("dosbox_drive_", true) }.toList()
+        if (driveKeys.any { !it.equals("dosbox_drive_d", true) } || driveKeys.size > 1) {
+            return ArchiveCompatibility.Unavailable("This release requires unsupported additional DOS drives.")
+        }
+        val drive = if (driveKeys.isEmpty()) null else {
+            val reference = metadata.opt(driveKeys.single())
+            if (reference !is String) return ArchiveCompatibility.Unavailable("The additional DOS drive reference is ambiguous.")
+            val pieces = reference.split('/')
+            if (pieces.size != 2 || pieces.any { !pathSegment.matches(it) } ||
+                !pieces[1].endsWith(".zip", true)) {
+                return ArchiveCompatibility.Unavailable("The additional DOS drive reference is unsupported.")
+            }
+            val companion = try { JSONObject(companionMetadata(pieces[0])) } catch (error: JSONException) {
+                throw IOException("Internet Archive returned invalid additional drive metadata", error)
+            }
+            val companionItem = companion.optJSONObject("metadata")
+            if (companion.flag("is_dark") || companion.flag("nodownload") || companion.flag("is_restricted") ||
+                companionItem == null || companionItem.flag("access-restricted-item") ||
+                companionItem.optString("identifier") != pieces[0]) {
+                return ArchiveCompatibility.Unavailable("The additional DOS drive is restricted or unavailable.")
+            }
+            val files = companion.optJSONArray("files") ?: JSONArray()
+            val matches = (0 until files.length()).mapNotNull(files::optJSONObject)
+                .filter { it.optString("name") == pieces[1] }
+            if (matches.size != 1 || matches.single().flag("private") || matches.single().flag("restricted")) {
+                return ArchiveCompatibility.Unavailable("The additional DOS drive archive is missing, ambiguous or restricted.")
+            }
+            val file = matches.single()
+            val digest = file.optString("sha1")
+            if (!sha1Pattern.matches(digest)) {
+                return ArchiveCompatibility.Unavailable("The additional DOS drive checksum is missing.")
+            }
+            ArchiveDrive(pieces[0], pieces[1], digest.lowercase(), file.optString("size").toLongOrNull())
         }
         if (metadata.optString("emulator_ext").lowercase() != "zip") {
             return ArchiveCompatibility.Unavailable("Unsupported or unspecified archive format.")
         }
-        val startup = startupCommand(metadata.optString("emulator_start"))
+        val startup = startupCommand(metadata.optString("emulator_start"), drive != null)
             ?: return startupFailure(metadata.optString("emulator_start"))
         return selectPlayable(
             identifier,
-            dosboxConf(startup),
+            dosboxConf(startup, drive != null),
+            drive,
             root.optJSONArray("files") ?: JSONArray()
         )
     }
@@ -80,12 +117,13 @@ internal object ArchiveReleaseResolver {
         return ArchiveCompatibility.Unavailable("The release startup settings are unsupported.")
     }
 
-    private fun startupCommand(raw: String): String? {
+    private fun startupCommand(raw: String, allowDriveD: Boolean = false): String? {
         val trimmed = raw.trim()
         if (trimmed.isEmpty() || trimmed.length > 240) return null
         if (trimmed.any { it.code < 32 || it in "\"'`&|><^" }) return null
+        val driveD = trimmed.startsWith("D:", ignoreCase = true)
         val withoutDrive = if (':' in trimmed) {
-            if (!trimmed.startsWith("C:", ignoreCase = true)) return null
+            if (!trimmed.startsWith("C:", ignoreCase = true) && !(allowDriveD && driveD)) return null
             trimmed.drop(2).trimStart('\\', '/')
         } else {
             trimmed
@@ -98,16 +136,18 @@ internal object ArchiveReleaseResolver {
             return null
         }
         val name = segments.last()
+        if (driveD && segments.size != 1) return null
         val extension = name.substringAfterLast('.', "")
         if ('.' in name && extension.lowercase() !in programExtensions) return null
         val arguments = tokens.drop(1)
         if (arguments.any { ".." in it || !argument.matches(it) }) return null
-        return (listOf(segments.joinToString("\\")) + arguments).joinToString(" ")
+        return (listOf((if (driveD) "D:\\" else "") + segments.joinToString("\\")) + arguments).joinToString(" ")
     }
 
-    private fun selectPlayable(identifier: String, dosboxConf: String, files: JSONArray): ArchiveCompatibility {
+    private fun selectPlayable(identifier: String, dosboxConf: String, drive: ArchiveDrive?, files: JSONArray): ArchiveCompatibility {
         val zips = (0 until files.length()).mapNotNull(files::optJSONObject).filter { file ->
-            file.optString("name").substringAfterLast('/').lowercase().endsWith(".zip")
+            file.optString("name").substringAfterLast('/').lowercase().endsWith(".zip") &&
+                !(drive != null && drive.identifier == identifier && file.optString("name") == drive.fileName)
         }
         if (zips.isEmpty()) {
             return ArchiveCompatibility.Unavailable("The game archive is missing.")
@@ -131,7 +171,8 @@ internal object ArchiveReleaseResolver {
                 sha1.lowercase(),
                 dosboxConf,
                 "https://archive.org/details/$identifier",
-                size
+                size,
+                drive
             )
         }
         val choices = playable.distinctBy { it.fileName.lowercase() }
@@ -144,13 +185,17 @@ internal object ArchiveReleaseResolver {
         }
     }
 
-    private fun dosboxConf(command: String): String {
+    private fun dosboxConf(command: String, additionalDrive: Boolean = false): String {
         val executable = command.substringBefore(' ')
+        if (executable.startsWith("D:\\", true)) {
+            return "[autoexec]\n@echo off\nmount c .\nmount d DOS4DRV\nc:\n$command\n"
+        }
         val directory = executable.substringBeforeLast('\\', "")
         val startup = if (directory.isEmpty()) command else {
             "cd \\$directory\n${executable.substringAfterLast('\\')}${command.removePrefix(executable)}"
         }
-        return "[autoexec]\n@echo off\nmount c .\nc:\n$startup\n"
+        return "[autoexec]\n@echo off\nmount c .\n" +
+            (if (additionalDrive) "mount d DOS4DRV\n" else "") + "c:\n$startup\n"
     }
 
     fun repairLegacyStartup(configuration: String): String? {

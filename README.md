@@ -73,9 +73,13 @@ Sound Canvas substitute. See `soundfonts/TimGM6mb-NOTICE.txt` in the APK for
 attribution and source.
 Directory-backed eXoDOS CD mounts are supported when their safe path stays inside
 the selected game's archive and the directory exists.
+Directory-backed eXoDOS floppy drives A: and B: are also supported when the
+referenced directory is present in that archive. Internet Archive releases can
+use a separately published, public, checksum-verified ZIP as drive D:; its source
+is shown before launch and the installed copy retains both drives offline.
 Validated eXoDOS batches retain literal executable switches and standalone
 positional arguments (`%1` through `%9`) for COM/EXE commands. Environment
-expansion, chaining, redirection and nested batches remain unsupported.
+expansion, chaining and nested batches remain unsupported.
 Episode-menu branches, including ElfLand's, track reachable working directories
 without rewriting their batches. Missing programs, ambiguous branch targets and
 excessively complex directory control flow are rejected. The original menu's

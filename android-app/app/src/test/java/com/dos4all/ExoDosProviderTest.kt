@@ -758,6 +758,27 @@ class ExoDosProviderTest {
         }
     }
 
+    @Test fun floppyDrivesMountOnlyExistingDirectoriesInTheSelectedArchive() {
+        val source = config.replace("c:\n", "mount a .\\eXoDOS\\GAME\\DISK\\ -t floppy\nc:\n")
+        val game = zip("GAME/RUN.EXE" to "synthetic", "GAME/DISK/DATA.DAT" to "synthetic")
+        try {
+            ZipFile(game).use { input ->
+                val translated = ExoDosProvider.translateConfig("GAME", source, input)
+                assertTrue(translated.contains("mount a \"GAME\\DISK\" -t floppy"))
+                for (path in listOf("OTHER", "GAME\\MISSING", "GAME\\..\\OTHER", "GAME\\DISK\\..")) {
+                    assertThrows(IOException::class.java) {
+                        ExoDosProvider.translateConfig("GAME",
+                            source.replace("GAME\\DISK\\", path), input)
+                    }
+                }
+                assertThrows(IOException::class.java) {
+                    ExoDosProvider.translateConfig("GAME",
+                        source.replace("c:\n", "mount a .\\eXoDOS\\GAME\\DISK -t floppy\nc:\n"), input)
+                }
+            }
+        } finally { game.delete() }
+    }
+
     @Test fun soundFontMidiRequiresExplicitSelectionAndNeverAcceptsMt32OrUnknownAudio() {
         val game = zip("GAME/RUN.EXE" to "synthetic")
         try {

@@ -136,7 +136,7 @@ internal class InternetArchiveProvider(
 
     fun inspect(identifier: String): ArchiveCompatibility {
         require(IDENTIFIER_PATTERN.matches(identifier)) { "Invalid Internet Archive identifier" }
-        return ArchiveReleaseResolver.resolve(identifier, metadata(identifier))
+        return ArchiveReleaseResolver.resolve(identifier, metadata(identifier), ::metadata)
     }
 
     private fun metadata(identifier: String): String {

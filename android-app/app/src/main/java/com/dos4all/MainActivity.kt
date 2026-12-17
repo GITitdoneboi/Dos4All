@@ -1540,6 +1540,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .setTitle("Play ${entry.title}")
             .setMessage(
                 "Source: Internet Archive\nArchive: $file\n\n" +
+                    (release.additionalDrive?.let { "Additional drive D: ${it.identifier}/${it.fileName}\n\n" } ?: "") +
                     "Play uses the local player. DOS save files are stored on this device " +
                     "and kept if you remove the installed copy. Emulator save states are not provided. " +
                     "Save to device to launch later without fetching this release again."
@@ -1552,8 +1553,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     "Internet Archive"
                 ) { onProgress, cancelled, approve ->
                     ProviderPackage(
-                        ArchiveReleaseLoader(cacheDir).loadToFile(release, approve, onProgress, cancelled),
-                        release.dosboxConf
+                        ArchiveDriveBundle.prepare(release, cacheDir, approve, onProgress, cancelled),
+                        release.dosboxConf, deleteAfterUse = release.additionalDrive != null
                     )
                 }
             }
@@ -1574,8 +1575,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             try {
                 var lastUpdate = 0L
                 val cancelled = { generation != hostedLoadGeneration || activityDestroyed }
-                val file = ArchiveReleaseLoader(cacheDir).loadToFile(
-                    release, { warning -> approveLargeDownload(entry.title, warning, cancelled) },
+                val file = ArchiveDriveBundle.prepare(
+                    release, cacheDir, { warning -> approveLargeDownload(entry.title, warning, cancelled) },
                     { loaded, total ->
                         val now = SystemClock.elapsedRealtime()
                         if (now - lastUpdate >= 150 || loaded == total) {
@@ -1588,23 +1589,22 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         }
                     }, cancelled
                 )
-                val bank = soundFonts.forConfiguration("internet-archive:${release.identifier}", release.dosboxConf)
-                val mt32 = mt32Roms.pair()
-                val staged = SessionBundleStaging(sessionDirectory).stage(
-                    file,
-                    release.dosboxConf,
-                    "session-$generation.jsdos",
-                    bank,
-                    cancelled,
-                    mt32
-                )
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
-                        launchStagedSession(ProviderSession(
-                            "internet-archive:${release.identifier}",
-                            entry.title, "Internet Archive", staged, release.dosboxConf, bank != null || mt32 != null
-                        ))
+                try {
+                    val bank = soundFonts.forConfiguration("internet-archive:${release.identifier}", release.dosboxConf)
+                    val mt32 = mt32Roms.pair()
+                    val staged = SessionBundleStaging(sessionDirectory).stage(
+                        file, release.dosboxConf, "session-$generation.jsdos", bank, cancelled, mt32
+                    )
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed && generation == hostedLoadGeneration) {
+                            launchStagedSession(ProviderSession(
+                                "internet-archive:${release.identifier}",
+                                entry.title, "Internet Archive", staged, release.dosboxConf, bank != null || mt32 != null
+                            ))
+                        }
                     }
+                } finally {
+                    if (release.additionalDrive != null) java.nio.file.Files.deleteIfExists(file.toPath())
                 }
             } catch (error: Exception) {
                 runOnUiThread {

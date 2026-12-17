@@ -17,6 +17,10 @@ internal object ExoDosConfig {
         """^mount\s+d\s+("[^"]+"|\S+)\s+-t\s+cdrom$""",
         RegexOption.IGNORE_CASE
     )
+    private val floppyMount = Regex(
+        """^mount\s+([ab])\s+\.\\eXoDOS\\([A-Za-z0-9_+$~\\.-]+)\s+-t\s+floppy$""",
+        RegexOption.IGNORE_CASE
+    )
     private val imageFilename = Regex("[A-Za-z0-9_+\\$~ .-]{1,251}\\.(?:cue|iso)", RegexOption.IGNORE_CASE)
     private val batchSwitch = Regex("/[A-Za-z0-9_+\\$~-]{1,64}")
     private val positionalArgument = Regex("%[1-9]")
@@ -472,6 +476,7 @@ internal object ExoDosConfig {
         var disc: ExoDosDisc? = null
         var cdDirectory: String? = null
         var discDrive = false
+        val floppyDirectories = linkedMapOf<String, String>()
         for ((index, raw) in commands.withIndex()) {
             val command = raw.trim()
             if (command.isEmpty()) continue
@@ -479,6 +484,7 @@ internal object ExoDosConfig {
             val mountedPath = mount.matchEntire(command)
             val imagePath = imageMount.matchEntire(command)
             val directoryPath = directoryMount.matchEntire(command)
+            val floppyPath = floppyMount.matchEntire(command)
             val requestedDirectory = directoryArgument(command)
             when {
                 program == null && lower in setOf("cls", "echo off", "echo.") -> Unit
@@ -489,6 +495,15 @@ internal object ExoDosConfig {
                         unsupported("mount does not match the game directory")
                     }
                     mounted = true
+                }
+                mounted && !drive && floppyPath != null -> {
+                    val letter = floppyPath.groupValues[1].lowercase()
+                    val path = floppyPath.groupValues[2].replace('\\', '/').trimEnd('/')
+                    if (path.split('/').any { !name.matches(it) } ||
+                        !path.substringBefore('/').equals(directory, true)) {
+                        unsupported("floppy drive $letter requires a directory from another game or an unsafe path")
+                    }
+                    if (floppyDirectories.putIfAbsent(letter, path) != null) unsupported("duplicate floppy drive $letter")
                 }
                 mounted && !drive && disc == null && cdDirectory == null && directoryPath != null -> {
                     val mountedCd = directoryPath.groupValues[1].removeSurrounding("\"").replace('\\', '/')
@@ -545,6 +560,9 @@ internal object ExoDosConfig {
         }
         cdDirectory?.let {
             if (it.lowercase() !in archiveDirectories) unsupported("CD directory '$it' is missing")
+        }
+        floppyDirectories.forEach { (letter, path) ->
+            if (path.lowercase() !in archiveDirectories) unsupported("floppy drive $letter directory '$path' is missing")
         }
         val requested = call.matchEntire(program)?.groupValues?.get(1) ?: program
         val directories = linkedSetOf(workingDirectory)
@@ -607,7 +625,12 @@ internal object ExoDosConfig {
             }
             append("[autoexec]\n@echo off\nmount c ")
             append(if (discDrive && mountedDirectory.isNotEmpty()) mountedDirectory else ".")
-            append("\nc:\n")
+            append('\n')
+            floppyDirectories.forEach { (letter, path) ->
+                append("mount ").append(letter).append(" \"").append(path.replace('/', '\\'))
+                    .append("\" -t floppy\n")
+            }
+            append("c:\n")
             disc?.let { append("imgmount d \"").append(it.path).append("\" -t cdrom\n") }
             cdDirectory?.let { append("mount d \"").append(it.replace('/', '\\')).append("\" -t cdrom\n") }
             if (discDrive) append("d:\n")

@@ -421,6 +421,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             })
         }
         classicSearchRow.addView(classicQuery, LinearLayout.LayoutParams(0, dp(48), 1f))
+        classicSearchRow.addView(clearSearchButton(classicQuery) {
+            classicSearchHandler.removeCallbacks(classicSearchRefresh)
+            showClassicGames()
+        }, LinearLayout.LayoutParams(dp(68), dp(48)).apply { setMargins(dp(6), 0, 0, 0) })
         val classicRandom = button("Random")
         classicRandom.setOnClickListener {
             classicGames.randomOrNull()?.let(::confirmClassicLaunch)
@@ -498,6 +502,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             submitSearch { searchArchive() }
         }
         searchRow.addView(archiveQuery, LinearLayout.LayoutParams(0, dp(52), 1f))
+        searchRow.addView(clearSearchButton(archiveQuery) { searchArchive() },
+            LinearLayout.LayoutParams(dp(68), dp(52)).apply { setMargins(dp(6), 0, 0, 0) })
         val searchButton = button("Search")
         searchButton.setOnClickListener {
             dismissSearchKeyboard(archiveQuery)
@@ -629,6 +635,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             submitSearch { searchExoDos() }
         }
         exoSearchRow.addView(exoQuery, LinearLayout.LayoutParams(0, dp(48), 1f))
+        exoSearchRow.addView(clearSearchButton(exoQuery) { searchExoDos() },
+            LinearLayout.LayoutParams(dp(68), dp(48)).apply { setMargins(dp(6), 0, 0, 0) })
         exoSearchRow.addView(button("Search").apply {
             setOnClickListener { dismissSearchKeyboard(exoQuery); searchExoDos() }
         }, LinearLayout.LayoutParams(dp(88), dp(48)).apply { setMargins(dp(6), 0, 0, 0) })
@@ -677,6 +685,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             })
         }
         librarySearchRow.addView(libraryQuery, LinearLayout.LayoutParams(0, dp(48), 1f))
+        librarySearchRow.addView(clearSearchButton(libraryQuery),
+            LinearLayout.LayoutParams(dp(68), dp(48)).apply { setMargins(dp(6), 0, 0, 0) })
         librarySortButton = button("Sort: Added")
         librarySortButton.setOnClickListener {
             alphabeticalSort = !alphabeticalSort
@@ -763,6 +773,28 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun dismissSearchKeyboard(field: TextView) {
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(field.windowToken, 0)
+    }
+
+    private fun clearSearchButton(field: EditText, onClear: () -> Unit = {}): Button {
+        val clear = button("Clear")
+        fun updateEnabledState() {
+            clear.isEnabled = field.text.isNotEmpty()
+        }
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                updateEnabledState()
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        clear.setOnClickListener {
+            if (field.text.isNotEmpty()) {
+                field.text.clear()
+                onClear()
+            }
+        }
+        updateEnabledState()
+        return clear
     }
 
     private fun EditText.submitSearch(search: () -> Unit) {

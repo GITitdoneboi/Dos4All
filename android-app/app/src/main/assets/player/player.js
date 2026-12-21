@@ -216,6 +216,7 @@ const speedStatus = document.getElementById("speed-status");
 const speedNotice = document.getElementById("speed-notice");
 const gameCompatibilityPanel = document.getElementById("game-compatibility");
 const gameCompatibilityStatus = document.getElementById("game-compatibility-status");
+const gameCompatibilitySelect = document.getElementById("game-compatibility-select");
 for (const [mode, { label }] of Object.entries(speedModes)) {
   speedSelect.append(new Option(label, mode));
 }
@@ -272,22 +273,46 @@ function refreshGameCompatibility() {
   gameCompatibilityPanel.hidden = !isExoDos;
   if (!isExoDos) return;
   try {
-    const value = window.Dos4All?.getGameCompatibility?.(activeGameId) || "unknown";
-    gameCompatibilityStatus.textContent = compatibilityLabels[value] || "Unknown";
+    const storedValue = window.Dos4All?.getGameCompatibility?.(activeGameId) || "unknown";
+    const value = Object.prototype.hasOwnProperty.call(compatibilityLabels, storedValue) ? storedValue : "unknown";
+    gameCompatibilityStatus.textContent = compatibilityLabels[value];
+    gameCompatibilitySelect.value = value;
+    gameCompatibilitySelect.disabled = false;
   } catch (error) {
     gameCompatibilityStatus.textContent = "Could not read result";
+    gameCompatibilitySelect.value = "unknown";
+    gameCompatibilitySelect.disabled = true;
     console.error("Dos4All compatibility result read failed", error);
   }
 }
 
-function editGameCompatibility() {
-  if (!paused || !activeGameId?.startsWith("exodos:")) return;
-  window.Dos4All?.openGameCompatibility?.(activeGameId, titleNode.textContent);
+function setGameCompatibility(value) {
+  if (!paused || !activeGameId?.startsWith("exodos:")) {
+    refreshGameCompatibility();
+    return;
+  }
+  if (!Object.prototype.hasOwnProperty.call(compatibilityLabels, value)) {
+    refreshGameCompatibility();
+    return;
+  }
+  gameCompatibilitySelect.disabled = true;
+  try {
+    const save = window.Dos4All?.setGameCompatibility;
+    if (typeof save !== "function") throw new Error("The native compatibility saver is unavailable.");
+    save(activeGameId, value);
+  } catch (error) {
+    gameCompatibilitySelect.disabled = false;
+    refreshGameCompatibility();
+    console.error("Dos4All compatibility result save failed", error);
+  }
 }
 
 function updateGameCompatibility(value) {
   if (!activeGameId?.startsWith("exodos:")) return;
-  gameCompatibilityStatus.textContent = compatibilityLabels[value] || "Unknown";
+  const normalized = Object.prototype.hasOwnProperty.call(compatibilityLabels, value) ? value : "unknown";
+  gameCompatibilityStatus.textContent = compatibilityLabels[normalized];
+  gameCompatibilitySelect.value = normalized;
+  gameCompatibilitySelect.disabled = false;
 }
 const pressedPointers = new Map();
 const pressedKeyCounts = new Map();
@@ -1004,7 +1029,7 @@ window.Dos4AllPlayer = {
   openSettings() {
     if (dosPlayer && paused) window.Dos4All.openSettings();
   },
-  editGameCompatibility,
+  setGameCompatibility,
   updateGameCompatibility,
   setLibraryState,
   libraryStateFailed(gameId) {

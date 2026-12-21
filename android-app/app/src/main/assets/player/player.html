@@ -69,7 +69,14 @@
             <p class="eyebrow">TEST RESULT</p>
             <strong id="game-compatibility-status">Unknown</strong>
           </div>
-          <button id="game-compatibility-edit" type="button" onclick="window.Dos4AllPlayer.editGameCompatibility()">Set result</button>
+          <label id="game-compatibility-picker-label" for="game-compatibility-select">Set result
+            <select id="game-compatibility-select" aria-label="Set eXoDOS compatibility result"
+              onchange="window.Dos4AllPlayer.setGameCompatibility(this.value)">
+              <option value="unknown">Unknown</option>
+              <option value="working">Working</option>
+              <option value="not-working">Not working</option>
+            </select>
+          </label>
         </section>
         <label id="speed-label" for="speed-select">CPU speed
           <select id="speed-select" onchange="window.Dos4AllPlayer.setSpeed(this.value)"></select>

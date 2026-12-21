@@ -2894,12 +2894,20 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
 
         @JavascriptInterface
-        fun openGameCompatibility(gameId: String, title: String) {
+        fun setGameCompatibility(gameId: String, value: String) {
             runOnUiThread {
                 if (gameId != activeLibraryGameId() || !gameId.startsWith("exodos:")) return@runOnUiThread
-                showGameCompatibilityPicker(gameId, title) { selected ->
+                val selected = when (value) {
+                    "unknown" -> GameCompatibility.UNKNOWN
+                    "working" -> GameCompatibility.WORKING
+                    "not-working" -> GameCompatibility.NOT_WORKING
+                    else -> return@runOnUiThread
+                }
+                if (!saveGameCompatibility(gameId, selected)) {
+                    val savedValue = gameCompatibilityPreferences
+                        .getString(gameCompatibilityPreferenceKey(gameId), null) ?: "unknown"
                     player.evaluateJavascript(
-                        "window.Dos4AllPlayer?.updateGameCompatibility(${JSONObject.quote(selected.storageValue ?: "unknown")})",
+                        "window.Dos4AllPlayer?.updateGameCompatibility(${JSONObject.quote(savedValue)})",
                         null
                     )
                 }

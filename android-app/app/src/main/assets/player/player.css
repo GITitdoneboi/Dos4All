@@ -427,9 +427,9 @@ body.settings-only #player-toolbar { display: none; }
 }
 
 #game-compatibility {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
   border: 1px solid #35404d;
@@ -440,6 +440,14 @@ body.settings-only #player-toolbar { display: none; }
 #game-compatibility[hidden] { display: none; }
 #game-compatibility strong { display: block; margin-top: 3px; color: #75d6c1; }
 #game-compatibility .eyebrow { font-size: 11px; letter-spacing: .08em; }
+#game-compatibility-picker-label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: #aab3c1;
+  font-size: 13px;
+}
+#game-compatibility-select { width: 100%; min-width: 0; max-width: none; }
 
 #speed-label {
   display: flex;
@@ -451,7 +459,7 @@ body.settings-only #player-toolbar { display: none; }
 
 #speed-select { flex: 1; min-width: 0; max-width: 75%; }
 
-#speed-select, #gamepad-mappings select {
+#speed-select, #game-compatibility-select, #gamepad-mappings select {
   min-height: 48px;
   border: 1px solid #35404d;
   border-radius: 10px;

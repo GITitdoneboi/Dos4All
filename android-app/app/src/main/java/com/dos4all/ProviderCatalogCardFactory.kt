@@ -124,12 +124,6 @@ internal class ProviderCatalogCardFactory(
         artwork.addView(image, FrameLayout.LayoutParams(-1, -1))
         row.addView(artwork, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(8) })
         row.addView(makeText(presentation.title, 15f, 0xFFF4F6FA.toInt(), true))
-        presentation.primaryDetail?.let { detail ->
-            val color = if (presentation.primaryDetailTone == CatalogCardDetailTone.WARNING) {
-                0xFFFFB4A9.toInt()
-            } else 0xFF9CA8B7.toInt()
-            row.addView(makeText(detail, 12f, color, false))
-        }
         val compatibilityBadge = makeText("", 12f, compatibility.foregroundColor, true).apply {
             gravity = Gravity.CENTER
             isFocusable = true

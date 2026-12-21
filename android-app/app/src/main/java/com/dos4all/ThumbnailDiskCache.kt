@@ -10,8 +10,8 @@ internal data class CachedThumbnail(val bytes: ByteArray, val expiresAt: Long)
 
 internal class ThumbnailDiskCache(
     private val directory: File,
-    private val maxBytes: Long = 64L * 1024 * 1024,
-    private val maxEntryBytes: Long = 1024L * 1024,
+    private val maxBytes: Long = 128L * 1024 * 1024,
+    private val maxEntryBytes: Long = 2L * 1024 * 1024,
     private val maxAgeMs: Long = 7L * 24 * 60 * 60 * 1000,
     private val now: () -> Long = System::currentTimeMillis
 ) {

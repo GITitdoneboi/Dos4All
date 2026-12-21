@@ -3,10 +3,9 @@ package com.dos4all
 import com.dos4all.providers.ThumbnailDownload
 
 /**
- * Routes artwork cache keys to the provider that owns their retrieval policy.
- *
- * Cache keys deliberately retain provider prefixes so an installed game's artwork
- * can be refreshed using the same source as its catalogue card.
+ * Routes provider artwork cache keys to the provider that owns their retrieval policy.
+ * Unprefixed keys are RGB Classic Games thumbnail URLs, matching the existing cache-key
+ * convention used by catalogue cards and installed-game artwork.
  */
 internal class ProviderArtworkFetcher(
     private val archiveScreenshot: (String) -> ThumbnailDownload?,
@@ -18,14 +17,11 @@ internal class ProviderArtworkFetcher(
             archiveScreenshot(source.removePrefix(ARCHIVE_PREFIX))
         source.startsWith(EXODOS_PREFIX) ->
             exoArtwork(source.removePrefix(EXODOS_PREFIX))
-        source.startsWith(CLASSIC_PREFIX) ->
-            classicThumbnail(source.removePrefix(CLASSIC_PREFIX))
-        else -> null
+        else -> classicThumbnail(source)
     }
 
     companion object {
         const val ARCHIVE_PREFIX = "archive-screenshot:"
         const val EXODOS_PREFIX = "exodos-art:"
-        const val CLASSIC_PREFIX = "classic-thumbnail:"
     }
 }

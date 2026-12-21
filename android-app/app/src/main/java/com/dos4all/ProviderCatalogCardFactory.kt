@@ -59,7 +59,7 @@ internal object ProviderCatalogCardPresenter {
             contentDescription = "Check ${entry.title} on Internet Archive",
             thumbnailKey = "archive-screenshot:${entry.id}",
             artworkDescription = null,
-            artworkFallback = "Screenshot unavailable",
+            artworkFallback = "Loading screenshot…",
             primaryDetail = metadata,
             secondaryDetail = "Internet Archive$downloads"
         )

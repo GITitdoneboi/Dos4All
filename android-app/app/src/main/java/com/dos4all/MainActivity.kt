@@ -118,6 +118,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var pendingHostedLaunch: HostedLaunch? = null
     private var pendingInstalled: InstalledGame? = null
     private var activeInstalled: InstalledGame? = null
+    private val providerLaunchQueue = PlayerReadyLaunchQueue<ProviderSession>()
     private var activeProviderSession: ProviderSession? = null
     private var savingGameId: String? = null
     @Volatile private var installGeneration = 0
@@ -226,6 +227,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         thumbnailExecutor.shutdownNow()
         hostedLoadGeneration++
         installGeneration++
+        providerLaunchQueue.clear()
         hostedArchive = null
         if (::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
@@ -768,6 +770,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         if (defaultGamepadSettingsOpen) openDefaultGamepadSettings()
         pendingGame?.let(::launchPendingGame)
         pendingInstalled?.let(::launchPendingInstalled)
+        providerLaunchQueue.dispatchPending(::dispatchProviderSession)
         if (pendingHostedGame) launchPendingHostedGame()
     }
 
@@ -1091,6 +1094,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun playExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
         if (soundFontImportBusy()) return
+        providerLaunchQueue.clear()
         val generation = ++hostedLoadGeneration
         val title = "${entry.title} - eXoDOS"
         activeHostedGame = true
@@ -1500,6 +1504,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun playArchiveRelease(entry: CatalogEntry, release: ArchiveRelease) {
         if (soundFontImportBusy()) return
+        providerLaunchQueue.clear()
         val generation = ++hostedLoadGeneration
         val title = "${entry.title} - Internet Archive"
         activeHostedGame = true
@@ -1579,6 +1584,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun prepareLocalLaunch(id: String, title: String, file: File, ready: () -> Unit) {
+        providerLaunchQueue.clear()
         val generation = ++hostedLoadGeneration
         stagedLocalUrl = null
         home.visibility = View.GONE
@@ -1620,6 +1626,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun playGameReady(game: LocalGame) {
+        providerLaunchQueue.clear()
         try {
             activityState.recordLaunch(game.id, game.title)
         } catch (e: Exception) {
@@ -2075,6 +2082,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun playClassicGame(game: ClassicDosGame) {
         if (soundFontImportBusy()) return
+        providerLaunchQueue.clear()
         val generation = ++hostedLoadGeneration
         val title = "${game.title} - RGB Classic Games"
         val started = SystemClock.elapsedRealtime()
@@ -2334,6 +2342,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun playInstalledReady(game: InstalledGame) {
+        providerLaunchQueue.clear()
         try {
             activityState.recordLaunch(game.id, game.title)
         } catch (e: Exception) {
@@ -2384,6 +2393,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         pendingGame = null
         activeInstalled = null
         pendingInstalled = null
+        providerLaunchQueue.submit(session, playerReady, ::dispatchProviderSession)
+    }
+
+    private fun dispatchProviderSession(session: ProviderSession) {
+        if (activeProviderSession !== session) return
         player.evaluateJavascript(
             "window.Dos4AllPlayer && window.Dos4AllPlayer.launch(" +
                 "${JSONObject.quote("https://appassets.androidplatform.net/sessions/${Uri.encode(session.bundle.name)}")}," +
@@ -2432,6 +2446,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun returnToLibrary() {
         defaultGamepadSettingsOpen = false
         hostedLoadGeneration++
+        providerLaunchQueue.clear()
         if (::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
             player.visibility = View.GONE

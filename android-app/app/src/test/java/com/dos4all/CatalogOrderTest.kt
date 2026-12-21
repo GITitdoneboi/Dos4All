@@ -8,6 +8,13 @@ import org.junit.Test
 
 class CatalogOrderTest {
     @Test
+    fun retroidPortraitWidthUsesThreeColumns() {
+        assertEquals(3, catalogColumnCount(468))
+        assertEquals(2, catalogColumnCount(360))
+        assertEquals(4, catalogColumnCount(600))
+    }
+
+    @Test
     fun firstHundredArtworkItemsPreloadAndLaterItemsLoadNearViewport() {
         assertTrue((0 until 100).all { shouldLoadCatalogArtwork(it, false) })
         assertFalse(shouldLoadCatalogArtwork(100, false))

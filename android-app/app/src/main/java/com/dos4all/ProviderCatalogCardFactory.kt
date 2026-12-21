@@ -1,6 +1,7 @@
 package com.dos4all
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -95,6 +96,8 @@ internal class ProviderCatalogCardFactory(
     fun exoDosCard(
         presentation: ProviderCatalogCardPresentation,
         grid: GridLayout,
+        compatibility: GameCompatibility,
+        onCompatibilityClick: (onSelected: (GameCompatibility) -> Unit) -> Unit,
         onClick: () -> Unit
     ): View {
         val row = LinearLayout(context).apply {
@@ -125,8 +128,33 @@ internal class ProviderCatalogCardFactory(
             } else 0xFF9CA8B7.toInt()
             row.addView(makeText(detail, 12f, color, false))
         }
+        val compatibilityBadge = makeText("", 10f, compatibility.foregroundColor, true).apply {
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            isFocusable = true
+            isClickable = true
+            setOnClickListener {
+                onCompatibilityClick { selected ->
+                    bindCompatibilityBadge(this, selected)
+                }
+            }
+        }
+        bindCompatibilityBadge(compatibilityBadge, compatibility)
+        row.addView(compatibilityBadge, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(6) })
         bindGridRightNavigation(grid, row, row, null)
         return row
+    }
+
+    private fun bindCompatibilityBadge(view: TextView, status: GameCompatibility) {
+        view.text = status.cardLabel
+        view.setTextColor(status.foregroundColor)
+        view.contentDescription = "Game compatibility: ${status.label}. Select to change the test result."
+        view.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(10).toFloat()
+            setColor(status.backgroundColor)
+        }
     }
 
     fun internetArchiveCard(

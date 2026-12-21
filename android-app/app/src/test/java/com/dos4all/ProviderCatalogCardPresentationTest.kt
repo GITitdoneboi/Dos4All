@@ -14,7 +14,8 @@ class ProviderCatalogCardPresentationTest {
         val available = ExoDosEntry("Commander Keen (1990)", "keen.zip", "abc", 2048)
         val availableCard = ProviderCatalogCardPresenter.exoDos(available) { "${it} bytes" }
 
-        assertEquals("Commander Keen (1990)", availableCard.title)
+        assertEquals("Commander Keen", availableCard.title)
+        assertEquals("1990", availableCard.dateDetail)
         assertEquals("Check Commander Keen (1990) in eXoDOS", availableCard.contentDescription)
         assertEquals("exodos-art:${available.id}", availableCard.thumbnailKey)
         assertEquals("Artwork for Commander Keen (1990)", availableCard.artworkDescription)
@@ -25,6 +26,7 @@ class ProviderCatalogCardPresentationTest {
         val unavailable = available.copy(unavailable = "Archive is restricted.")
         val unavailableCard = ProviderCatalogCardPresenter.exoDos(unavailable) { "unused" }
         assertEquals("Archive is restricted.", unavailableCard.primaryDetail)
+        assertEquals("1990", unavailableCard.dateDetail)
         assertEquals(CatalogCardDetailTone.WARNING, unavailableCard.primaryDetailTone)
     }
 
@@ -68,6 +70,7 @@ class ProviderCatalogCardPresentationTest {
         val card = ProviderCatalogCardPresenter.internetArchive(entry) { error("No count expected") }
 
         assertNull(card.primaryDetail)
+        assertNull(card.dateDetail)
         assertEquals("Internet Archive", card.secondaryDetail)
     }
 

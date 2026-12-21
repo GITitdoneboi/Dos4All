@@ -225,7 +225,10 @@ The old `/hosted/` WebView endpoint, native archive byte-array state, `launchPen
 - Player JavaScript syntax check: passed.
 - Portable Node tests: 43 passed, 8 environment-dependent tests skipped, 0 failed.
 - Python importer tests: 7 passed, 0 failed.
-- Android Kotlin tests now include WebView policy, launch queue, install coordination and provider request gate coverage. The hosted Android runner has not yet reported a successful Gradle result; do not claim an Android test/build pass until it completes successfully.
+- Android Kotlin unit tests: passed on the hosted Android runner at PR head `bedea1a` (workflow [#50726483213](https://github.com/GITitdoneboi/Dos4All/actions/runs/50726483213)).
+- Pinned js-dos runtime generation: passed.
+- Debug APK assembly and artifact upload: passed (artifact `dos4all-debug-apk`, ID `17406714201`).
+- The Archive card presentation assertion was corrected to expect the initial `Loading screenshot…` state supplied by `ProviderCatalogCardPresenter`.
 ## 9. Documentation and test inventory follow-up — completed
 
 `tests/README.md` now describes the Kotlin, portable Node and Python suites that exist today, including the environment variables and safety requirements for emulator/browser tests. The obsolete `tests/test_gui.py` was removed because its `gui.dos2android_gui` module no longer exists in the current repository. Detailed historical milestone evidence remains in `PROGRESS.md`.

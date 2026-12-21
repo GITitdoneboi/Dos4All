@@ -62,7 +62,9 @@ The readiness race identified in the initial audit is fixed at the dispatch boun
 ## Other lifecycle coordination
 
 - `returnToLibrary()` increments `hostedLoadGeneration`, clears the provider readiness queue, requests player stop, hides the WebView, clears active/pending session fields and `stagedLocalUrl`, and returns to the library.
-- `onDestroy()` marks the activity destroyed, increments the launch/install generations, clears the provider readiness queue, stops the player and destroys the WebView.
+- `onDestroy()` marks the activity destroyed, increments the launch/install generations, invalidates provider request gates, closes the provider catalogue coordinator, shuts down its bounded worker pool, clears the provider readiness queue, stops the player and destroys the WebView.
+- eXoDOS index loads, Internet Archive search/pagination and RGB Classic Games catalogue loads now use `ProviderCatalogCoordinator`. Provider calls run on a bounded three-thread executor; progress, success and failure callbacks are marshalled to the main executor.
+- Each catalogue request still uses its own `ProviderRequestGate`. A newer request suppresses an older completion, and closing the coordinator suppresses callbacks queued before activity destruction.
 - `onPause()` flushes DOS filesystem saves and pauses the player when `isPlaying()` is true.
 - `onResume()` reports deferred download/save errors and resumes the player when `isPlaying()` is true.
 - `isPlaying()` currently derives state from `activeGame != null || activeHostedGame || activeInstalled != null`. It does not directly inspect `activeProviderSession`; provider play relies on `activeHostedGame` being set consistently.

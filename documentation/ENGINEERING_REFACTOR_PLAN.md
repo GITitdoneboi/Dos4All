@@ -90,6 +90,13 @@ Coordinates existing `BundleImporter`, `InstalledGameInstaller`, `HostedArchiveL
 
 Move view construction and rendering out of the activity in small slices. The first extraction should be a leaf UI area with limited state coupling, not the entire home screen.
 
+**First provider-card slice implemented:** `ProviderCatalogCardPresenter` and `ProviderCatalogCardFactory`.
+
+- The presenter maps eXoDOS, Internet Archive and RGB Classic Games domain records into a small Android-independent card presentation model.
+- The factory builds the three provider card variants and preserves the existing card spacing, typography, thumbnail tags, fallback labels, accessibility descriptions and controller right-navigation binding.
+- `MainActivity` retains all domain actions: Archive inspection, eXoDOS confirmation/play/install and Classic play/install. The factory receives callbacks and cannot initiate provider operations itself.
+- Four JVM tests cover presentation mapping, unavailable eXoDOS warning state, optional Archive metadata/download counts, and optional Classic artwork.
+
 **Key tests:** preserve filtering, sorting, favourites, recent history, grid navigation, accessibility labels and empty/error states.
 
 ### F. Audio asset selection

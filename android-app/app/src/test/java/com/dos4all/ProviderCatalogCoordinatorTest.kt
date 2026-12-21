@@ -32,8 +32,8 @@ class ProviderCatalogCoordinatorTest {
         val coordinator = ProviderCatalogCoordinator(worker, callbacks)
         val received = mutableListOf<String>()
 
-        coordinator.submit(gate, { "older" }, received::add) { throw it }
-        coordinator.submit(gate, { "newer" }, received::add) { throw it }
+        coordinator.submit(gate, { "older" }, { received += it }) { throw it }
+        coordinator.submit(gate, { "newer" }, { received += it }) { throw it }
 
         worker.runAll()
         callbacks.runAll()
@@ -78,12 +78,12 @@ class ProviderCatalogCoordinatorTest {
                 report(10)
                 "old"
             },
-            onProgress = progress::add,
-            onSuccess = results::add,
+            onProgress = { progress += it },
+            onSuccess = { results += it },
             onFailure = { throw it }
         )
         worker.runNext()
-        coordinator.submit(gate, { "new" }, results::add) { throw it }
+        coordinator.submit(gate, { "new" }, { results += it }) { throw it }
         worker.runAll()
         callbacks.runAll()
 

@@ -97,6 +97,18 @@ A target should identify its source (local, installed or provider-staged), stabl
 7. A save-to-device failure does not clear or stop the active provider session.
 8. Only one source-specific active target can exist at a time, and the active library ID always belongs to that target.
 
-## Next implementation slice
+## Provider readiness fix — implemented
 
-First introduce an explicit pending-provider launch slot (or a common pending launch target) and gate provider dispatch on `playerReady`. Keep the current generation-token cancellation rules and active-session metadata unchanged. Add the readiness tests before attempting the broader sealed-state refactor.
+The provider path now uses `PlayerReadyLaunchQueue<ProviderSession>`:
+
+- `launchStagedSession()` retains the active provider-session metadata, then submits the session to the queue.
+- If `playerReady` is true, the session dispatches immediately.
+- If the page is not yet ready, the queue retains the pending target; `handlePlayerPageReady()` dispatches it once.
+- Dispatch checks that the queued session is still the exact active session object, preventing a stale target from launching.
+- A new provider/local/installed launch preparation clears any pending provider target. `returnToLibrary()` and `onDestroy()` also clear it.
+- The original generation counters and Save to library metadata remain unchanged.
+
+The queue's JUnit tests cover delayed dispatch, immediate dispatch, exactly-once behaviour, replacement by a newer target, cancellation and clearing an older pending target when a newer target is immediately dispatched.
+
+This closes the inconsistency identified above at the dispatch boundary. It does not yet replace the broader activity state fields, nor does it prove full end-to-end behaviour on a physical Android device. The Android Gradle test job is being used to compile and run these tests.
+

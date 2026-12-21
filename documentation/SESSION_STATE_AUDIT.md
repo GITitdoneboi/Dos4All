@@ -111,4 +111,3 @@ The provider path now uses `PlayerReadyLaunchQueue<ProviderSession>`:
 The queue's JUnit tests cover delayed dispatch, immediate dispatch, exactly-once behaviour, replacement by a newer target, cancellation and clearing an older pending target when a newer target is immediately dispatched.
 
 This closes the inconsistency identified above at the dispatch boundary. It does not yet replace the broader activity state fields, nor does it prove full end-to-end behaviour on a physical Android device. The Android Gradle test job is being used to compile and run these tests.
-

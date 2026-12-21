@@ -26,6 +26,8 @@ internal class PlayerWebViewFactory(
 ) {
     @SuppressLint("SetJavaScriptEnabled")
     fun create(): WebView {
+        // Keep remote inspection available to the developer in debug APKs only.
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
             .addPathHandler(

@@ -194,13 +194,21 @@ The old `/hosted/` WebView endpoint, native archive byte-array state, `launchPen
 - The activity retains the progress UI, duplicate-install guard, generation token, cancellation ownership, approval prompts and library refresh.
 - Four JUnit tests cover successful install/cleanup, cancellation after acquisition, retention of cached sources, and cleanup after install failure.
 
+### Provider request lifecycle
+
+- `ProviderRequestGate` now owns atomic generation tokens for eXoDOS index loading, Internet Archive search/pagination and the RGB Classic Games catalogue.
+- Starting a newer request invalidates older completions. Invalid search input and activity destruction explicitly invalidate affected streams.
+- Each screen has a separate gate, so a refresh in one provider does not invalidate another provider's in-flight result.
+- Four JUnit tests cover stale completions, invalidation, independent streams and monotonic tokens.
+- Provider parsing, source URLs, pagination policies, sorting, compatibility checks and rendering remain in their existing provider/activity code. This slice centralises request validity only; it does not attempt to create a broad generic provider framework.
+
 ### Validation status
 
 - Clean-clone `git diff --check`: passed.
 - Player JavaScript syntax check: passed.
 - Portable Node tests: 43 passed, 8 environment-dependent tests skipped, 0 failed.
 - Python importer tests: 7 passed, 0 failed.
-- Android Kotlin tests, including the new WebView policy, launch queue and provider-install coordinator tests, are configured in GitHub Actions. The connected Windows workstation does not have an Android SDK, so the Gradle run is being validated on the hosted runner. Do not claim an Android test/build pass until that job completes successfully.
+- Android Kotlin tests now include WebView policy, launch queue, install coordination and provider request gate coverage. The hosted Android runner has not yet reported a successful Gradle result; do not claim an Android test/build pass until it completes successfully.
 ## 9. Documentation and test inventory follow-up — completed
 
 `tests/README.md` now describes the Kotlin, portable Node and Python suites that exist today, including the environment variables and safety requirements for emulator/browser tests. The obsolete `tests/test_gui.py` was removed because its `gui.dos2android_gui` module no longer exists in the current repository. Detailed historical milestone evidence remains in `PROGRESS.md`.

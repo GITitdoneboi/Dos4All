@@ -97,6 +97,7 @@ const player = await readFile(
   new URL("../android-app/app/src/main/assets/player/player.js", import.meta.url), "utf8"
 );
 const physicalInput = player.slice(player.indexOf("function physicalInput("), player.indexOf("\nfunction releaseGamepad("));
+const button = player.slice(player.indexOf("  gamepadButton("), player.indexOf("\n  gamepadAxes(", player.indexOf("  gamepadButton(")));
 const axes = player.slice(player.indexOf("  gamepadAxes("), player.indexOf("\n  releaseGamepad(deviceId", player.indexOf("  gamepadAxes(")));
 const gamepadSource = await readFile(
   new URL("../android-app/app/src/main/assets/player/gamepad.js", import.meta.url), "utf8"
@@ -107,6 +108,11 @@ test("Pointer mode reserves both sticks and shoulders, then restores saved keybo
   const events = [];
   const context = {
     directTouch: { hidden: false }, commandInterface: {}, paused: false,
+    gamepadJoystickEnabled: false,
+    dosJoystick: {
+      setAxes: (x, y) => events.push(["joystickAxes", x, y]),
+      setButton: (index, down) => events.push(["joystickButton", index, down])
+    },
     document: { getElementById: () => ({ hidden: true }) },
     gamepadMapping: { "key:102": 81, "key:103": 69, "axis:lx+": 262, "axis:rx+": 68, "axis:hx+": 10 },
     gamepadMouse: {
@@ -116,10 +122,10 @@ test("Pointer mode reserves both sticks and shoulders, then restores saved keybo
     releasePointer: id => events.push(["release", id]),
     pressKey: (id, key) => events.push(["key", id, key]),
     axisDirections,
-    menuNavigation: { axes: () => false }
+    menuNavigation: { axes: () => false, button: () => false }
   };
   vm.createContext(context);
-  vm.runInContext(`${physicalInput}\nglobalThis.bridge = {${axes}};`, context);
+  vm.runInContext(`${physicalInput}\nglobalThis.bridge = {${button}${axes}};`, context);
   context.physicalInput(7, "key:102", true);
   context.physicalInput(7, "key:103", false);
   context.bridge.gamepadAxes(7, 1, 0, 1, 0, 1, 0, 0, 0);
@@ -133,4 +139,14 @@ test("Pointer mode reserves both sticks and shoulders, then restores saved keybo
   context.bridge.gamepadAxes(7, 1, 0, 0, 0, 1, 0, 0, 0);
   assert.deepEqual(events.filter(e => e[0] === "key").map(e => e[2]), [81, 262, 68]);
   assert.equal(events.filter(e => e[0].startsWith("mouse")).length, 0);
+
+  events.length = 0;
+  context.gamepadJoystickEnabled = true;
+  context.bridge.gamepadAxes(7, 0.25, -0.75, 1, 0, 1, 0, 0, 0);
+  context.bridge.gamepadButton(7, 96, true);
+  context.bridge.gamepadButton(7, 97, true);
+  assert.deepEqual(events.filter(e => e[0] === "joystickAxes"), [["joystickAxes", 0.25, -0.75]]);
+  assert.deepEqual(events.filter(e => e[0] === "joystickButton"),
+    [["joystickButton", 0, true], ["joystickButton", 1, true]]);
+  assert.deepEqual(events.filter(e => e[0] === "key").map(e => e[2]), [10, 68]);
 });

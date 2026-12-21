@@ -114,6 +114,10 @@ try {
         (Join-Path $licenses 'emulators-audio-SOURCE.txt') -Force
     Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-aspect.patch') `
         (Join-Path $licenses 'emulators-aspect.patch') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-joystick.patch') `
+        (Join-Path $licenses 'emulators-joystick.patch') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-joystick-SOURCE.txt') `
+        (Join-Path $licenses 'emulators-joystick-SOURCE.txt') -Force
     Copy-Item (Join-Path $PSScriptRoot 'patches\jsdos-8.5.4-local-bundle-cache-SOURCE.txt') `
         (Join-Path $licenses 'jsdos-local-bundle-cache-SOURCE.txt') -Force
     Copy-Item $cachePatch (Join-Path $licenses 'jsdos-local-bundle-cache.patch') -Force
@@ -151,6 +155,8 @@ foreach ($required in @(
     'licenses\emulators-GPL-2.0.txt',
     'licenses\emulators-audio-SOURCE.txt',
     'licenses\emulators-aspect.patch',
+    'licenses\emulators-joystick.patch',
+    'licenses\emulators-joystick-SOURCE.txt',
     'licenses\jsdos-local-bundle-cache-SOURCE.txt',
     'licenses\jsdos-local-bundle-cache.patch',
     'licenses\libzip-LICENSE.txt',

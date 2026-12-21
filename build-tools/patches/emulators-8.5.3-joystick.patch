@@ -1,0 +1,30 @@
+diff --git a/src/dos/dosbox/cpp/worker-protocol.cpp b/src/dos/dosbox/cpp/worker-protocol.cpp
+index d9519b8..060ba0d 100644
+--- a/src/dos/dosbox/cpp/worker-protocol.cpp
++++ b/src/dos/dosbox/cpp/worker-protocol.cpp
+@@ -3,0 +4,2 @@
++#include <dosbox.h>
++#include <joystick.h>
+@@ -128,0 +131,9 @@ EM_JS(void, ws_init_runtime, (const char* sessionId), {
++            case "dos4all-joystick": {
++              if (typeof message.enabled !== "boolean" ||
++                  !Number.isFinite(message.x) || !Number.isFinite(message.y) ||
++                  !Number.isInteger(message.buttons) || message.buttons < 0 || message.buttons > 3) {
++                Module.err("Invalid DOS joystick input");
++                break;
++              }
++              Module._dos4allJoystick(message.enabled ? 1 : 0, message.x, message.y, message.buttons);
++            } break;
+@@ -1149,0 +1161,12 @@ extern "C" void EMSCRIPTEN_KEEPALIVE mouseSync(uint64_t syncMs) {
++extern "C" void EMSCRIPTEN_KEEPALIVE dos4allJoystick(int enabled, float x, float y, int buttons) {
++  if (x < -1.0f) x = -1.0f;
++  if (x > 1.0f) x = 1.0f;
++  if (y < -1.0f) y = -1.0f;
++  if (y > 1.0f) y = 1.0f;
++  JOYSTICK_Enable(0, enabled != 0);
++  JOYSTICK_Move_X(0, x);
++  JOYSTICK_Move_Y(0, y);
++  JOYSTICK_Button(0, 0, (buttons & 1) != 0);
++  JOYSTICK_Button(0, 1, (buttons & 2) != 0);
++}
++

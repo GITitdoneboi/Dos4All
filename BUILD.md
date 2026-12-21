@@ -135,9 +135,15 @@ The runtime source is checked out at
 `f9ab5b3afc2f8bb748a8cd688d8d3603df270351`; generated runtime assets are kept
 in ignored `build\dos4all-runtime`. The build also checks out js-dos emulators
 8.5.3 at `e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5`, initializes its pinned
-submodules, and applies `build-tools\patches\emulators-8.5.3-audio.patch`
-and `build-tools\patches\emulators-8.5.3-aspect.patch`, followed by
-`build-tools\patches\emulators-8.5.3-fluidsynth.patch`.
+submodules, and applies `build-tools\patches\emulators-8.5.3-audio.patch`,
+`build-tools\patches\emulators-8.5.3-aspect.patch`,
+`build-tools\patches\emulators-8.5.3-fluidsynth.patch`, and
+`build-tools\patches\emulators-8.5.3-joystick.patch`.
+The joystick patch routes the saved in-game Joystick toggle through js-dos's
+backend-event channel into DOSBox's existing joystick axes and two button
+interfaces. It enables a true guest-visible DOS joystick rather than translating
+the left stick to arrow keys. The patch and source notice are packaged with
+the runtime.
 `Build-EmulatorsAudio.ps1` builds the DOSBox worker with Emscripten 5.0.2 and
 the upstream worker bootstrap, and rebuilds the JavaScript worklet from that
 same patched source. It refuses unexpected source changes. The upstream

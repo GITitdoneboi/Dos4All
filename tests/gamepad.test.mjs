@@ -10,6 +10,7 @@ const {
   axisDirections, gamepadInputs, hasGamepadMapping, isGameProfileEnabled,
   loadControlCatalogue, readDefaultGamepadMapping, setGameProfileEnabled,
   readGamepadMapping, resetDefaultGamepadMapping, resetGamepadMapping,
+  readJoystickEnabled, resetJoystickEnabled, writeJoystickEnabled,
   validateControlCatalogue, writeDefaultGamepadMapping, writeGamepadMapping
 } =
   await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
@@ -78,6 +79,25 @@ test("invalid saved or new mappings are rejected", () => {
   mapping["key:96"] = 9999;
   assert.throws(() => writeGamepadMapping(storage, "one", mapping), /invalid/);
   assert.throws(() => readGamepadMapping(storage, ""), /identifier/);
+});
+
+test("DOS joystick mode is saved per game and defaults off", () => {
+  const storage = createStorage();
+  assert.equal(readJoystickEnabled(storage, "one"), false);
+  assert.equal(readJoystickEnabled(storage, "two"), false);
+  writeJoystickEnabled(storage, "one", true);
+  assert.equal(readJoystickEnabled(storage, "one"), true);
+  assert.equal(readJoystickEnabled(storage, "two"), false);
+  writeJoystickEnabled(storage, "one", false);
+  assert.equal(readJoystickEnabled(storage, "one"), false);
+  writeJoystickEnabled(storage, "two", true);
+  assert.equal(readJoystickEnabled(storage, "two"), true);
+  resetJoystickEnabled(storage, "two");
+  assert.equal(readJoystickEnabled(storage, "two"), false);
+  assert.throws(() => writeJoystickEnabled(storage, "one", 1), /boolean/);
+  storage.setItem("dos4all-gamepad-joystick:bad", "yes");
+  assert.throws(() => readJoystickEnabled(storage, "bad"), /invalid/);
+  assert.throws(() => readJoystickEnabled(storage, ""), /identifier/);
 });
 
 test("stick and trigger deadzones release both directions at rest", () => {

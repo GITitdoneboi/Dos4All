@@ -1,0 +1,20 @@
+﻿Dos4All DOS joystick bridge for the pinned js-dos emulators 8.5.3 source.
+
+Source baseline:
+- Repository: https://github.com/caiiiycuk/emulators
+- Commit: e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5
+- License: GPL-2.0 (upstream emulators package)
+
+Patch:
+- emulators-8.5.3-joystick.patch
+
+The patch adds a validated dos4all-joystick backend event to the pinned
+worker protocol and exports dos4allJoystick from the WebAssembly module.
+It forwards the enabled state, two normalized analogue axes and two button
+bits into DOSBox's existing JOYSTICK_Enable, JOYSTICK_Move_X,
+JOYSTICK_Move_Y and JOYSTICK_Button interfaces. It does not add a new
+joystick implementation or alter DOSBox's guest-side 0x201 interface.
+
+The corresponding source remains available in the pinned upstream repository.
+The patch is applied during Build-EmulatorsAudio.ps1 and the generated
+runtime includes this source notice and patch.

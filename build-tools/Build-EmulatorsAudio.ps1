@@ -13,6 +13,7 @@ $output = [IO.Path]::GetFullPath($OutputDirectory)
 $patch = Join-Path $PSScriptRoot 'patches\emulators-8.5.3-audio.patch'
 $aspectPatch = Join-Path $PSScriptRoot 'patches\emulators-8.5.3-aspect.patch'
 $fluidPatch = Join-Path $PSScriptRoot 'patches\emulators-8.5.3-fluidsynth.patch'
+$joystickPatch = Join-Path $PSScriptRoot 'patches\emulators-8.5.3-joystick.patch'
 $commit = 'e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5'
 
 foreach ($command in @('git', 'node', 'corepack', 'emcc', 'emcmake', 'cmake', 'ninja')) {
@@ -56,11 +57,23 @@ if ($LASTEXITCODE -ne 0 -or ($submodules | Where-Object { $_ -match '^[-+U]' }))
 
 $changes = (& git -C $source diff HEAD --binary --unified=0) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw 'Checking emulator source changes failed.' }
-$audioChanges = [IO.File]::ReadAllText($patch).Replace("`r`n", "`n").TrimEnd()
-$aspectChanges = [IO.File]::ReadAllText($aspectPatch).Replace("`r`n", "`n").TrimEnd()
-$expected = $aspectChanges + "`n" + $audioChanges
-$fluidChanges = [IO.File]::ReadAllText($fluidPatch).Replace("`r`n", "`n").TrimEnd()
-$withFluid = $expected + "`n" + $fluidChanges
+function Get-OrderedPatchText([string[]]$PatchPaths) {
+    $sections = @()
+    foreach ($patchPath in $PatchPaths) {
+        $contents = [IO.File]::ReadAllText($patchPath).Replace("`r`n", "`n").TrimEnd()
+        foreach ($section in [regex]::Split($contents, '(?m)(?=^diff --git )')) {
+            if ($section -match '^diff --git a/([^ ]+) b/') {
+                $sections += [PSCustomObject]@{ Path = $Matches[1]; Text = $section.TrimEnd() }
+            }
+        }
+    }
+    return (($sections | Sort-Object Path | ForEach-Object { $_.Text }) -join "`n")
+}
+
+$audioChanges = Get-OrderedPatchText @($patch)
+$expected = Get-OrderedPatchText @($aspectPatch, $patch)
+$withFluid = Get-OrderedPatchText @($aspectPatch, $patch, $fluidPatch)
+$withJoystick = Get-OrderedPatchText @($aspectPatch, $patch, $fluidPatch, $joystickPatch)
 if (-not $changes) {
     & git -C $source apply --unidiff-zero --check $patch
     if ($LASTEXITCODE -ne 0) { throw 'The audio patch does not apply to the pinned source.' }
@@ -72,16 +85,25 @@ if (-not $changes -or $changes.TrimEnd() -eq $audioChanges) {
     if ($LASTEXITCODE -ne 0) { throw 'The aspect-scaler patch does not apply to the pinned source.' }
     & git -C $source apply --unidiff-zero $aspectPatch
     if ($LASTEXITCODE -ne 0) { throw 'Applying the aspect-scaler patch failed.' }
-} elseif ($changes.TrimEnd() -ne $expected -and $changes.TrimEnd() -ne $withFluid) {
-    throw "Emulator source has changes other than the expected audio and aspect patches: $source"
+} elseif ($changes.TrimEnd() -ne $expected -and $changes.TrimEnd() -ne $withFluid -and
+          $changes.TrimEnd() -ne $withJoystick) {
+    throw "Emulator source has changes other than the expected audio, aspect and joystick patches: $source"
 }
 
 $changes = (& git -C $source diff HEAD --binary --unified=0) -join "`n"
-if ($changes.TrimEnd() -ne $withFluid) {
+if ($changes.TrimEnd() -ne $withFluid -and $changes.TrimEnd() -ne $withJoystick) {
     & git -C $source apply --unidiff-zero --check $fluidPatch
     if ($LASTEXITCODE -ne 0) { throw 'The optional FluidSynth patch does not apply.' }
     & git -C $source apply --unidiff-zero $fluidPatch
     if ($LASTEXITCODE -ne 0) { throw 'Applying the FluidSynth patch failed.' }
+}
+$changes = (& git -C $source diff HEAD --binary --unified=0) -join "`n"
+if ($LASTEXITCODE -ne 0) { throw 'Checking joystick emulator source changes failed.' }
+if ($changes.TrimEnd() -ne $withJoystick) {
+    & git -C $source apply --unidiff-zero --check $joystickPatch
+    if ($LASTEXITCODE -ne 0) { throw 'The DOS joystick input patch does not apply to the pinned emulator source.' }
+    & git -C $source apply --unidiff-zero $joystickPatch
+    if ($LASTEXITCODE -ne 0) { throw 'Applying the DOS joystick input patch failed.' }
 }
 Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-midi.cpp') (Join-Path $source 'native\jsdos\dosbox\dos4all-midi.cpp') -Force
 Copy-Item (Join-Path $PSScriptRoot 'native\dos4all-mt32.cpp') (Join-Path $source 'native\jsdos\dosbox\dos4all-mt32.cpp') -Force

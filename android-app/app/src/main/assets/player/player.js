@@ -4,12 +4,14 @@ import {
   axisDirections, gamepadInputs, hasGamepadMapping, isGameProfileEnabled, keyChoices,
   loadControlCatalogue, readDefaultGamepadMapping, setGameProfileEnabled,
   readGamepadMapping, resetDefaultGamepadMapping, resetGamepadMapping,
+  readJoystickEnabled, resetJoystickEnabled, writeJoystickEnabled,
   writeDefaultGamepadMapping, writeGamepadMapping
 } from "./gamepad.js";
 import { byteProgress, frameHasContent } from "./loading-progress.js";
 import { readSpeedPreference, speedEvents, speedModes, writeSpeedMode } from "./speed-preferences.js";
 import { createOverlayVisibility } from "./overlay-visibility.js";
 import { createGamepadMouse, createMouseButtons } from "./gamepad-mouse.js";
+import { createDosJoystick } from "./gamepad-joystick.js";
 import { createMenuNavigation } from "./menu-navigation.js";
 import { createSaveCoordinator } from "./save-coordinator.js";
 import { appendKey, functionKeys, renderKeyboard } from "./touch-keyboard.js";
@@ -152,6 +154,7 @@ const touchFallback = document.getElementById("touch-fallback");
 const directTouch = document.getElementById("direct-touch");
 const controlsButton = document.getElementById("controls-button");
 const pointerButton = document.getElementById("pointer-button");
+const joystickButton = document.getElementById("joystick-button");
 const mouseClickButton = document.getElementById("mouse-click-button");
 let touchMouseButton = 0;
 const database = "dos4all-player";
@@ -163,6 +166,7 @@ let touchProfile = null;
 let touchMouseController = null;
 let activeGameId = null;
 let gamepadMapping = null;
+let gamepadJoystickEnabled = false;
 let gameControlProfile = null;
 let gameControlError = "";
 let cataloguePromise = null;
@@ -433,9 +437,11 @@ function releaseAllKeys() {
   }
   pressedPointers.clear();
   pressedKeyCounts.clear();
+  dosJoystick.reset();
 }
 
 const mouseButton = createMouseButtons(() => commandInterface);
+const dosJoystick = createDosJoystick((event) => commandInterface?.sendBackendEvent(event));
 const gamepadMouse = createGamepadMouse(
   () => commandInterface,
   () => Boolean(commandInterface) && !directTouch.hidden && !paused &&
@@ -461,6 +467,7 @@ function physicalInput(deviceId, id, down) {
 function releaseGamepad(deviceId = null) {
   menuNavigation.release(deviceId);
   gamepadMouse.release(deviceId);
+  dosJoystick.reset();
   const prefix = deviceId === null ? "gamepad:" : `gamepad:${deviceId}:`;
   for (const pointer of pressedPointers.keys()) {
     if (typeof pointer === "string" && pointer.startsWith(prefix)) releasePointer(pointer);
@@ -580,6 +587,7 @@ document.getElementById("gamepad-reset").addEventListener("click", () => {
     else {
       setGameProfileEnabled(localStorage, activeGameId, false);
       resetGamepadMapping(localStorage, activeGameId);
+      resetJoystickEnabled(localStorage, activeGameId);
     }
     if (activeGameId) refreshGamepadMapping();
     renderGamepadSettings();
@@ -602,8 +610,50 @@ document.getElementById("gamepad-recommendation").addEventListener("click", () =
   }
 });
 
+function syncDosJoystickMode() {
+  const active = Boolean(commandInterface) && gamepadJoystickEnabled && !paused && directTouch.hidden;
+  dosJoystick.setEnabled(active);
+  joystickButton.setAttribute("aria-pressed", String(gamepadJoystickEnabled));
+  joystickButton.classList.toggle("active", gamepadJoystickEnabled);
+  joystickButton.title = gamepadJoystickEnabled
+    ? "DOS joystick enabled: left stick moves; A/B are joystick buttons 1/2"
+    : "Enable DOS joystick input for this game";
+}
+
+function setDosJoystickEnabled(enabled) {
+  if (!activeGameId || !dosPlayer || paused) return;
+  try {
+    if (enabled && !directTouch.hidden) {
+      hideDirectTouch();
+      saveControlMode(null);
+    }
+    if (enabled) {
+      const joystickInputs = [":axis:lx-", ":axis:lx+", ":axis:ly-", ":axis:ly+",
+        ":key:96", ":key:97"];
+      for (const pointer of [...pressedPointers.keys()]) {
+        if (typeof pointer === "string" && joystickInputs.some((input) => pointer.endsWith(input))) {
+          releasePointer(pointer);
+        }
+      }
+    }
+    writeJoystickEnabled(localStorage, activeGameId, enabled);
+    gamepadJoystickEnabled = enabled;
+    syncDosJoystickMode();
+  } catch (error) {
+    errorNode.textContent = error?.message || "Could not change DOS joystick mode.";
+    errorNode.hidden = false;
+    console.error("Dos4All DOS joystick mode failed", error);
+  }
+}
+
+function toggleDosJoystick() {
+  setDosJoystickEnabled(!gamepadJoystickEnabled);
+}
+
 function refreshGamepadMapping() {
   gamepadMapping = readGamepadMapping(localStorage, activeGameId, gameControlProfile);
+  gamepadJoystickEnabled = activeGameId ? readJoystickEnabled(localStorage, activeGameId) : false;
+  syncDosJoystickMode();
   const recommended = gameControlProfile?.status === "documented" &&
     !hasGamepadMapping(localStorage, activeGameId) && isGameProfileEnabled(localStorage, activeGameId);
   document.getElementById("pause-settings-button").title = recommended
@@ -616,6 +666,7 @@ function hideDirectTouch() {
   directTouch.hidden = true;
   pointerButton.textContent = "Pointer";
   mouseClickButton.hidden = true;
+  syncDosJoystickMode();
 }
 
 function setTouchMouseButton(button) {
@@ -761,6 +812,10 @@ async function stop(keepLoading = false) {
   hideDirectTouch();
   setTouchMouseButton(0);
   const current = dosPlayer;
+  dosJoystick.setEnabled(false);
+  gamepadJoystickEnabled = false;
+  joystickButton.setAttribute("aria-pressed", "false");
+  joystickButton.classList.remove("active");
   const persistFiles = true;
   dosPlayer = null;
   await saveCoordinator.stop(current, persistFiles);
@@ -802,6 +857,7 @@ function setPaused(value) {
     document.getElementById("gamepad-menu").hidden = true;
   }
   dosPlayer.setPaused(paused);
+  syncDosJoystickMode();
   if (paused) void flushSaves();
   document.getElementById("pause-menu").hidden = !paused;
   if (paused) {
@@ -874,6 +930,11 @@ async function toggleDirectTouch() {
       throw new Error("The game input interface is not ready yet.");
     }
     const profile = await loadTouchProfile();
+    if (gamepadJoystickEnabled) {
+      writeJoystickEnabled(localStorage, activeGameId, false);
+      gamepadJoystickEnabled = false;
+      syncDosJoystickMode();
+    }
     releaseAllKeys();
     touchFallback.hidden = true;
     controlsButton.textContent = "Controls";
@@ -1011,6 +1072,7 @@ async function launch(bundleUrl, gameId, title) {
         if (event === "ci-ready") {
           stopInitializationMonitor();
           commandInterface = arg;
+          syncDosJoystickMode();
           showLoading(null, "DOS is running · waiting for the game's first picture…");
           monitorStartup(arg, generation);
           restoreControlMode();
@@ -1084,6 +1146,9 @@ window.Dos4AllPlayer = {
   toggleMouseClick() {
     if (touchMouseController && !paused) setTouchMouseButton(touchMouseButton === 0 ? 1 : 0);
   },
+  toggleDosJoystick() {
+    toggleDosJoystick();
+  },
   toggleGamepadSettings() {
     toggleGamepadSettings();
   },
@@ -1092,12 +1157,18 @@ window.Dos4AllPlayer = {
   },
   gamepadButton(deviceId, keyCode, down) {
     if (menuNavigation.button(deviceId, keyCode, down)) return;
+    const joystickButton = keyCode === 96 ? 0 : keyCode === 97 ? 1 : null;
+    if (joystickButton !== null) dosJoystick.setButton(joystickButton, down);
+    if (gamepadJoystickEnabled && !paused && directTouch.hidden && joystickButton !== null) return;
     physicalInput(deviceId, `key:${keyCode}`, down);
   },
   gamepadAxes(deviceId, lx, ly, hx, hy, rx, ry, lt, rt) {
     if (menuNavigation.axes(deviceId, lx, ly, hx, hy)) return;
+    const joystickActive = gamepadJoystickEnabled && !paused && directTouch.hidden;
+    dosJoystick.setAxes(lx, ly);
     if (!directTouch.hidden) gamepadMouse.axes(deviceId, lx, ly, rx, ry);
     for (const [axis, value] of Object.entries({ lx, ly, hx, hy, rx, ry, lt, rt })) {
+      if (joystickActive && ["lx", "ly"].includes(axis)) continue;
       if (!directTouch.hidden && ["lx", "ly", "rx", "ry"].includes(axis)) continue;
       for (const [id, down] of axisDirections(axis, value)) physicalInput(deviceId, id, down);
     }

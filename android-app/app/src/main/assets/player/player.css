@@ -510,6 +510,11 @@ button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel 
   border-color: #75d6c1;
   color: #0b1718;
 }
+#player-toolbar #joystick-button[aria-pressed="true"] {
+  background: #75d6c1;
+  border-color: #75d6c1;
+  color: #0b1718;
+}
 
 #player-toolbar button:hover, #gamepad-actions button:hover, #pause-panel button:hover {
   border-color: #75d6c1;

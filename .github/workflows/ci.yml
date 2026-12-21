@@ -43,24 +43,36 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_normalize_game.py'
 
   runtime-assets:
-    name: Reuse unchanged pinned js-dos runtime assets
+    name: Build pinned js-dos runtime assets
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
+    timeout-minutes: 90
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Download retained runtime assets from verified build
-        uses: actions/download-artifact@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          name: dos4all-runtime-assets
-          path: build/dos4all-runtime
-          run-id: 50717896513
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          node-version: 24
 
-      - name: Re-publish runtime assets for this run
+      - name: Set up Emscripten 5.0.2
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 5.0.2
+          actions-cache-folder: emsdk-cache
+
+      - name: Install CMake and Ninja
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake ninja-build
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Build local DOSBox and js-dos runtime
+        run: pwsh -NoProfile -File build-tools/Build-JsDosRuntime.ps1
+
+      - name: Upload generated runtime assets
         uses: actions/upload-artifact@v4
         with:
           name: dos4all-runtime-assets

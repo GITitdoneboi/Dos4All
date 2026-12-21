@@ -16,7 +16,7 @@ Run from `android-app` on a machine with JDK 21 and the Android SDK configured:
 .\gradlew.bat :app:testDebugUnitTest
 ```
 
-The suite covers provider parsing and search behaviour, archive validation and downloads, local/installed library storage, grid navigation, SoundFont and MT-32 validation, thumbnail caching, and the player WebView URL policy.
+The suite covers provider parsing and search behaviour, archive validation and downloads, local/installed library storage, grid navigation, SoundFont and MT-32 validation, thumbnail caching, the player WebView URL policy and provider-launch readiness queue.
 
 ## Portable Node.js tests
 

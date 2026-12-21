@@ -113,9 +113,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var defaultGamepadSettingsOpen = false
     private var activeGame: LocalGame? = null
     private var pendingGame: LocalGame? = null
-    @Volatile private var hostedArchive: ByteArray? = null
-    @Volatile private var hostedArchiveName: String? = null
-    private var pendingHostedLaunch: HostedLaunch? = null
     private var pendingInstalled: InstalledGame? = null
     private var activeInstalled: InstalledGame? = null
     private val providerLaunchQueue = PlayerReadyLaunchQueue<ProviderSession>()
@@ -127,7 +124,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     @Volatile private var activityResumed = false
     @Volatile private var activityDestroyed = false
     private var activeHostedGame = false
-    private var pendingHostedGame = false
     @Volatile private var hostedLoadGeneration = 0
     @Volatile private var sessionAdlibFallbackApproved = false
     @Volatile private var sessionCompatibilityFallbackApproved = false
@@ -228,7 +224,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         hostedLoadGeneration++
         installGeneration++
         providerLaunchQueue.clear()
-        hostedArchive = null
         if (::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
             player.destroy()
@@ -759,8 +754,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             bundleDirectory = bundleDirectory,
             installedDirectory = installedDirectory,
             sessionDirectory = sessionDirectory,
-            hostedArchiveName = { hostedArchiveName },
-            hostedArchive = { hostedArchive },
             bridge = PlayerBridge(),
             onPlayerReady = ::handlePlayerPageReady
         ).create()
@@ -771,7 +764,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         pendingGame?.let(::launchPendingGame)
         pendingInstalled?.let(::launchPendingInstalled)
         providerLaunchQueue.dispatchPending(::dispatchProviderSession)
-        if (pendingHostedGame) launchPendingHostedGame()
     }
 
     private fun openDefaultGamepadSettings() {
@@ -2164,19 +2156,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
     }
 
-    private fun launchPendingHostedGame() {
-        pendingHostedGame = false
-        val launch = pendingHostedLaunch ?: return
-        player.evaluateJavascript(
-            "window.Dos4AllPlayer && window.Dos4AllPlayer.launchHosted(" +
-                "${JSONObject.quote("https://appassets.androidplatform.net/hosted/${launch.archiveName}")}," +
-                "${JSONObject.quote(launch.gameId)}," +
-                "${JSONObject.quote(launch.title)}," +
-                "${JSONObject.quote(launch.dosboxConf)})",
-            null
-        )
-    }
-
     private data class ProviderPackage(
         val file: File,
         val dosboxConf: String,
@@ -2351,8 +2330,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             return
         }
         activeHostedGame = false
-        pendingHostedGame = false
-        pendingHostedLaunch = null
         activeGame = null
         activeProviderSession = null
         pendingGame = null
@@ -2385,10 +2362,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         activeProviderSession = session
         activeHostedGame = true
-        pendingHostedGame = false
-        pendingHostedLaunch = null
-        hostedArchive = null
-        hostedArchiveName = null
         activeGame = null
         pendingGame = null
         activeInstalled = null
@@ -2458,10 +2431,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         activeInstalled = null
         pendingInstalled = null
         activeHostedGame = false
-        pendingHostedGame = false
-        pendingHostedLaunch = null
-        hostedArchive = null
-        hostedArchiveName = null
         home.visibility = View.VISIBLE
         refreshLibrary()
         applyImmersiveMode(false)
@@ -2967,12 +2936,5 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         return if (total > 0) "${size(loaded)} of ${size(total)}" else "${size(loaded)} received"
     }
-
-    private data class HostedLaunch(
-        val archiveName: String,
-        val gameId: String,
-        val title: String,
-        val dosboxConf: String
-    )
 
 }

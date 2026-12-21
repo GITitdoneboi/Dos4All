@@ -104,7 +104,7 @@ const gamepadSource = await readFile(
 );
 const { axisDirections } = await import(`data:text/javascript;base64,${Buffer.from(gamepadSource).toString("base64")}`);
 
-test("Pointer mode reserves both sticks and shoulders, then restores saved keyboard mappings", () => {
+test("Mouse mode reserves both sticks and shoulders, then restores saved keyboard mappings", () => {
   const events = [];
   const context = {
     directTouch: { hidden: false }, commandInterface: {}, paused: false,

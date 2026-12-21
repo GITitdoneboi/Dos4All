@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
@@ -65,17 +65,20 @@ test("invalid joystick events are rejected", () => {
   assert.throws(() => joystick.setEnabled(1), /boolean/);
 });
 
-test("toolbar button is adjacent to Pointer and the worker reaches DOSBox joystick hardware", async () => {
+test("toolbar button is adjacent to Mouse and the worker reaches DOSBox joystick hardware", async () => {
   const html = await readFile(
     new URL("../android-app/app/src/main/assets/player/player.html", import.meta.url), "utf8"
   );
   const toolbar = html.slice(html.indexOf('<header id="player-toolbar">'), html.indexOf("</header>"));
   assert.ok(toolbar.indexOf('id="pointer-button"') < toolbar.indexOf('id="joystick-button"'));
+  assert.match(toolbar, /id="pointer-button"[^>]*>Mouse<\/button>/);
+  assert.match(toolbar, /id="mouse-click-button"[^>]*>Right Button<\/button>/);
   assert.match(toolbar, /id="joystick-button"[^>]*aria-pressed="false"/);
 
   const player = await readFile(
     new URL("../android-app/app/src/main/assets/player/player.js", import.meta.url), "utf8"
   );
+  assert.match(player, /let touchMouseButton = 1/);
   assert.match(player, /sendBackendEvent\(event\)/);
   assert.match(player, /dosJoystick\.setAxes\(lx, ly\)/);
   assert.match(player, /if \(!commandInterface\) \{/);

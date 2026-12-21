@@ -18,6 +18,9 @@ class Mt32Test {
     @Test fun romSelectionIsBoundedAndFailedReplacementPreservesExistingFiles() {
         val directory = folder.newFolder("roms")
         val store = Mt32RomStore(directory)
+        assertEquals("control.rom", store.displayName(Mt32RomStore.Kind.CONTROL))
+        File(directory, "control.rom.name").writeText("MT32_CONTROL.ROM")
+        assertEquals("MT32_CONTROL.ROM", store.displayName(Mt32RomStore.Kind.CONTROL))
         File(directory, "control.rom").writeBytes(byteArrayOf(1, 2))
         assertNull(store.pair())
         File(directory, "pcm.rom").writeBytes(byteArrayOf(3, 4))
@@ -29,7 +32,9 @@ class Mt32Test {
             assertArrayEquals(byteArrayOf(1, 2), store.pair()!!.control.readBytes())
             assertFalse(File(directory, "control.rom.partial").exists())
         }
+        File(directory, "pcm.rom.name").writeText("MT32_PCM.ROM")
         store.remove(Mt32RomStore.Kind.PCM)
+        assertFalse(File(directory, "pcm.rom.name").exists())
         assertNull(store.pair())
     }
 
@@ -63,7 +68,9 @@ class Mt32Test {
     @Test fun activeMt32RequiresRomsAndRejectsUnsupportedAudioSettings() {
         val source = "[midi]\nmpu401=intelligent\nmididevice=mt-32\nmt32.romdir=roms\n" +
             "[mt32]\nromdir=roms\n[sblaster]\nsbtype=sb16\n[autoexec]\ngame"
-        assertThrows(IOException::class.java) { Mt32Configuration.apply(source, false) }
+        val missing = assertThrows(IOException::class.java) { Mt32Configuration.apply(source, false) }
+        assertTrue(missing.message!!.contains("kernel panic"))
+        assertTrue(missing.message!!.contains("Control ROM and PCM ROM"))
         val result = Mt32Configuration.apply(source, true)
         assertTrue(result.contains("mpu401=intelligent\nmididevice=mt32"))
         assertTrue(result.contains("[sblaster]\nsbtype=sb16\n[autoexec]\ngame"))

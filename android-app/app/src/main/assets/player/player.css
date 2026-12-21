@@ -1,8 +1,8 @@
 :root {
   color-scheme: dark;
-  background: #11151c;
+  background: #0b1220;
   color: #f4f6fa;
-  font-family: system-ui, sans-serif;
+  font-family: "Lucida Console", "Cascadia Mono", monospace;
 }
 
 * { box-sizing: border-box; }
@@ -12,7 +12,7 @@ html, body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #11151c;
+  background: #0b1220;
 }
 
 body {
@@ -26,8 +26,8 @@ body {
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  background: #171f2a;
-  border-bottom: 1px solid #35404d;
+  background: #111d2d;
+  border-bottom: 2px solid #b9822d;
   flex-shrink: 0;
   flex-wrap: wrap;
 }
@@ -79,8 +79,8 @@ body.overlay-idle #player .emulator-control-select {
   display: grid;
   gap: 2px;
   padding: 2px;
-  border: 1px solid rgb(117 214 193 / 35%);
-  border-radius: 6px;
+  border: 1px solid rgb(255 200 87 / 42%);
+  border-radius: 3px;
   background: rgb(17 21 28 / 94%);
   pointer-events: auto;
   touch-action: none;
@@ -181,9 +181,9 @@ body.keyboard-fallback #player .soft-keyboard {
   height: var(--keyboard-height);
   z-index: 45;
   padding: 6px;
-  background: #11151c;
-  border: 1px solid rgb(117 214 193 / 35%);
-  border-radius: 12px;
+  background: #0b1220;
+  border: 1px solid rgb(255 200 87 / 42%);
+  border-radius: 3px;
   pointer-events: auto;
   touch-action: none;
 }
@@ -234,7 +234,7 @@ body.keyboard-fallback #player .soft-keyboard {
   margin: 0 !important;
   padding: 6px !important;
   background: #11151c !important;
-  border: 1px solid rgb(117 214 193 / 35%);
+  border: 1px solid rgb(255 200 87 / 42%);
   border-radius: 14px;
   z-index: 40;
 }
@@ -271,7 +271,7 @@ body.keyboard-fallback #player .soft-keyboard {
   position: absolute;
   inset: auto 16px 16px;
   padding: 14px;
-  border-radius: 12px;
+  border-radius: 3px;
   background: #592a32;
   color: #fff;
   z-index: 1001;
@@ -284,7 +284,7 @@ body.keyboard-fallback #player .soft-keyboard {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: #11151c;
+  background: #0b1220;
 }
 
 #loading[hidden] { display: none; }
@@ -341,7 +341,7 @@ body.keyboard-fallback #player .soft-keyboard {
   min-height: 0;
   overscroll-behavior: contain;
   padding: 18px;
-  border-radius: 12px;
+  border-radius: 3px;
   background: #1c232d;
 }
 
@@ -433,7 +433,7 @@ body.settings-only #player-toolbar { display: none; }
   gap: 12px;
   padding: 10px 12px;
   border: 1px solid #35404d;
-  border-radius: 12px;
+  border-radius: 3px;
   background: #151c25;
 }
 
@@ -478,7 +478,7 @@ button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel 
 #player-toolbar button, #gamepad-actions button, #pause-panel button {
   min-height: 48px;
   border: 1px solid #425365;
-  border-radius: 12px;
+  border-radius: 3px;
   padding: 8px 14px;
   background: #202b38;
   color: #f4f6fa;
@@ -537,7 +537,7 @@ button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel 
 .pause-footer button { flex-shrink: 0; }
 #pause-panel #close-game-button { border-color: #bf7a82; color: #ffb8bf; }
 #pause-panel p, #gamepad-description, #gamepad-evidence { font-size: 13px; line-height: 1.4; color: #aab3c1; }
-#gamepad-mappings label { padding: 8px 0; border-bottom: 1px solid #35404d; }
+#gamepad-mappings label { padding: 8px 0; border-bottom: 2px solid #b9822d; }
 #gamepad-mappings select { min-height: 48px; max-width: 60%; }
 #gamepad-actions button:disabled { background: #35404d; color: #cbd4df; }
 #save-status:empty, #speed-status:empty, #library-status:empty { display: none; }

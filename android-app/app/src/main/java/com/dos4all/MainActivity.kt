@@ -48,6 +48,7 @@ import com.dos4all.providers.ClassicDosGamesCatalog
 import com.dos4all.providers.ClassicDosGamesProvider
 import com.dos4all.providers.InternetArchiveProvider
 import com.dos4all.providers.ExoDosEntry
+import com.dos4all.providers.ExoDosArtwork
 import com.dos4all.providers.ExoDosIndex
 import com.dos4all.providers.ExoDosProvider
 import android.graphics.Bitmap
@@ -112,6 +113,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var exoGrid: GridLayout? = null
     private var exoMatches: List<ExoDosEntry> = emptyList()
     private var exoShown = 0
+    private var exoDetailPage: View? = null
     private lateinit var activityState: LibraryActivityStateStore
     private var libraryFilter = LibraryFilter.ALL
     private var alphabeticalSort = false
@@ -195,7 +197,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
         library = LocalGameLibrary(this)
         soundFonts = SoundFontStore(File(filesDir, "soundfonts"),
-            SoundFontStore.Bank("TimGM6mb (built-in)") { assets.open("soundfonts/TimGM6mb.sf2") })
+            SoundFontStore.Bank("TimGM6mb · General MIDI (Sound Canvas-style)") { assets.open("soundfonts/TimGM6mb.sf2") })
         mt32Roms = Mt32RomStore(File(filesDir, "mt32-roms"))
         soundFontPickerGameId = savedInstanceState?.getString("soundFontPickerGameId")
         mt32PickerKind = savedInstanceState?.getString("mt32PickerKind")?.let { name ->
@@ -223,7 +225,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             if (!exists() && !mkdirs()) error("Could not create private game storage")
         }
         root = FrameLayout(this)
-        root.setBackgroundColor(0xFF11151C.toInt())
+        root.setBackgroundColor(0xFF0B1220.toInt())
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val safe = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
@@ -272,7 +274,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun buildHome(): View {
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            setBackgroundColor(0xFF11151C.toInt())
+            setBackgroundColor(0xFF0B1220.toInt())
         }
         homeScroll = scroll
         val column = LinearLayout(this).apply {
@@ -741,7 +743,20 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             columnCount = libraryColumnCount()
         }
         localSection.addView(localGames)
-        return scroll
+        val container = FrameLayout(this)
+        container.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        val topButton = button("↑ Top").apply {
+            contentDescription = "Scroll to the top of the game catalogue"
+            visibility = View.GONE
+            setOnClickListener { scroll.smoothScrollTo(0, 0) }
+        }
+        container.addView(topButton, FrameLayout.LayoutParams(dp(88), dp(48), Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(dp(12), dp(12), dp(18), dp(18))
+        })
+        scroll.setOnScrollChangeListener { _, _, y, _, _ ->
+            topButton.visibility = if (y > dp(300)) View.VISIBLE else View.GONE
+        }
+        return container
     }
 
     private fun showHistory() {
@@ -859,6 +874,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
         }
         options += "Audio / MIDI settings" to { showAudioSettings(gameId, gameTitle) }
+        options += "MT-32 ROM settings" to { mt32Settings() }
         options += "Export eXoDOS failure log (${ExoDosFailureLog.count(filesDir)})" to { exportExoDosFailureLog() }
         AlertDialog.Builder(this)
             .setTitle(if (forPlayer) "Game settings" else "Settings")
@@ -872,7 +888,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         if (gameId != null) {
             options += "MIDI SoundFont for this game" to { soundFontSettings(gameId, gameTitle) }
         }
-        options += "Default General MIDI SoundFont" to {
+        options += "Default MIDI bank · Sound Canvas-style GM" to {
             soundFontSettings(SoundFontStore.DEFAULT_ID, "MIDI games")
         }
         options += "MT-32 ROMs" to { mt32Settings() }
@@ -1104,7 +1120,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 onCompatibilityClick = { onSelected ->
                     showGameCompatibilityPicker(entry.id, entry.title, onSelected)
                 }
-            ) { confirmExoDos(entry, index) }
+            ) { showExoDosDetail(entry, index) }
             row.findViewWithTag<TextView>("game-compatibility-badge")?.let {
                 exoCompatibilityBadges[entry.id] = it
             }
@@ -1125,6 +1141,140 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             gameCompatibilityPreferences.getString(gameCompatibilityPreferenceKey(entry.id), null)
         )
 
+    private fun showExoDosDetail(entry: ExoDosEntry, index: ExoDosIndex) {
+        exoDetailPage?.let { root.removeView(it) }
+        val scroll = ScrollView(this).apply { setBackgroundColor(0xFF0B1220.toInt()); isFillViewport = true }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(14), dp(18), dp(24))
+            setBackgroundColor(0xFF0B1220.toInt())
+        }
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(button("‹ Catalogue").apply { setOnClickListener { closeExoDosDetail() } },
+            LinearLayout.LayoutParams(dp(124), dp(46)))
+        top.addView(text("eXoDOS // GAME FILE", 12f, 0xFFFFC857.toInt(), true).apply {
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        page.addView(top, margin(bottom = 14))
+        val hero = FrameLayout(this).apply {
+            setBackgroundColor(0xFF172438.toInt())
+            foreground = GradientDrawable().apply { setColor(android.graphics.Color.TRANSPARENT); setStroke(dp(1), 0xFFB9822D.toInt()) }
+        }
+        val cover = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Cover artwork for ${entry.title}"
+            tag = PendingThumbnail("exodos-art:${entry.id}")
+        }
+        val coverFallback = text("[ ARTWORK LOADING ]", 13f, 0xFF9FB0C4.toInt(), true).apply {
+            gravity = Gravity.CENTER
+        }
+        hero.addView(coverFallback, FrameLayout.LayoutParams(-1, -1))
+        hero.addView(cover, FrameLayout.LayoutParams(-1, -1))
+        page.addView(hero, LinearLayout.LayoutParams(-1, dp(224)).apply { bottomMargin = dp(16) })
+        page.addView(text("${entry.year?.toString() ?: "YEAR UNKNOWN"}  ·  MS-DOS  ·  eXoDOS", 12f,
+            0xFFFFC857.toInt(), true), margin(bottom = 6))
+        page.addView(text(entry.title.removeSuffix(entry.year?.let { " ($it)" } ?: ""), 26f,
+            0xFFF4F6FA.toInt(), true), margin(bottom = 8))
+        entry.unavailable?.let { reason ->
+            page.addView(text("NOT AVAILABLE  //  $reason", 13f, 0xFFFFB4A9.toInt(), true), margin(bottom = 10))
+        }
+        page.addView(text("${entry.fileName.substringAfterLast('/')}  ·  ${if (entry.size > 0) formatBytes(entry.size) else "Size unknown"}",
+            12f, 0xFF9FB0C4.toInt()), margin(bottom = 12))
+        val status = gameCompatibility(entry)
+        val statusLine = text("TEST STATUS  //  ${status.label.uppercase()}", 12f, status.foregroundColor, true)
+        page.addView(statusLine, margin(bottom = 14))
+        val descriptionTitle = text("ABOUT THIS GAME", 13f, 0xFFFFC857.toInt(), true)
+        page.addView(descriptionTitle, margin(bottom = 6))
+        val description = text("Loading the eXoDOS game description…", 14f, 0xFFD5DFEC.toInt()).apply {
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+        page.addView(description, margin(bottom = 12))
+        val metadata = text("DEVELOPER / PUBLISHER / GENRE", 12f, 0xFF8DA6C2.toInt(), true)
+        page.addView(metadata, margin(bottom = 8))
+        val videoPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = GradientDrawable().apply {
+                setColor(0xFF152338.toInt()); cornerRadius = dp(4).toFloat(); setStroke(dp(1), 0xFF354D68.toInt())
+            }
+        }
+        videoPanel.addView(text("GAMEPLAY / TRAILER", 12f, 0xFFFFC857.toInt(), true))
+        videoPanel.addView(text("No trailer is listed for this title.", 13f, 0xFF9FB0C4.toInt()), margin(top = 6))
+        page.addView(videoPanel, margin(top = 8, bottom = 16))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val play = button(if (entry.unavailable == null) "▶  PLAY NOW" else "UNAVAILABLE", primary = true).apply {
+            isEnabled = entry.unavailable == null
+            setOnClickListener { closeExoDosDetail(); playExoDos(entry, index) }
+        }
+        actions.addView(play, margin(bottom = 8))
+        actions.addView(button("SAVE TO DEVICE").apply {
+            isEnabled = entry.unavailable == null
+            setOnClickListener {
+                closeExoDosDetail()
+                installProviderGame(entry.id, entry.title, "eXoDOS · Internet Archive") { progress, cancelled, approve ->
+                    val prepared = exoProvider.prepareToFile(index, entry, true, approve, progress, cancelled,
+                        mt32Roms.pair() != null, { approveBuiltInAudio(entry.title, cancelled) },
+                        { approveMcbCompatibility(entry.title, cancelled) })
+                    ProviderInstallPackage(prepared.file, prepared.configuration)
+                }
+            }
+        }, margin(bottom = 8))
+        actions.addView(button("TEST RESULT  //  ${status.label.uppercase()}").apply {
+            setOnClickListener { showGameCompatibilityPicker(entry.id, entry.title) { selected ->
+                statusLine.text = "TEST STATUS  //  ${selected.label.uppercase()}"
+                statusLine.setTextColor(selected.foregroundColor)
+                text = "TEST RESULT  //  ${selected.label.uppercase()}"
+            } }
+        }, margin(bottom = 8))
+        actions.addView(button("VIEW SOURCE ON INTERNET ARCHIVE").apply {
+            setOnClickListener { openProviderPage(ExoDosProvider.SOURCE_URL, "Internet Archive") }
+        })
+        page.addView(actions)
+        scroll.addView(page)
+        exoDetailPage = scroll
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        scroll.post { loadThumbnail("exodos-art:${entry.id}", cover, coverFallback) }
+        try {
+            exoArtworkExecutor.execute {
+                val details = try { exoProvider.fetchDetails(entry) } catch (error: Exception) {
+                    Log.w("Dos4All", "Could not load eXoDOS description for ${entry.title}", error); null
+                }
+                runOnUiThread {
+                    if (exoDetailPage !== scroll || isFinishing || isDestroyed) return@runOnUiThread
+                    if (details == null) {
+                        description.text = "The eXoDOS metadata does not contain a description for this title."
+                        metadata.text = "DEVELOPER / PUBLISHER / GENRE  //  NOT LISTED"
+                    } else {
+                        description.text = details.notes ?: "No description supplied in the eXoDOS metadata."
+                        metadata.text = buildList {
+                            details.developer?.let { add("Developer: $it") }
+                            details.publisher?.let { add("Publisher: $it") }
+                            details.genre?.let { add("Genre: $it") }
+                            details.playMode?.let { add("Play: $it") }
+                        }.joinToString("   ·   ").ifBlank { "Additional metadata not listed." }
+                        ExoDosArtwork.videoUrl(details.videoUrl)?.let { url ->
+                            videoPanel.removeAllViews()
+                            videoPanel.addView(text("GAMEPLAY / TRAILER", 12f, 0xFFFFC857.toInt(), true))
+                            videoPanel.addView(text("A video is listed in the eXoDOS metadata.", 13f, 0xFF9FB0C4.toInt()), margin(top = 6, bottom = 8))
+                            videoPanel.addView(button("▶  WATCH CLIP").apply {
+                                setOnClickListener {
+                                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                    catch (error: ActivityNotFoundException) { showError("Could not open game video", error) }
+                                }
+                            })
+                        }
+                    }
+                }
+            }
+        } catch (error: java.util.concurrent.RejectedExecutionException) {
+            description.text = "Game description could not be loaded right now."
+        }
+    }
+
+    private fun closeExoDosDetail() {
+        exoDetailPage?.let { root.removeView(it) }
+        exoDetailPage = null
+    }
     private fun showGameCompatibilityPicker(
         gameId: String,
         title: String,
@@ -2570,9 +2720,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         if (soundFontImportBusy()) return
         val hasControl = mt32Roms.has(Mt32RomStore.Kind.CONTROL)
         val hasPcm = mt32Roms.has(Mt32RomStore.Kind.PCM)
-        val control = if (hasControl) "selected" else "not selected"
-        val pcm = if (hasPcm) "selected" else "not selected"
-        val options = mutableListOf("Choose control ROM ($control)" to 0, "Choose PCM ROM ($pcm)" to 1)
+        val control = if (hasControl) mt32Roms.displayName(Mt32RomStore.Kind.CONTROL) else "not selected"
+        val pcm = if (hasPcm) mt32Roms.displayName(Mt32RomStore.Kind.PCM) else "not selected"
+        val options = mutableListOf("Control ROM: $control · Change…" to 0, "PCM ROM: $pcm · Change…" to 1)
         if (hasControl) options += "Remove control ROM" to 2
         if (hasPcm) options += "Remove PCM ROM" to 3
         AlertDialog.Builder(this).setTitle("MT-32 ROMs")
@@ -2600,7 +2750,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 AlertDialog.Builder(this).setMessage(
                     "Experimental: choose your own compatible full MT-32 or CM-32L control and PCM ROMs. " +
                         "Do not mix the two families: MT-32 needs its 512 KiB PCM ROM; CM-32L needs its 1 MiB PCM ROM. " +
-                        "No ROMs are included. Changes apply on the next launch of a game requesting MT-32. " +
+                        "No ROMs are included. Changes apply on the next launch of a game requesting MT-32. If either ROM is missing, the game may fail during startup or report a kernel panic. " +
                         "Audio output and device performance have not yet been verified."
                 ).setPositiveButton("OK", null).show()
             }
@@ -2619,7 +2769,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val dialog = AlertDialog.Builder(this)
             .setTitle("SoundFont for $title")
             .setMessage(
-                "Selected: ${bank?.name ?: if (id == SoundFontStore.DEFAULT_ID) "TimGM6mb (built-in)" else "Use default"}\n\n" +
+                "Selected: ${bank?.name ?: if (id == SoundFontStore.DEFAULT_ID) "TimGM6mb · General MIDI (Sound Canvas-style)" else "Use default"}\n\n" +
                     "Choose a local SF2 for FluidSynth. Changes apply on the next game launch, " +
                     "without changing the game's configured MIDI device. Per-game selections take priority.\n\n" +
                     "SF2 is not MT-32 emulation or an exact SoundCanvas match. " +
@@ -2660,13 +2810,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     try {
                         val input = contentResolver.openInputStream(uri)
                             ?: throw IOException("Could not open the selected file.")
-                        mt32Roms.select(kind, input)
+                        val originalName = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        } ?: kind.fileName
+                        mt32Roms.select(kind, input, originalName)
                         runOnUiThread {
                             soundFontImportInProgress = false
                             if (!isFinishing && !isDestroyed) {
                                 AlertDialog.Builder(this).setMessage(
                                     "ROM selected and identified. " +
-                                        if (mt32Roms.pair() == null) "Choose the matching other ROM under Settings > MT-32 ROMs."
+                                        if (mt32Roms.pair() == null) "Choose the matching other ROM under Settings > MT-32 ROM settings."
                                         else "The selected control and PCM ROMs are a matching pair."
                                 ).setPositiveButton("OK", null).show()
                             }
@@ -2800,7 +2953,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     override fun onBackPressed() {
-        if (defaultGamepadSettingsOpen) {
+        if (exoDetailPage != null) {
+            closeExoDosDetail()
+        } else if (defaultGamepadSettingsOpen) {
             returnToLibrary()
         } else if (isPlaying()) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.handleBack()", null)
@@ -3032,13 +3187,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             text = value
             textSize = size
             setTextColor(color)
-            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTypeface(android.graphics.Typeface.MONOSPACE, if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
         }
 
     private fun button(label: String, primary: Boolean = false) = Button(this).apply {
         text = label
         isAllCaps = false
-        textSize = 14f
+        textSize = 13f
+        typeface = android.graphics.Typeface.MONOSPACE
         setPadding(dp(10), 0, dp(10), 0)
         setTextColor(android.content.res.ColorStateList(
             arrayOf(
@@ -3048,26 +3204,26 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 intArrayOf()
             ),
             intArrayOf(0xFF9CA8B7.toInt(), 0xFFF4F6FA.toInt(), 0xFFF4F6FA.toInt(),
-                if (primary) 0xFF0B1718.toInt() else 0xFFF4F6FA.toInt())
+                if (primary) 0xFF1A1A1A.toInt() else 0xFFF4F6FA.toInt())
         ))
         backgroundTintList = null
         fun surface(fill: Int, stroke: Int) = GradientDrawable().apply {
             setColor(fill)
-            cornerRadius = dp(12).toFloat()
+            cornerRadius = dp(3).toFloat()
             setStroke(dp(2), stroke)
         }
         background = StateListDrawable().apply {
             addState(intArrayOf(-android.R.attr.state_enabled),
                 surface(0xFF27313E.toInt(), 0xFF35404D.toInt()))
             addState(intArrayOf(android.R.attr.state_focused),
-                surface(0xFF354D56.toInt(), 0xFF75D6C1.toInt()))
+                surface(0xFF253D54.toInt(), 0xFFFFC857.toInt()))
             addState(intArrayOf(android.R.attr.state_pressed),
-                surface(0xFF3A6261.toInt(), 0xFF75D6C1.toInt()))
+                surface(0xFF3A5269.toInt(), 0xFFFFC857.toInt()))
             addState(intArrayOf(android.R.attr.state_selected),
                 surface(0xFF254940.toInt(), 0xFF75D6C1.toInt()))
             addState(intArrayOf(),
-                surface(if (primary) 0xFF75D6C1.toInt() else 0xFF202B38.toInt(),
-                    if (primary) 0xFF75D6C1.toInt() else 0xFF35404D.toInt()))
+                surface(if (primary) 0xFFFFC857.toInt() else 0xFF172438.toInt(),
+                    if (primary) 0xFFFFC857.toInt() else 0xFF3A5269.toInt()))
         }
         minHeight = dp(48)
         minimumHeight = dp(48)

@@ -173,7 +173,7 @@ internal object ExoDosConfig {
                         continue
                     }
                     if (!approveMcbCompatibility()) {
-                        unsupported("MT-32 ROM/settings require an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                        unsupported("MT-32 ROMs are missing or not configured. The kernel panic may be caused by missing MT-32 ROM files. Open Settings > MT-32 ROM settings and select both the Control ROM and PCM ROM before launching this game again. A SoundFont is not a substitute.")
                     }
                     stagingCompatibility = true
                     continue
@@ -314,7 +314,7 @@ internal object ExoDosConfig {
                         continue
                     }
                 "midi.mididevice" -> {
-                    if (value in setOf("mt32", "mt-32") && !mt32Mode) unsupported("MT-32 requires a selected control and PCM ROM pair")
+                    if (value in setOf("mt32", "mt-32") && !mt32Mode) unsupported("MT-32 ROMs are missing or not configured. The kernel panic may be caused by missing MT-32 ROM files. Open Settings > MT-32 ROM settings and select both the Control ROM and PCM ROM before launching this game again.")
                     if (value == "fluidsynth" && !selectedSoundFont) bankRequired()
                     value == "none" || mt32Mode && value == "mt32" ||
                         selectedSoundFont && value in setOf("fluidsynth", "default", "auto")
@@ -327,7 +327,7 @@ internal object ExoDosConfig {
                     if (!selectedSoundFont && value.endsWith(".sf2")) bankRequired()
                     mt32Mode && value.isEmpty() || selectedSoundFont && (value.isEmpty() || value.endsWith(".sf2"))
                 }
-                "midi.mt32.romdir" -> unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                "midi.mt32.romdir" -> unsupported("MT-32 ROMs are missing or not configured. The kernel panic may be caused by missing MT-32 ROM files. Open Settings > MT-32 ROM settings and select both the Control ROM and PCM ROM before launching this game again. A SoundFont is not a substitute.")
                 "sblaster.sb_filter" -> {
                     if (value !in setOf("auto", "sb1", "sb2", "sbpro1", "sbpro2", "sb16", "modern", "off")) {
                         unsupported("sblaster.sb_filter=$value is unsupported")

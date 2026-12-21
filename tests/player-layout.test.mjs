@@ -195,7 +195,7 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
           point:{x:canvas.x+canvas.width/2,y:canvas.y+canvas.height/2} };
       })()`);
       assert.equal(pointer.visible && pointer.fits, true, `${width}x${height} mouse-click switch fits`);
-      assert.equal(pointer.label, "Click: Right");
+      assert.equal(pointer.label, "Right Button");
       assert.equal(pointer.pressed, "true");
       assert.deepEqual((await geometry()).failures, [], `${width}x${height} pointer controls fit`);
       await send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[pointer.point] });

@@ -42,6 +42,33 @@ class ExoDosProviderTest {
         assertTrue(ExoDosArtwork.members("<html>No screenshots</html>").isEmpty())
     }
 
+    @Test fun parsesGameDescriptionDeveloperPublisherGenreAndVideoFromExoDosMetadata() {
+        val xml = """<?xml version="1.0"?><LaunchBox><Game>
+            <ApplicationPath>eXo\eXoDOS\!dos\example\Example (1993).bat</ApplicationPath>
+            <Title>Example</Title><Developer>Studio</Developer><Publisher>Publisher</Publisher>
+            <Notes>A DOS classic &amp; a detailed description.</Notes><Genre>Adventure; Puzzle</Genre>
+            <PlayMode>Single Player</PlayMode><VideoUrl>https://example.org/trailer</VideoUrl>
+            <ReleaseDate>1993-04-02T00:00:00</ReleaseDate>
+        </Game></LaunchBox>""".toByteArray()
+        val details = ExoDosArtwork.details(xml).getValue("example (1993)")
+        assertEquals("Example", details.title)
+        assertEquals("Studio", details.developer)
+        assertEquals("Publisher", details.publisher)
+        assertEquals("A DOS classic & a detailed description.", details.notes)
+        assertEquals("Adventure; Puzzle", details.genre)
+        assertEquals("Single Player", details.playMode)
+        assertEquals("https://example.org/trailer", details.videoUrl)
+        assertEquals("1993-04-02", details.releaseDate)
+    }
+    @Test fun acceptsOnlySafeYouTubeVideoUrlsAndRepairsKnownMalformedIds() {
+        assertEquals("https://www.youtube.com/watch?v=IasAeIYDV_s",
+            ExoDosArtwork.videoUrl("http://www.youtube.com/watch?v=IasAeIYDV_s"))
+        assertEquals("https://www.youtube.com/watch?v=b9RE7yzk7NY",
+            ExoDosArtwork.videoUrl("http://www.youtube.com/watch?v=https://b9RE7yzk7NY"))
+        assertEquals("https://youtu.be/abc12345", ExoDosArtwork.videoUrl("https://youtu.be/abc12345"))
+        assertNull(ExoDosArtwork.videoUrl("javascript:alert(1)"))
+        assertNull(ExoDosArtwork.videoUrl("https://example.org/trailer"))
+    }
     @Test fun readsOnlyExplicitUnambiguousReleaseYearsFromArchiveNames() {
         fun year(title: String) = ExoDosProvider.parseIndex(
             metadata(gameFile.replace("Example (1993)", title))
@@ -863,7 +890,7 @@ class ExoDosProviderTest {
                         "fluid.soundfont=.\\mt32\\soundcanvas.sf2", "mt32.romdir=.\\mt32"
                     ), input, true)
                 }
-                assertTrue(mt32.message!!.contains("MT-32 requires"))
+                assertTrue(mt32.message!!.contains("kernel panic"))
             }
         } finally {
             game.delete()

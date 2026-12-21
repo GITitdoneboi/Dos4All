@@ -156,7 +156,7 @@ const controlsButton = document.getElementById("controls-button");
 const pointerButton = document.getElementById("pointer-button");
 const joystickButton = document.getElementById("joystick-button");
 const mouseClickButton = document.getElementById("mouse-click-button");
-let touchMouseButton = 0;
+let touchMouseButton = 1;
 const database = "dos4all-player";
 const storeName = "game-saves";
 let dosPlayer = null;
@@ -672,7 +672,7 @@ function hideDirectTouch() {
   touchMouseController?.releaseAll();
   touchMouseController = null;
   directTouch.hidden = true;
-  pointerButton.textContent = "Pointer";
+  pointerButton.textContent = "Mouse";
   mouseClickButton.hidden = true;
   syncDosJoystickMode();
 }
@@ -681,10 +681,12 @@ function setTouchMouseButton(button) {
   touchMouseController?.setTouchButton(button);
   touchMouseButton = button;
   const right = button === 1;
-  mouseClickButton.textContent = `Click: ${right ? "Right" : "Left"}`;
+  const label = right ? "Right" : "Left";
+  const opposite = right ? "left" : "right";
+  mouseClickButton.textContent = label + " Button";
   mouseClickButton.setAttribute("aria-pressed", String(right));
   mouseClickButton.setAttribute("aria-label",
-    `Touch mouse click: ${right ? "Right" : "Left"}. Switch to ${right ? "left" : "right"} click`);
+    "Touch mouse button: " + label + ". Switch to " + opposite + " button");
 }
 
 function saveControlMode(mode) {
@@ -818,7 +820,7 @@ async function stop(keepLoading = false) {
   if (!keepLoading) hideLoading();
   releaseAllKeys();
   hideDirectTouch();
-  setTouchMouseButton(0);
+  setTouchMouseButton(1);
   const current = dosPlayer;
   dosJoystick.setEnabled(false);
   gamepadJoystickEnabled = false;
@@ -961,7 +963,7 @@ async function toggleDirectTouch() {
     setTouchMouseButton(touchMouseButton);
     directTouch.hidden = false;
     mouseClickButton.hidden = false;
-    pointerButton.textContent = "Hide pointer";
+    pointerButton.textContent = "Hide mouse";
     saveControlMode("pointer");
     updateOverlayVisibility();
   } catch (error) {

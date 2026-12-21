@@ -1110,7 +1110,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun saveGameCompatibility(gameId: String, status: GameCompatibility): Boolean {
         val key = gameCompatibilityPreferenceKey(gameId)
         val editor = gameCompatibilityPreferences.edit()
-        if (status == GameCompatibility.UNTESTED) editor.remove(key)
+        if (status == GameCompatibility.UNKNOWN) editor.remove(key)
         else editor.putString(key, status.storageValue)
         if (!editor.commit()) {
             showError("Could not save game compatibility result", IOException("Preferences could not be written."))
@@ -1121,7 +1121,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         if (::player.isInitialized) {
             player.evaluateJavascript(
-                "window.Dos4AllPlayer?.updateGameCompatibility(${JSONObject.quote(status.storageValue ?: "untested")})",
+                "window.Dos4AllPlayer?.updateGameCompatibility(${JSONObject.quote(status.storageValue ?: "unknown")})",
                 null
             )
         }
@@ -2888,9 +2888,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
         @JavascriptInterface
         fun getGameCompatibility(gameId: String): String {
-            if (!gameId.startsWith("exodos:")) return "untested"
+            if (!gameId.startsWith("exodos:")) return "unknown"
             return gameCompatibilityPreferences.getString(gameCompatibilityPreferenceKey(gameId), null)
-                ?: "untested"
+                ?: "unknown"
         }
 
         @JavascriptInterface
@@ -2899,7 +2899,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 if (gameId != activeLibraryGameId() || !gameId.startsWith("exodos:")) return@runOnUiThread
                 showGameCompatibilityPicker(gameId, title) { selected ->
                     player.evaluateJavascript(
-                        "window.Dos4AllPlayer?.updateGameCompatibility(${JSONObject.quote(selected.storageValue ?: "untested")})",
+                        "window.Dos4AllPlayer?.updateGameCompatibility(${JSONObject.quote(selected.storageValue ?: "unknown")})",
                         null
                     )
                 }

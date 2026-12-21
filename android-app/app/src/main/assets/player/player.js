@@ -262,9 +262,8 @@ function setSpeed(mode) {
 }
 
 const compatibilityLabels = Object.freeze({
-  untested: "Untested",
+  unknown: "Unknown",
   working: "Working",
-  "partly-working": "Partly working",
   "not-working": "Not working"
 });
 
@@ -273,8 +272,8 @@ function refreshGameCompatibility() {
   gameCompatibilityPanel.hidden = !isExoDos;
   if (!isExoDos) return;
   try {
-    const value = window.Dos4All?.getGameCompatibility?.(activeGameId) || "untested";
-    gameCompatibilityStatus.textContent = compatibilityLabels[value] || "Untested";
+    const value = window.Dos4All?.getGameCompatibility?.(activeGameId) || "unknown";
+    gameCompatibilityStatus.textContent = compatibilityLabels[value] || "Unknown";
   } catch (error) {
     gameCompatibilityStatus.textContent = "Could not read result";
     console.error("Dos4All compatibility result read failed", error);
@@ -288,7 +287,7 @@ function editGameCompatibility() {
 
 function updateGameCompatibility(value) {
   if (!activeGameId?.startsWith("exodos:")) return;
-  gameCompatibilityStatus.textContent = compatibilityLabels[value] || "Untested";
+  gameCompatibilityStatus.textContent = compatibilityLabels[value] || "Unknown";
 }
 const pressedPointers = new Map();
 const pressedKeyCounts = new Map();

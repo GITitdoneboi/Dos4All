@@ -6,21 +6,26 @@ import org.junit.Test
 
 class GameCompatibilityTest {
     @Test
-    fun missingOrUnknownStoredValueDefaultsToUntested() {
-        assertEquals(GameCompatibility.UNTESTED, GameCompatibility.fromStorage(null))
-        assertEquals(GameCompatibility.UNTESTED, GameCompatibility.fromStorage("unknown"))
+    fun missingOrUnrecognizedStoredValueDefaultsToUnknown() {
+        assertEquals(GameCompatibility.UNKNOWN, GameCompatibility.fromStorage(null))
+        assertEquals(GameCompatibility.UNKNOWN, GameCompatibility.fromStorage("unknown"))
+        assertEquals(GameCompatibility.UNKNOWN, GameCompatibility.fromStorage("partly-working"))
     }
 
     @Test
-    fun eachManualResultRoundTripsThroughItsStoredValue() {
-        listOf(
-            GameCompatibility.WORKING,
-            GameCompatibility.PARTLY_WORKING,
-            GameCompatibility.NOT_WORKING
-        ).forEach { status ->
+    fun supportedManualResultsRoundTripThroughTheirStoredValue() {
+        listOf(GameCompatibility.WORKING, GameCompatibility.NOT_WORKING).forEach { status ->
             assertEquals(status, GameCompatibility.fromStorage(status.storageValue))
         }
-        assertEquals(GameCompatibility.UNTESTED, GameCompatibility.fromStorage(null))
+        assertEquals(GameCompatibility.UNKNOWN, GameCompatibility.fromStorage(null))
+    }
+
+    @Test
+    fun onlyThreeStatusesAreSelectable() {
+        assertEquals(
+            listOf("Unknown", "Working", "Not working"),
+            GameCompatibility.entries.map { it.label }
+        )
     }
 
     @Test

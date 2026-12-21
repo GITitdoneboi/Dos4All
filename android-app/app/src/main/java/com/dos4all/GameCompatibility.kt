@@ -7,14 +7,13 @@ internal enum class GameCompatibility(
     val foregroundColor: Int,
     val backgroundColor: Int
 ) {
-    UNTESTED("Untested", "Untested - Set result", null, 0xFFE0E6ED.toInt(), 0xFF35404D.toInt()),
+    UNKNOWN("Unknown", "Unknown - Set result", null, 0xFFE0E6ED.toInt(), 0xFF35404D.toInt()),
     WORKING("Working", "Working", "working", 0xFF75D6C1.toInt(), 0xFF173D35.toInt()),
-    PARTLY_WORKING("Partly working", "Partly working", "partly-working", 0xFFFFC66D.toInt(), 0xFF49371D.toInt()),
     NOT_WORKING("Not working", "Not working", "not-working", 0xFFFF8A80.toInt(), 0xFF4A2929.toInt());
 
     companion object {
         fun fromStorage(value: String?): GameCompatibility =
-            entries.firstOrNull { it.storageValue != null && it.storageValue == value } ?: UNTESTED
+            entries.firstOrNull { it.storageValue != null && it.storageValue == value } ?: UNKNOWN
     }
 }
 

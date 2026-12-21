@@ -4,6 +4,9 @@ import java.util.Random
 
 internal enum class CatalogOrder { RANDOM, TITLE }
 
+internal fun catalogColumnCount(screenWidthDp: Int): Int =
+    ((screenWidthDp - 48).coerceAtLeast(1) / 128).coerceIn(2, 4)
+
 internal fun shouldLoadCatalogArtwork(index: Int, nearViewport: Boolean): Boolean =
     index < 100 || nearViewport
 

@@ -152,6 +152,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private val classicCatalogRequestGate = ProviderRequestGate()
     private val thumbnailExecutor = Executors.newFixedThreadPool(4)
     private lateinit var thumbnailDiskCache: ThumbnailDiskCache
+    private lateinit var providerArtworkFetcher: ProviderArtworkFetcher
     private data class ThumbnailMemoryEntry(val bitmap: Bitmap, val expiresAt: Long)
     private val thumbnailCache = object : LruCache<String, ThumbnailMemoryEntry>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ThumbnailMemoryEntry) = value.bitmap.byteCount
@@ -196,6 +197,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         installedGames = InstalledGameLibrary(this)
         exoProvider = ExoDosProvider(cacheDir)
+        providerArtworkFetcher = ProviderArtworkFetcher(
+            archiveScreenshot = archiveProvider::fetchScreenshot,
+            exoArtwork = exoProvider::fetchArtwork,
+            classicThumbnail = classicCatalog::fetchThumbnail
+        )
         installedDirectory = File(filesDir, "installed-games").apply {
             if (!exists() && !mkdirs()) error("Could not create installed game storage")
         }
@@ -1849,13 +1855,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         val download = if (cached != null && cachedBitmap != null) {
                             CachedThumbnail(cached.bytes, cached.expiresAt)
                         } else {
-                            val fetched = when {
-                                source.startsWith("archive-screenshot:") ->
-                                    archiveProvider.fetchScreenshot(source.removePrefix("archive-screenshot:"))
-                                source.startsWith("exodos-art:") ->
-                                    exoProvider.fetchArtwork(source.removePrefix("exodos-art:"))
-                                else -> classicCatalog.fetchThumbnail(source)
-                            }
+                            val fetched = providerArtworkFetcher.fetch(source)
                             fetched?.expiresAt?.let { CachedThumbnail(fetched.bytes, it) }
                         }
                         if (download == null) {
@@ -1919,13 +1919,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     if (cached != null && cachedBitmap != null) {
                         cachedBitmap to cached.expiresAt
                     } else {
-                        val download = when {
-                            url.startsWith("archive-screenshot:") ->
-                                archiveProvider.fetchScreenshot(url.removePrefix("archive-screenshot:"))
-                            url.startsWith("exodos-art:") ->
-                                exoProvider.fetchArtwork(url.removePrefix("exodos-art:"))
-                            else -> classicCatalog.fetchThumbnail(url)
-                        } ?: run {
+                        val download = providerArtworkFetcher.fetch(url) ?: run {
                             runOnUiThread {
                                 if (target.tag == url) (fallback as? TextView)?.text = "Artwork unavailable"
                             }

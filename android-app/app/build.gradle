@@ -51,6 +51,12 @@ android {
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
     }
 
+    buildTypes {
+        debug {
+            applicationIdSuffix '.retroidfix'
+            versionNameSuffix '-retroid-fix'
+        }
+    }
     buildFeatures {
         buildConfig = true
     }

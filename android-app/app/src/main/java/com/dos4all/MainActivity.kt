@@ -77,6 +77,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var installedDirectory: File
     private lateinit var sessionDirectory: File
     private lateinit var installedInstaller: InstalledGameInstaller
+    private lateinit var providerInstallCoordinator: ProviderInstallCoordinator
     private lateinit var bundleDirectory: File
     private lateinit var soundFonts: SoundFontStore
     private var soundFontPickerGameId: String? = null
@@ -182,6 +183,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             if (!exists() && !mkdirs()) error("Could not create session storage")
         }
         installedInstaller = InstalledGameInstaller(installedDirectory, installedGames)
+        providerInstallCoordinator = ProviderInstallCoordinator(installedInstaller)
         activityState = LibraryActivityStateStore(this)
         thumbnailDiskCache = ThumbnailDiskCache(File(cacheDir, "classic-thumbnails"))
         bundleDirectory = File(filesDir, "game-bundles").apply {
@@ -1077,7 +1079,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         { approveBuiltInAudio(entry.title, cancelled) },
                         { approveMcbCompatibility(entry.title, cancelled) }
                     )
-                    ProviderPackage(prepared.file, prepared.configuration)
+                    ProviderInstallPackage(prepared.file, prepared.configuration)
                 }
             }
             .setPositiveButton("Play") { _, _ -> playExoDos(entry, index) }
@@ -1484,7 +1486,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     entry.title,
                     "Internet Archive"
                 ) { onProgress, cancelled, approve ->
-                    ProviderPackage(
+                    ProviderInstallPackage(
                         ArchiveDriveBundle.prepare(release, cacheDir, approve, onProgress, cancelled),
                         release.dosboxConf, deleteAfterUse = release.additionalDrive != null
                     )
@@ -2156,13 +2158,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
     }
 
-    private data class ProviderPackage(
-        val file: File,
-        val dosboxConf: String,
-        val stripSelectedBank: Boolean = false,
-        val deleteAfterUse: Boolean = false
-    )
-
     private data class ProviderSession(
         val id: String,
         val title: String,
@@ -2179,7 +2174,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             "RGB Classic Games"
         ) { onProgress, cancelled, approve ->
             val launch = classicCatalog.fetchLaunch(game)
-            ProviderPackage(
+            ProviderInstallPackage(
                 HostedArchiveLoader(cacheDir).loadToFile(
                     launch.archiveUrl,
                     allowedRedirect = { ClassicDosGamesProvider.isAllowedPageUrl(it.toString()) },
@@ -2197,7 +2192,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         id: String,
         title: String,
         sourceLabel: String,
-        load: ((Long, Long) -> Unit, () -> Boolean, (HostedArchiveLoader.LargeDownloadWarning) -> Boolean) -> ProviderPackage
+        load: ((Long, Long) -> Unit, () -> Boolean, (HostedArchiveLoader.LargeDownloadWarning) -> Boolean) -> ProviderInstallPackage
     ) {
         if (soundFontImportBusy()) return
         if (savingGameId != null) {
@@ -2245,46 +2240,51 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             try {
                 var lastUpdate = 0L
                 val cancelled = { generation != installGeneration || activityDestroyed }
-                val pack = load(progress@{ loaded, total ->
-                    val now = SystemClock.elapsedRealtime()
-                    if (generation != installGeneration || (now - lastUpdate < 150 && loaded != total)) return@progress
-                    lastUpdate = now
-                    runOnUiThread {
-                        if (generation != installGeneration) return@runOnUiThread
-                        status.text = "Downloading… " + formatTransfer(loaded, total)
-                        if (total > 0) {
-                            progress.isIndeterminate = false
-                            progress.max = 1000
-                            progress.progress = (loaded * 1000 / total).toInt()
+                val installed = providerInstallCoordinator.install(
+                    id = id,
+                    title = title,
+                    sourceLabel = sourceLabel,
+                    load = load,
+                    isCancelled = cancelled,
+                    onProgress = { loaded, total ->
+                        val now = SystemClock.elapsedRealtime()
+                        if (generation == installGeneration &&
+                            (now - lastUpdate >= 150 || loaded == total)
+                        ) {
+                            lastUpdate = now
+                            runOnUiThread {
+                                if (generation != installGeneration) return@runOnUiThread
+                                status.text = "Downloading… " + formatTransfer(loaded, total)
+                                if (total > 0) {
+                                    progress.isIndeterminate = false
+                                    progress.max = 1000
+                                    progress.progress = (loaded * 1000 / total).toInt()
+                                }
+                            }
+                        }
+                    },
+                    approveLargeDownload = { warning -> approveLargeDownload(title, warning, cancelled) },
+                    onPackageReady = {
+                        runOnUiThread {
+                            if (generation == installGeneration) status.text = "Writing the installed copy…"
                         }
                     }
-                }, cancelled, { warning -> approveLargeDownload(title, warning, cancelled) })
-                try {
-                    if (cancelled()) return@Thread
-                    runOnUiThread {
-                        if (generation == installGeneration) status.text = "Writing the installed copy…"
+                ) ?: return@Thread
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || generation != installGeneration) return@runOnUiThread
+                    savingGameId = null
+                    if (dialog.isShowing) dialog.dismiss()
+                    libraryFilter = LibraryFilter.ALL
+                    libraryQuery.text.clear()
+                    refreshLibrary()
+                    selectHomeTab(local = true)
+                    if (!installedInstaller.isComplete(installed)) {
+                        showError(
+                            "Incomplete install",
+                            IllegalStateException("$title was indexed but its files are missing.")
+                        )
                     }
-                    val installed = installedInstaller.install(
-                        id, title, sourceLabel, pack.file, pack.dosboxConf, pack.stripSelectedBank, cancelled
-                    )
-                    runOnUiThread {
-                        if (isFinishing || isDestroyed || generation != installGeneration) return@runOnUiThread
-                        savingGameId = null
-                        if (dialog.isShowing) dialog.dismiss()
-                        libraryFilter = LibraryFilter.ALL
-                        libraryQuery.text.clear()
-                        refreshLibrary()
-                        selectHomeTab(local = true)
-                        if (!installedInstaller.isComplete(installed)) {
-                            showError(
-                                "Incomplete install",
-                                IllegalStateException("$title was indexed but its files are missing.")
-                            )
-                        }
-                        updatePlayerLibraryState()
-                    }
-                } finally {
-                    if (pack.deleteAfterUse) java.nio.file.Files.deleteIfExists(pack.file.toPath())
+                    updatePlayerLibraryState()
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -2815,7 +2815,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 if (gameId != activeLibraryGameId()) return@runOnUiThread
                 val session = activeProviderSession ?: return@runOnUiThread
                 installProviderGame(session.id, session.title, session.sourceLabel) { _, _, _ ->
-                    ProviderPackage(session.bundle, session.dosboxConf, session.hasSelectedBank)
+                    ProviderInstallPackage(session.bundle, session.dosboxConf, session.hasSelectedBank)
                 }
             }
         }

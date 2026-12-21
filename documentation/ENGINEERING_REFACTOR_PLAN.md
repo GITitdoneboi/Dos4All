@@ -196,11 +196,13 @@ The old `/hosted/` WebView endpoint, native archive byte-array state, `launchPen
 
 ### Provider request lifecycle
 
-- `ProviderRequestGate` now owns atomic generation tokens for eXoDOS index loading, Internet Archive search/pagination and the RGB Classic Games catalogue.
-- Starting a newer request invalidates older completions. Invalid search input and activity destruction explicitly invalidate affected streams.
-- Each screen has a separate gate, so a refresh in one provider does not invalidate another provider's in-flight result.
-- Four JUnit tests cover stale completions, invalidation, independent streams and monotonic tokens.
-- Provider parsing, source URLs, pagination policies, sorting, compatibility checks and rendering remain in their existing provider/activity code. This slice centralises request validity only; it does not attempt to create a broad generic provider framework.
+- `ProviderRequestGate` owns atomic generation tokens for eXoDOS index loading, Internet Archive search/pagination and the RGB Classic Games catalogue.
+- `ProviderCatalogCoordinator` now owns the shared worker-to-UI request lifecycle for those catalogue operations. It runs provider calls on a bounded three-thread executor, returns progress/results on the main executor, and suppresses stale or post-destruction callbacks.
+- A newer request invalidates older completions. Invalid Archive search input and activity destruction explicitly invalidate affected streams.
+- Each provider surface retains an independent gate, so a refresh in one provider does not invalidate another provider's in-flight result.
+- Progress callbacks for the RGB Classic catalogue use the same stale-request and lifecycle checks as success/failure callbacks.
+- Six JUnit tests cover latest-request wins, invalidation, stale progress, callback-thread delivery, closure and rejected worker submission.
+- Provider parsing, source URLs, pagination policies, sorting, compatibility checks and rendering remain in their existing provider/activity code. The coordinator owns request execution and callback delivery; it does not turn provider-specific behavior into a generic network abstraction.
 
 ### Validation status
 

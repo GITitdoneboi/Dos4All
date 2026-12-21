@@ -64,6 +64,18 @@ function stopInitializationMonitor() {
   initializationTimer = null;
 }
 
+function reportExoDosLaunchFailure(stage, message) {
+  if (!activeGameId?.startsWith("exodos:") || failureReportedGeneration === launchGeneration) return;
+  failureReportedGeneration = launchGeneration;
+  try {
+    window.Dos4All?.reportExoDosFailure?.(
+      activeGameId, titleNode.textContent, stage, String(message || "The emulator could not start this game.")
+    );
+  } catch (error) {
+    console.error("Dos4All could not report the eXoDOS launch failure", error);
+  }
+}
+
 function monitorInitialization(player, generation) {
   stopInitializationMonitor();
   initializationTimer = setInterval(() => {
@@ -73,6 +85,7 @@ function monitorInitialization(player, generation) {
     stopInitializationMonitor();
     hideLoading();
     const message = state.error || "The DOS emulator could not be started.";
+    reportExoDosLaunchFailure("emulator-init", message);
     errorNode.textContent = `${message} Use Menu > Settings to check audio options, or Close game to return to the library.`;
     errorNode.hidden = false;
     console.error("Dos4All emulator initialization failed", message);
@@ -157,6 +170,7 @@ let archiveCataloguePromise = null;
 let gamepadSettingsMode = "game";
 let gamepadSettingsFromLibrary = false;
 let launchGeneration = 0;
+let failureReportedGeneration = -1;
 const saveCoordinator = createSaveCoordinator((error) => {
   window.Dos4All?.reportSaveFailure?.(error?.message || "Could not save game files.");
   console.error("Dos4All save failed", error);
@@ -919,6 +933,7 @@ async function launch(bundleUrl, gameId, title) {
   }
 
   activeGameId = gameId;
+  failureReportedGeneration = -1;
   document.getElementById("save-button").hidden = false;
   titleNode.textContent = title || "DOS game";
   errorNode.hidden = true;
@@ -1014,6 +1029,7 @@ window.Dos4AllPlayer = {
       await launch(bundleUrl, gameId, title);
     } catch (error) {
       hideLoading();
+      reportExoDosLaunchFailure("bundle-init", error?.stack || error?.message || "The bundle could not be started.");
       errorNode.textContent = error?.message || "The bundle could not be started.";
       errorNode.hidden = false;
       console.error("Dos4All player launch failed", error);

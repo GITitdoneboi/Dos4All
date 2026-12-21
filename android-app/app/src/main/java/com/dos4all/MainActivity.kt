@@ -823,6 +823,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
         }
         options += "Audio / MIDI settings" to { showAudioSettings(gameId, gameTitle) }
+        options += "Export eXoDOS failure log (${ExoDosFailureLog.count(filesDir)})" to { exportExoDosFailureLog() }
         AlertDialog.Builder(this)
             .setTitle(if (forPlayer) "Game settings" else "Settings")
             .setItems(options.map { it.first }.toTypedArray()) { _, which -> options[which].second() }
@@ -1099,26 +1100,86 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .setMessage("Choose the result after testing this game on this device.")
             .setItems(choices.map { it.label }.toTypedArray()) { _, which ->
                 val selected = choices[which]
-                val key = gameCompatibilityPreferenceKey(gameId)
-                val editor = gameCompatibilityPreferences.edit()
-                if (selected == GameCompatibility.UNTESTED) editor.remove(key)
-                else editor.putString(key, selected.storageValue)
-                if (!editor.commit()) {
-                    showError("Could not save game compatibility result", IOException("Preferences could not be written."))
-                    return@setItems
-                }
-                exoCompatibilityBadges[gameId]?.let {
-                    providerCatalogCardFactory.updateCompatibilityBadge(it, selected)
-                }
+                if (!saveGameCompatibility(gameId, selected)) return@setItems
                 onSelected(selected)
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
+    private fun saveGameCompatibility(gameId: String, status: GameCompatibility): Boolean {
+        val key = gameCompatibilityPreferenceKey(gameId)
+        val editor = gameCompatibilityPreferences.edit()
+        if (status == GameCompatibility.UNTESTED) editor.remove(key)
+        else editor.putString(key, status.storageValue)
+        if (!editor.commit()) {
+            showError("Could not save game compatibility result", IOException("Preferences could not be written."))
+            return false
+        }
+        exoCompatibilityBadges[gameId]?.let {
+            providerCatalogCardFactory.updateCompatibilityBadge(it, status)
+        }
+        if (::player.isInitialized) {
+            player.evaluateJavascript(
+                "window.Dos4AllPlayer?.updateGameCompatibility(${JSONObject.quote(status.storageValue ?: "untested")})",
+                null
+            )
+        }
+        return true
+    }
+
+    private fun recordExoDosFailure(
+        gameId: String,
+        title: String,
+        stage: String,
+        error: Throwable,
+        allowAutomaticCompatibilityFlag: Boolean
+    ) {
+        val unsupported = ExoDosFailureLog.isUnsupportedConfiguration(error)
+        val autoMarked = allowAutomaticCompatibilityFlag && unsupported
+        val classification = when {
+            autoMarked -> "unsupported-configuration"
+            unsupported -> "unsupported-configuration-not-auto-marked"
+            else -> "launch-or-download-failure"
+        }
+        try {
+            ExoDosFailureLog.record(
+                filesDir, gameId, title, stage, error, autoMarked, classification
+            )
+        } catch (logError: Exception) {
+            android.util.Log.e("Dos4AllDiagnostics", "Could not record eXoDOS failure for $gameId", logError)
+        }
+        if (autoMarked) saveGameCompatibility(gameId, GameCompatibility.NOT_WORKING)
+    }
+
+    private fun exportExoDosFailureLog() {
+        val file = File(filesDir, ExoDosFailureLog.FILE_NAME)
+        val records = ExoDosFailureLog.count(filesDir)
+        if (records == 0 || !file.isFile) {
+            AlertDialog.Builder(this)
+                .setMessage("No eXoDOS launch failures have been recorded yet.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        try {
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/x-ndjson"
+                putExtra(Intent.EXTRA_TITLE, "dos4all-exodos-failures.jsonl")
+            }, REQUEST_EXODOS_FAILURE_LOG)
+        } catch (error: ActivityNotFoundException) {
+            showError("Could not export eXoDOS failure log", error)
+        }
+    }
+
     private fun confirmExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
         val reason = entry.unavailable
         if (reason != null) {
+            recordExoDosFailure(
+                entry.id, entry.title, "catalogue-availability", IOException(reason),
+                allowAutomaticCompatibilityFlag = false
+            )
             AlertDialog.Builder(this).setTitle(entry.title).setMessage(reason)
                 .setPositiveButton("OK", null)
                 .setNeutralButton("Source") { _, _ -> openProviderPage(ExoDosProvider.SOURCE_URL, "Internet Archive") }
@@ -1195,6 +1256,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                             sessionBank != null || mt32 != null && Mt32Configuration.requests(prepared.configuration)
                         ))
                     } catch (error: Exception) {
+                        recordExoDosFailure(
+                            entry.id, entry.title, "session-dispatch", error,
+                            allowAutomaticCompatibilityFlag = true
+                        )
                         returnToLibrary()
                         showError("Could not start ${entry.title}", error)
                     }
@@ -1202,6 +1267,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             } catch (error: Exception) {
                 runOnUiThread {
                     if (isFinishing || isDestroyed || generation != hostedLoadGeneration) return@runOnUiThread
+                    recordExoDosFailure(
+                        entry.id, entry.title, "prepare-or-stage", error,
+                        allowAutomaticCompatibilityFlag = true
+                    )
                     returnToLibrary()
                     showOrDeferDownloadError("${entry.title} can't start in Dos4All", error)
                 }
@@ -2605,6 +2674,24 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             return
         }
+        if (requestCode == REQUEST_EXODOS_FAILURE_LOG) {
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null) {
+                try {
+                    val source = File(filesDir, ExoDosFailureLog.FILE_NAME)
+                    contentResolver.openOutputStream(uri)?.use { output ->
+                        source.inputStream().use { input -> input.copyTo(output) }
+                    } ?: throw IOException("Could not open the selected export destination.")
+                    AlertDialog.Builder(this)
+                        .setMessage("Exported ${ExoDosFailureLog.count(filesDir)} eXoDOS failure records.")
+                        .setPositiveButton("OK", null)
+                        .show()
+                } catch (error: Exception) {
+                    showError("Could not export eXoDOS failure log", error)
+                }
+            }
+            return
+        }
         if (requestCode != REQUEST_IMPORT || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         importBundle(uri)
@@ -2820,6 +2907,29 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
 
         @JavascriptInterface
+        fun reportExoDosFailure(gameId: String, title: String, stage: String, message: String) {
+            runOnUiThread {
+                if (!gameId.startsWith("exodos:") || gameId != activeLibraryGameId()) return@runOnUiThread
+                val error = IllegalStateException(message.ifBlank { "The emulator could not start this game." })
+                val confirmedStartupFailure = stage == "emulator-init" || stage == "bundle-init"
+                val unsupported = ExoDosFailureLog.isUnsupportedConfiguration(error)
+                try {
+                    ExoDosFailureLog.record(
+                        filesDir, gameId, title, stage, error,
+                        autoMarkedNotWorking = confirmedStartupFailure || unsupported,
+                        classification = if (confirmedStartupFailure) "emulator-start-failure"
+                            else if (unsupported) "unsupported-configuration" else "player-launch-failure"
+                    )
+                } catch (logError: Exception) {
+                    android.util.Log.e("Dos4AllDiagnostics", "Could not record player failure for $gameId", logError)
+                }
+                if (confirmedStartupFailure || unsupported) {
+                    saveGameCompatibility(gameId, GameCompatibility.NOT_WORKING)
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun requestLibraryState(gameId: String) {
             runOnUiThread {
                 if (gameId == activeLibraryGameId()) updatePlayerLibraryState()
@@ -2942,6 +3052,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         private const val REQUEST_IMPORT = 41
         private const val REQUEST_SOUNDFONT = 42
         private const val REQUEST_MT32_ROM = 43
+        private const val REQUEST_EXODOS_FAILURE_LOG = 44
         private const val ARCHIVE_PAGE_SIZE = 100
         private const val TIMING_TAG = "Dos4AllTiming"
         private const val PREFERENCES = "dos4all-online"

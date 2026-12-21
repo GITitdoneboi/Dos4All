@@ -297,9 +297,10 @@ function setGameCompatibility(value) {
   }
   gameCompatibilitySelect.disabled = true;
   try {
-    const save = window.Dos4All?.setGameCompatibility;
-    if (typeof save !== "function") throw new Error("The native compatibility saver is unavailable.");
-    save(activeGameId, value);
+    if (typeof window.Dos4All?.setGameCompatibility !== "function") {
+      throw new Error("The native compatibility saver is unavailable.");
+    }
+    window.Dos4All.setGameCompatibility(activeGameId, value);
   } catch (error) {
     gameCompatibilitySelect.disabled = false;
     refreshGameCompatibility();

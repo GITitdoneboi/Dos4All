@@ -29,6 +29,7 @@ internal data class ProviderCatalogCardPresentation(
     val artworkFallback: String?,
     val primaryDetail: String?,
     val primaryDetailTone: CatalogCardDetailTone = CatalogCardDetailTone.STANDARD,
+    val dateDetail: String? = null,
     val secondaryDetail: String? = null,
     val actionLabel: String? = null
 )
@@ -38,14 +39,15 @@ internal object ProviderCatalogCardPresenter {
         val unavailable = entry.unavailable
         val detail = unavailable ?: entry.size.takeIf { it > 0 }?.let(formatSize) ?: "Size unknown"
         return ProviderCatalogCardPresentation(
-            title = entry.title,
+            title = entry.year?.let { entry.title.removeSuffix(" ($it)") } ?: entry.title,
             contentDescription = "Check ${entry.title} in eXoDOS",
             thumbnailKey = "exodos-art:${entry.id}",
             artworkDescription = "Artwork for ${entry.title}",
             artworkFallback = "Loading artwork…",
             primaryDetail = detail,
             primaryDetailTone = if (unavailable == null) CatalogCardDetailTone.STANDARD
-                else CatalogCardDetailTone.WARNING
+                else CatalogCardDetailTone.WARNING,
+            dateDetail = entry.year?.toString()
         )
     }
 
@@ -128,8 +130,8 @@ internal class ProviderCatalogCardFactory(
             } else 0xFF9CA8B7.toInt()
             row.addView(makeText(detail, 12f, color, false))
         }
-        val compatibilityBadge = makeText("", 10f, compatibility.foregroundColor, true).apply {
-            setPadding(dp(8), dp(4), dp(8), dp(4))
+        val compatibilityBadge = makeText("", 12f, compatibility.foregroundColor, true).apply {
+            gravity = Gravity.CENTER
             isFocusable = true
             isClickable = true
             setOnClickListener {
@@ -140,9 +142,32 @@ internal class ProviderCatalogCardFactory(
         }
         compatibilityBadge.tag = "game-compatibility-badge"
         bindCompatibilityBadge(compatibilityBadge, compatibility)
-        row.addView(compatibilityBadge, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(6) })
+        artwork.addView(compatibilityBadge, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(6)
+            marginEnd = dp(6)
+        })
+        val metadataRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        presentation.dateDetail?.let { date ->
+            metadataRow.addView(makeText(date, 11f, 0xFF9CA8B7.toInt(), false), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        } ?: metadataRow.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+        presentation.primaryDetail?.let { detail ->
+            val color = if (presentation.primaryDetailTone == CatalogCardDetailTone.WARNING) {
+                0xFFFFB4A9.toInt()
+            } else 0xFF9CA8B7.toInt()
+            metadataRow.addView(makeText(detail, 11f, color, false).apply {
+                gravity = Gravity.END
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+        }
+        if (presentation.dateDetail != null || presentation.primaryDetail != null) {
+            row.addView(metadataRow, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(3)
+            })
+        }
         bindGridRightNavigation(grid, row, row, null)
         return row
     }
@@ -152,12 +177,15 @@ internal class ProviderCatalogCardFactory(
     }
 
     private fun bindCompatibilityBadge(view: TextView, status: GameCompatibility) {
-        view.text = status.cardLabel
+        view.text = when (status) {
+            GameCompatibility.UNKNOWN -> "?"
+            GameCompatibility.WORKING -> "✓"
+            GameCompatibility.NOT_WORKING -> "×"
+        }
         view.setTextColor(status.foregroundColor)
         view.contentDescription = "Game compatibility: ${status.label}. Select to change the test result."
         view.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(10).toFloat()
+            shape = GradientDrawable.OVAL
             setColor(status.backgroundColor)
         }
     }

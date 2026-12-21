@@ -151,6 +151,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private val classicSearchRefresh = Runnable { showClassicGames() }
     private val classicCatalogRequestGate = ProviderRequestGate()
     private val thumbnailExecutor = Executors.newFixedThreadPool(4)
+    // Keep eXoDOS artwork requests ordered so the first visible tile is resolved first.
+    private val exoArtworkExecutor = Executors.newSingleThreadExecutor()
     private lateinit var thumbnailDiskCache: ThumbnailDiskCache
     private lateinit var providerArtworkFetcher: ProviderArtworkFetcher
     private data class ThumbnailMemoryEntry(val bitmap: Bitmap, val expiresAt: Long)
@@ -252,6 +254,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         providerCatalogCoordinator.close()
         providerCatalogExecutor.shutdownNow()
         thumbnailExecutor.shutdownNow()
+        exoArtworkExecutor.shutdownNow()
         hostedLoadGeneration++
         installGeneration++
         providerLaunchQueue.clear()
@@ -1818,7 +1821,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun launcherColumnCount(): Int =
-        ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 200).coerceIn(2, 4)
+        ((resources.configuration.screenWidthDp - 48).coerceAtLeast(1) / 128).coerceIn(2, 4)
 
     private fun loadInstalledArtwork(game: InstalledGame, target: ImageView, fallback: View) {
         if ((target.tag as? PendingInstalledArtwork)?.game != game) return
@@ -1899,8 +1902,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             thumbnailCache.remove(url)
         }
         val targetWidth = target.width.takeIf { it > 0 } ?: classicCardWidth
+        val artworkExecutor = if (url.startsWith("exodos-art:")) exoArtworkExecutor else thumbnailExecutor
         try {
-            thumbnailExecutor.execute {
+            artworkExecutor.execute {
                 val result = try {
                     val cached = try {
                         thumbnailDiskCache.get(url)

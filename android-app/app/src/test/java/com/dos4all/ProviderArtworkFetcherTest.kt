@@ -41,7 +41,7 @@ class ProviderArtworkFetcherTest {
     }
 
     @Test
-    fun routesClassicThumbnailToClassicProvider() {
+    fun routesUnprefixedUrlToClassicProvider() {
         var requested: String? = null
         val expected = ThumbnailDownload(byteArrayOf(4), null)
         val fetcher = ProviderArtworkFetcher(
@@ -50,21 +50,10 @@ class ProviderArtworkFetcherTest {
             classicThumbnail = { requested = it; expected }
         )
 
-        val result = fetcher.fetch("classic-thumbnail:https://example.test/art.png")
+        val result = fetcher.fetch("https://example.test/art.png")
 
         assertEquals("https://example.test/art.png", requested)
         assertArrayEquals(expected.bytes, result?.bytes)
         assertNull(result?.expiresAt)
-    }
-
-    @Test
-    fun unknownArtworkKeyDoesNotCallAProvider() {
-        val fetcher = ProviderArtworkFetcher(
-            archiveScreenshot = { error("Unexpected Archive call") },
-            exoArtwork = { error("Unexpected eXoDOS call") },
-            classicThumbnail = { error("Unexpected Classic call") }
-        )
-
-        assertNull(fetcher.fetch("unknown:artwork"))
     }
 }

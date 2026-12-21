@@ -64,6 +64,13 @@
           <button id="library-button" type="button" disabled onclick="window.Dos4AllPlayer.saveToLibrary()">Save to library</button>
           <button id="pause-settings-button" type="button" aria-label="Gamepad and MIDI sound settings" onclick="window.Dos4AllPlayer.openSettings()">Settings</button>
         </div>
+        <section id="game-compatibility" aria-label="Game compatibility result" hidden>
+          <div>
+            <p class="eyebrow">TEST RESULT</p>
+            <strong id="game-compatibility-status">Untested</strong>
+          </div>
+          <button id="game-compatibility-edit" type="button" onclick="window.Dos4AllPlayer.editGameCompatibility()">Set result</button>
+        </section>
         <label id="speed-label" for="speed-select">CPU speed
           <select id="speed-select" onchange="window.Dos4AllPlayer.setSpeed(this.value)"></select>
         </label>

@@ -426,6 +426,21 @@ body.settings-only #player-toolbar { display: none; }
   min-height: 1.25em;
 }
 
+#game-compatibility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #35404d;
+  border-radius: 12px;
+  background: #151c25;
+}
+
+#game-compatibility[hidden] { display: none; }
+#game-compatibility strong { display: block; margin-top: 3px; color: #75d6c1; }
+#game-compatibility .eyebrow { font-size: 11px; letter-spacing: .08em; }
+
 #speed-label {
   display: flex;
   align-items: center;

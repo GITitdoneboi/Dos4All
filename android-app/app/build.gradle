@@ -53,8 +53,8 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix '.gamecompat'
-            versionNameSuffix '-game-compatibility'
+            applicationIdSuffix '.retroidfix'
+            versionNameSuffix '-retroid-fix'
         }
     }
     buildFeatures {

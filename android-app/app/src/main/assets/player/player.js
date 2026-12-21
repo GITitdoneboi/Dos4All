@@ -200,6 +200,8 @@ function updateOverlayVisibility() {
 const speedSelect = document.getElementById("speed-select");
 const speedStatus = document.getElementById("speed-status");
 const speedNotice = document.getElementById("speed-notice");
+const gameCompatibilityPanel = document.getElementById("game-compatibility");
+const gameCompatibilityStatus = document.getElementById("game-compatibility-status");
 for (const [mode, { label }] of Object.entries(speedModes)) {
   speedSelect.append(new Option(label, mode));
 }
@@ -243,6 +245,36 @@ function setSpeed(mode) {
     : applied
       ? "Applied. Some games run too fast or glitch above their intended speed."
       : "Saved; it will apply when the game starts.";
+}
+
+const compatibilityLabels = Object.freeze({
+  untested: "Untested",
+  working: "Working",
+  "partly-working": "Partly working",
+  "not-working": "Not working"
+});
+
+function refreshGameCompatibility() {
+  const isExoDos = typeof activeGameId === "string" && activeGameId.startsWith("exodos:");
+  gameCompatibilityPanel.hidden = !isExoDos;
+  if (!isExoDos) return;
+  try {
+    const value = window.Dos4All?.getGameCompatibility?.(activeGameId) || "untested";
+    gameCompatibilityStatus.textContent = compatibilityLabels[value] || "Untested";
+  } catch (error) {
+    gameCompatibilityStatus.textContent = "Could not read result";
+    console.error("Dos4All compatibility result read failed", error);
+  }
+}
+
+function editGameCompatibility() {
+  if (!paused || !activeGameId?.startsWith("exodos:")) return;
+  window.Dos4All?.openGameCompatibility?.(activeGameId, titleNode.textContent);
+}
+
+function updateGameCompatibility(value) {
+  if (!activeGameId?.startsWith("exodos:")) return;
+  gameCompatibilityStatus.textContent = compatibilityLabels[value] || "Untested";
 }
 const pressedPointers = new Map();
 const pressedKeyCounts = new Map();
@@ -713,6 +745,7 @@ async function stop(keepLoading = false) {
   touchFallback.hidden = true;
   controlsButton.textContent = "Controls";
   document.getElementById("pause-menu").hidden = true;
+  gameCompatibilityPanel.hidden = true;
   document.getElementById("pause-button").textContent = "Menu";
   document.getElementById("player").replaceChildren();
   errorNode.hidden = true;
@@ -733,6 +766,7 @@ function setPaused(value) {
   if (paused) void flushSaves();
   document.getElementById("pause-menu").hidden = !paused;
   if (paused) {
+    refreshGameCompatibility();
     document.getElementById("resume-button").focus();
     requestLibraryState();
   } else {
@@ -956,6 +990,8 @@ window.Dos4AllPlayer = {
   openSettings() {
     if (dosPlayer && paused) window.Dos4All.openSettings();
   },
+  editGameCompatibility,
+  updateGameCompatibility,
   setLibraryState,
   libraryStateFailed(gameId) {
     if (gameId !== activeGameId) return;

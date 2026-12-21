@@ -821,15 +821,27 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 if (playerReady) openDefaultGamepadSettings()
             }
         }
-        if (gameId != null) {
-            options += "MIDI SoundFont for this game" to { soundFontSettings(gameId, gameTitle) }
-        }
-        options += "Default General MIDI SoundFont" to { soundFontSettings(SoundFontStore.DEFAULT_ID, "MIDI games") }
-        options += "MT-32 ROMs" to { mt32Settings() }
+        options += "Audio / MIDI settings" to { showAudioSettings(gameId, gameTitle) }
         AlertDialog.Builder(this)
             .setTitle(if (forPlayer) "Game settings" else "Settings")
             .setItems(options.map { it.first }.toTypedArray()) { _, which -> options[which].second() }
             .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showAudioSettings(gameId: String?, gameTitle: String) {
+        val options = mutableListOf<Pair<String, () -> Unit>>()
+        if (gameId != null) {
+            options += "MIDI SoundFont for this game" to { soundFontSettings(gameId, gameTitle) }
+        }
+        options += "Default General MIDI SoundFont" to {
+            soundFontSettings(SoundFontStore.DEFAULT_ID, "MIDI games")
+        }
+        options += "MT-32 ROMs" to { mt32Settings() }
+        AlertDialog.Builder(this)
+            .setTitle("Audio / MIDI settings")
+            .setItems(options.map { it.first }.toTypedArray()) { _, which -> options[which].second() }
+            .setNegativeButton("Back", null)
             .show()
     }
 
@@ -1051,7 +1063,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 ProviderCatalogCardPresenter.exoDos(entry, ::formatBytes),
                 grid,
                 gameCompatibility(entry),
-                onCompatibilityClick = { onSelected -> showGameCompatibilityPicker(entry, onSelected) }
+                onCompatibilityClick = { onSelected ->
+                    showGameCompatibilityPicker(entry.id, entry.title, onSelected)
+                }
             ) { confirmExoDos(entry, index) }
             grid.addView(row, GridLayout.LayoutParams(
                 GridLayout.spec(position / columns), GridLayout.spec(position % columns)
@@ -1071,20 +1085,24 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
 
     private fun showGameCompatibilityPicker(
-        entry: ExoDosEntry,
+        gameId: String,
+        title: String,
         onSelected: (GameCompatibility) -> Unit
     ) {
         val choices = GameCompatibility.entries.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Test result · ${entry.title}")
+            .setTitle("Test result · $title")
             .setMessage("Choose the result after testing this game on this device.")
             .setItems(choices.map { it.label }.toTypedArray()) { _, which ->
                 val selected = choices[which]
-                val key = gameCompatibilityPreferenceKey(entry.id)
+                val key = gameCompatibilityPreferenceKey(gameId)
                 val editor = gameCompatibilityPreferences.edit()
                 if (selected == GameCompatibility.UNTESTED) editor.remove(key)
                 else editor.putString(key, selected.storageValue)
-                editor.apply()
+                if (!editor.commit()) {
+                    showError("Could not save game compatibility result", IOException("Preferences could not be written."))
+                    return@setItems
+                }
                 onSelected(selected)
             }
             .setNegativeButton("Cancel", null)
@@ -2772,6 +2790,26 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         @JavascriptInterface
         fun openSettings() {
             runOnUiThread { if (isPlaying()) showSettings(forPlayer = true) }
+        }
+
+        @JavascriptInterface
+        fun getGameCompatibility(gameId: String): String {
+            if (!gameId.startsWith("exodos:")) return "untested"
+            return gameCompatibilityPreferences.getString(gameCompatibilityPreferenceKey(gameId), null)
+                ?: "untested"
+        }
+
+        @JavascriptInterface
+        fun openGameCompatibility(gameId: String, title: String) {
+            runOnUiThread {
+                if (gameId != activeLibraryGameId() || !gameId.startsWith("exodos:")) return@runOnUiThread
+                showGameCompatibilityPicker(gameId, title) { selected ->
+                    player.evaluateJavascript(
+                        "window.Dos4AllPlayer?.updateGameCompatibility(${JSONObject.quote(selected.storageValue ?: "untested")})",
+                        null
+                    )
+                }
+            }
         }
 
         @JavascriptInterface

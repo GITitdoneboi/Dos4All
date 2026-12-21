@@ -166,11 +166,20 @@ Do not claim physical-device coverage from emulator results. Retroid/ARM64 gamep
 - Build succeeds from a clean checkout using the documented toolchain.
 - The change is small enough to review and revert independently.
 
-## 8. First implementation slice
+## 8. First implementation slice — extracted
 
-The first code change should extract WebView creation and security configuration from `MainActivity` into a dedicated player-host class, while keeping the existing bridge callbacks and UI behaviour intact.
+The first extraction is implemented on this branch:
 
-Before editing, inspect the full `buildPlayer()` implementation and its dependencies, then add focused tests for URL interception and navigation policy. Do not combine this with the session-state rewrite.
+- `PlayerWebViewFactory.kt` now owns WebView creation, packaged asset routing, hosted archive routing, local bundle/installed/session file handlers, WebView settings, response headers and navigation interception.
+- `PlayerWebViewPolicy` holds the HTTPS/app-assets host checks and player entry-point URL.
+- `MainActivity` supplies its existing JavaScript bridge and hosted archive accessors, and retains page-ready handling, game/session state and all launch callbacks.
+- `PlayerWebViewPolicyTest.kt` covers the resource allow-list, navigation allow-list and local player entry-point.
+
+The extraction preserves the previous policy: resources must use HTTPS and the exact app-assets host; navigation is allowed only for that host; missing local assets return 404; rejected requests return 403; COOP/COEP response headers remain set.
+
+**Validation:** `git diff --check` passes on a clean clone. The connected Windows workstation has no Android SDK, ADB or Kotlin compiler installed, and the generated js-dos runtime directory is absent, so the Android Gradle unit suite and APK build have not been run here. The new tests are committed but remain unverified by an Android build. Do not treat this slice as build-verified until those commands run in a configured Android environment.
+
+The extraction deliberately does not change the game-session state model. Do not combine the next session-state work with this WebView change.
 
 ## 9. Known documentation follow-up
 

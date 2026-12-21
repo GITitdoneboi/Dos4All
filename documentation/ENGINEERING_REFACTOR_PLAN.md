@@ -1,6 +1,6 @@
 # Engineering refactoring plan
 
-**Status:** Proposed; no runtime code changed by this plan.
+**Status:** Active execution plan; Phase 1 implementation is in progress on the draft pull request.
 **Baseline:** `main`, reviewed 2026-12-21.
 **Primary target:** `android-app/app/src/main/java/com/dos4all/MainActivity.kt`.
 
@@ -23,7 +23,7 @@ No extraction should be merged unless the existing relevant tests pass and new t
 
 ## 2. Current source observations
 
-The current `MainActivity.kt` is 3,046 lines and approximately 141 KB. It is not simply a large UI class: it currently owns several distinct application workflows.
+At the initial main-branch review, `MainActivity.kt` was 3,046 lines and approximately 141 KB. The first extractions have since moved WebView hosting and provider-install sequencing out of the activity. The remaining responsibilities are still highly interconnected; the line count is a baseline measure, not the goal by itself.
 
 | Area | Approximate source lines | Responsibilities currently in the activity |
 |---|---:|---|
@@ -48,7 +48,7 @@ Use small, explicit collaborators. Keep Android views in UI components and keep 
 
 ### A. Player host and lifecycle
 
-**Candidate:** `PlayerHost` / `PlayerController`
+**Implemented:** `PlayerWebViewFactory` and `PlayerWebViewPolicy`
 
 Owns the WebView instance and its configuration, local asset loader, URL allow-list, page-ready state, player JavaScript calls, pause/resume and destruction.
 
@@ -78,7 +78,7 @@ Do not combine provider-specific policies into a generic downloader if that woul
 
 ### D. Installation and import services
 
-**Candidate:** `GameInstallCoordinator`
+**First slice implemented:** `ProviderInstallCoordinator`
 
 Coordinates existing `BundleImporter`, `InstalledGameInstaller`, `HostedArchiveLoader` and session staging components. Keep the existing tested storage/validation classes as the implementation units; this coordinator should sequence them, not duplicate them.
 
@@ -166,21 +166,41 @@ Do not claim physical-device coverage from emulator results. Retroid/ARM64 gamep
 - Build succeeds from a clean checkout using the documented toolchain.
 - The change is small enough to review and revert independently.
 
-## 8. First implementation slice — extracted
+## 8. Implemented Phase 1 slices
 
-The first extraction is implemented on this branch:
+### WebView host extraction
 
-- `PlayerWebViewFactory.kt` now owns WebView creation, packaged asset routing, hosted archive routing, local bundle/installed/session file handlers, WebView settings, response headers and navigation interception.
+- `PlayerWebViewFactory.kt` owns WebView creation, packaged asset routing, local bundle/installed/session file handlers, WebView settings, response headers and navigation interception.
 - `PlayerWebViewPolicy` holds the HTTPS/app-assets host checks and player entry-point URL.
-- `MainActivity` supplies its existing JavaScript bridge and hosted archive accessors, and retains page-ready handling, game/session state and all launch callbacks.
+- `MainActivity` supplies the existing JavaScript bridge and page-ready callback while retaining game/session state and launch callbacks.
 - `PlayerWebViewPolicyTest.kt` covers the resource allow-list, navigation allow-list and local player entry-point.
 
-The extraction preserves the previous policy: resources must use HTTPS and the exact app-assets host; navigation is allowed only for that host; missing local assets return 404; rejected requests return 403; COOP/COEP response headers remain set.
+The original resource policy is preserved: resources must use HTTPS and the exact app-assets host; navigation outside that host is rejected; missing local assets return 404; rejected requests return 403; COOP/COEP response headers remain set.
 
-**Validation:** `git diff --check` passes on a clean clone. The connected Windows workstation has no Android SDK, ADB or Kotlin compiler installed, and the generated js-dos runtime directory is absent, so the Android Gradle unit suite and APK build have not been run here. The new tests are committed but remain unverified by an Android build. Do not treat this slice as build-verified until those commands run in a configured Android environment.
+### Provider launch readiness
 
-The extraction deliberately does not change the game-session state model. Do not combine the next session-state work with this WebView change.
+- `PlayerReadyLaunchQueue` queues provider-staged sessions until the page-ready callback, or dispatches immediately when the page is ready.
+- Queue dispatch is exactly once and checks that the target is still the active provider session.
+- New local/installed/provider launch preparation, `returnToLibrary()` and `onDestroy()` clear pending provider work.
+- Five JUnit tests cover immediate/delayed dispatch, replacement, clear and exactly-once behaviour.
 
-## 9. Known documentation follow-up
+### Obsolete direct-hosted path removal
 
-The current `tests/README.md` begins by saying automated tests “will cover” several areas, while it also documents newer runtime tests. Its referenced `tests/player-layout.test.mjs` command must be checked against the current tree. Update this file to describe the tests that exist today, their prerequisites and safe execution conditions. Keep the detailed milestone evidence in `PROGRESS.md`; do not turn the README into a historical test log.
+The old `/hosted/` WebView endpoint, native archive byte-array state, `launchPendingHostedGame()` and JavaScript `launchHosted()` API were unreachable from current native flows and have been removed. Current providers all stage validated js-dos bundles under `/sessions/` and use the standard player launch API. `HostedArchiveLoader` remains because it still performs remote archive acquisition.
+
+### Provider installation coordination
+
+- `ProviderInstallCoordinator` now sequences provider package acquisition, post-acquisition cancellation, the existing transactional `InstalledGameInstaller`, and temporary-source cleanup.
+- The activity retains the progress UI, duplicate-install guard, generation token, cancellation ownership, approval prompts and library refresh.
+- Four JUnit tests cover successful install/cleanup, cancellation after acquisition, retention of cached sources, and cleanup after install failure.
+
+### Validation status
+
+- Clean-clone `git diff --check`: passed.
+- Player JavaScript syntax check: passed.
+- Portable Node tests: 43 passed, 8 environment-dependent tests skipped, 0 failed.
+- Python importer tests: 7 passed, 0 failed.
+- Android Kotlin tests, including the new WebView policy, launch queue and provider-install coordinator tests, are configured in GitHub Actions. The connected Windows workstation does not have an Android SDK, so the Gradle run is being validated on the hosted runner. Do not claim an Android test/build pass until that job completes successfully.
+## 9. Documentation and test inventory follow-up — completed
+
+`tests/README.md` now describes the Kotlin, portable Node and Python suites that exist today, including the environment variables and safety requirements for emulator/browser tests. The obsolete `tests/test_gui.py` was removed because its `gui.dos2android_gui` module no longer exists in the current repository. Detailed historical milestone evidence remains in `PROGRESS.md`.

@@ -46,7 +46,7 @@ class ProviderCatalogCardPresentationTest {
 
         assertEquals("Check Doom Shareware on Internet Archive", card.contentDescription)
         assertEquals("archive-screenshot:doom-shareware", card.thumbnailKey)
-        assertEquals("Screenshot unavailable", card.artworkFallback)
+        assertEquals("Loading screenshot…", card.artworkFallback)
         assertEquals("id Software · 1993", card.primaryDetail)
         assertEquals("Internet Archive · 1.2K downloads", card.secondaryDetail)
         assertNull(card.actionLabel)

@@ -19,7 +19,9 @@ internal object ExoDosFailureLog {
         return messages.any { message ->
             message.contains("unsupported exodos configuration") ||
                 message.contains("unsupported exodos batch") ||
-                message.contains("unsupported exodos image mount")
+                message.contains("unsupported exodos image mount") ||
+                message.contains("this game has missing or multiple dosbox configurations") ||
+                message.contains("game configuration is missing or ambiguous")
         }
     }
 

@@ -17,6 +17,12 @@ class ExoDosFailureLogTest {
         assertTrue(ExoDosFailureLog.isUnsupportedConfiguration(
             IOException("Unsupported eXoDOS image mount: only a CUE or ISO is supported")
         ))
+        assertTrue(ExoDosFailureLog.isUnsupportedConfiguration(
+            IOException("This game has missing or multiple DOSBox configurations.")
+        ))
+        assertTrue(ExoDosFailureLog.isUnsupportedConfiguration(
+            IOException("Game configuration is missing or ambiguous.")
+        ))
     }
 
     @Test
@@ -31,5 +37,7 @@ class ExoDosFailureLogTest {
         assertFalse(ExoDosFailureLog.isUnsupportedConfiguration(IOException("Connection timed out")))
         assertFalse(ExoDosFailureLog.isUnsupportedConfiguration(IOException("Requested MIDI audio is unavailable.")))
         assertFalse(ExoDosFailureLog.isUnsupportedConfiguration(IOException("The eXoDOS item is restricted or unavailable.")))
+        assertFalse(ExoDosFailureLog.isUnsupportedConfiguration(IOException("The eXoDOS configuration archive is missing.")))
+        assertFalse(ExoDosFailureLog.isUnsupportedConfiguration(IOException("The eXoDOS configuration archive is restricted, missing a checksum, or too large.")))
     }
 }

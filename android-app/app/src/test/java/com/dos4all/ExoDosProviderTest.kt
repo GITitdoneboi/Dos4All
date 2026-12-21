@@ -1889,8 +1889,15 @@ class ExoDosProviderTest {
         val game = zip("GAME/RUN.EXE" to "synthetic", "GAME/RUN.COM" to "synthetic")
         val simple = zip("GAME/RUN.EXE" to "synthetic")
         try {
-            assertThrows(IOException::class.java) { ExoDosProvider.findConfiguration(ambiguous, "missing") }
-            assertThrows(IOException::class.java) { ExoDosProvider.findConfiguration(ambiguous, "Example (1993)") }
+            val missing = assertThrows(IOException::class.java) {
+                ExoDosProvider.findConfiguration(ambiguous, "missing")
+            }
+            assertTrue(ExoDosFailureLog.isUnsupportedConfiguration(missing))
+            val multiple = assertThrows(IOException::class.java) {
+                ExoDosProvider.findConfiguration(ambiguous, "Example (1993)")
+            }
+            assertTrue(multiple.message!!.contains("missing or multiple DOSBox configurations"))
+            assertTrue(ExoDosFailureLog.isUnsupportedConfiguration(multiple))
             ZipFile(game).use { input ->
                 assertThrows(IOException::class.java) { ExoDosProvider.translateConfig("GAME", config, input) }
             }

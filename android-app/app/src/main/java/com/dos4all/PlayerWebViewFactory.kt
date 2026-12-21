@@ -21,8 +21,6 @@ internal class PlayerWebViewFactory(
     private val bundleDirectory: File,
     private val installedDirectory: File,
     private val sessionDirectory: File,
-    private val hostedArchiveName: () -> String?,
-    private val hostedArchive: () -> ByteArray?,
     private val bridge: Any,
     private val onPlayerReady: () -> Unit
 ) {
@@ -30,15 +28,6 @@ internal class PlayerWebViewFactory(
     fun create(): WebView {
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
-            .addPathHandler("/hosted/") { path ->
-                if (path == hostedArchiveName()) {
-                    hostedArchive()?.let {
-                        WebResourceResponse("application/zip", null, ByteArrayInputStream(it))
-                    }
-                } else {
-                    null
-                }
-            }
             .addPathHandler(
                 "/bundles/",
                 WebViewAssetLoader.InternalStoragePathHandler(context, bundleDirectory)

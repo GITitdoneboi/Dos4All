@@ -429,19 +429,21 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         classicRandom.setOnClickListener {
             classicGames.randomOrNull()?.let(::confirmClassicLaunch)
         }
-        classicSearchRow.addView(
-            classicRandom,
-            LinearLayout.LayoutParams(dp(96), dp(48)).apply { setMargins(dp(6), 0, 0, 0) }
-        )
         val classicSite = button("Site")
         classicSite.setOnClickListener {
             openClassicDosGames(ClassicDosGamesProvider.onlineCatalogUrl)
         }
-        classicSearchRow.addView(
-            classicSite,
-            LinearLayout.LayoutParams(dp(72), dp(48)).apply { setMargins(dp(6), 0, 0, 0) }
+        classicSection.addView(classicSearchRow, margin(bottom = 6))
+        val classicActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        classicActionRow.addView(
+            classicRandom,
+            LinearLayout.LayoutParams(dp(96), dp(48)).apply { setMargins(0, 0, dp(6), 0) }
         )
-        classicSection.addView(classicSearchRow, margin(bottom = 8))
+        classicActionRow.addView(
+            classicSite,
+            LinearLayout.LayoutParams(dp(72), dp(48))
+        )
+        classicSection.addView(classicActionRow, margin(bottom = 8))
         classicSection.addView(button("Sort: Random").apply {
             setOnClickListener {
                 classicOrder = if (classicOrder == CatalogOrder.RANDOM) CatalogOrder.TITLE else CatalogOrder.RANDOM
@@ -693,9 +695,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             librarySortButton.text = if (alphabeticalSort) "Sort: A-Z" else "Sort: Added"
             refreshLibrary()
         }
-        librarySearchRow.addView(
+        val libraryActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        libraryActionRow.addView(
             librarySortButton,
-            LinearLayout.LayoutParams(dp(124), dp(48)).apply { setMargins(dp(6), 0, 0, 0) }
+            LinearLayout.LayoutParams(dp(124), dp(48)).apply { setMargins(0, 0, dp(6), 0) }
         )
         val randomButton = button("Random")
         randomButton.setOnClickListener {
@@ -711,11 +714,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             }
         }
-        librarySearchRow.addView(
+        libraryActionRow.addView(
             randomButton,
-            LinearLayout.LayoutParams(dp(96), dp(48)).apply { setMargins(dp(6), 0, 0, 0) }
+            LinearLayout.LayoutParams(dp(96), dp(48))
         )
-        localSection.addView(librarySearchRow, margin(bottom = 8))
+        localSection.addView(librarySearchRow, margin(bottom = 6))
+        localSection.addView(libraryActionRow, margin(bottom = 8))
         libraryFilters = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }

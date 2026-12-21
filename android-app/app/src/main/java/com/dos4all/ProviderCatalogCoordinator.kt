@@ -3,6 +3,11 @@ package com.dos4all
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 
+private sealed interface ProviderCatalogOutcome<out T> {
+    data class Success<T>(val value: T) : ProviderCatalogOutcome<T>
+    data class Failure(val error: Exception) : ProviderCatalogOutcome<Nothing>
+}
+
 /**
  * Runs synchronous provider catalogue operations off the UI thread and returns
  * their results on the supplied callback executor.
@@ -47,13 +52,16 @@ internal class ProviderCatalogCoordinator(
                     dispatchIfCurrent(gate, generation) { onProgress(progress) }
                 }
                 val outcome = try {
-                    Result.success(load(reportProgress))
+                    ProviderCatalogOutcome.Success(load(reportProgress))
                 } catch (error: Exception) {
-                    Result.failure(error)
+                    ProviderCatalogOutcome.Failure(error)
                 }
 
                 dispatchIfCurrent(gate, generation) {
-                    outcome.fold(onSuccess, onFailure)
+                    when (outcome) {
+                        is ProviderCatalogOutcome.Success -> onSuccess(outcome.value)
+                        is ProviderCatalogOutcome.Failure -> onFailure(outcome.error)
+                    }
                 }
             }
         } catch (error: RuntimeException) {

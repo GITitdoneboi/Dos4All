@@ -151,8 +151,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private val classicSearchRefresh = Runnable { showClassicGames() }
     private val classicCatalogRequestGate = ProviderRequestGate()
     private val thumbnailExecutor = Executors.newFixedThreadPool(4)
-    // Keep eXoDOS artwork requests ordered so the first visible tile is resolved first.
-    private val exoArtworkExecutor = Executors.newSingleThreadExecutor()
+    // Submit in visual order, with limited parallelism so visible eXoDOS artwork loads promptly.
+    private val exoArtworkExecutor = Executors.newFixedThreadPool(3)
     private lateinit var thumbnailDiskCache: ThumbnailDiskCache
     private lateinit var providerArtworkFetcher: ProviderArtworkFetcher
     private data class ThumbnailMemoryEntry(val bitmap: Bitmap, val expiresAt: Long)
@@ -1790,7 +1790,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val top = location[1]
                 val fallback = artwork.getChildAt(0)
                 val nearViewport = top + row.height >= viewport.top - margin && top <= viewport.bottom + margin
-                if (!shouldLoadCatalogArtwork(i, nearViewport)) {
+                if (!shouldLoadExoArtwork(nearViewport)) {
                     releaseOffscreenThumbnail(image, fallback)
                     continue
                 }

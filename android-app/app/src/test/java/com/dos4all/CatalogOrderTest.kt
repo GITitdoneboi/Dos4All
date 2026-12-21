@@ -15,13 +15,18 @@ class CatalogOrderTest {
     }
 
     @Test
-    fun firstHundredArtworkItemsPreloadAndLaterItemsLoadNearViewport() {
+    fun classicAndArchivePreloadFirstHundredAndLaterArtworkNearViewport() {
         assertTrue((0 until 100).all { shouldLoadCatalogArtwork(it, false) })
         assertFalse(shouldLoadCatalogArtwork(100, false))
         assertTrue(shouldLoadCatalogArtwork(100, true))
         assertFalse(shouldLoadCatalogArtwork(199, false))
     }
 
+    @Test
+    fun exodosArtworkLoadsOnlyNearTheViewport() {
+        assertFalse(shouldLoadExoArtwork(false))
+        assertTrue(shouldLoadExoArtwork(true))
+    }
     @Test
     fun randomOrderIsStableAndPagesCoverEveryEntryOnce() {
         val entries = (1..251).map { "Game $it" }

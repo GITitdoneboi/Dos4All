@@ -2,13 +2,13 @@
 
 **Reviewed:** 2026-12-21
 **Scope:** Android activity launch, readiness, lifecycle and provider-staging state.
-**Status:** Analysis only. No session lifecycle code changed by this audit.
+**Status:** Audit with implemented lifecycle and installation fixes.
 
 ## Summary
 
-The current activity represents a player session using several nullable objects and independent booleans. Local and installed launches explicitly queue their launch request until the WebView reports that the player page is ready. Provider-staged launches do not use the same readiness gate: `launchStagedSession()` calls `evaluateJavascript()` immediately.
+The current activity represents a player session using several nullable objects and independent booleans. Local and installed launches queue their launch request until the WebView reports that the player page is ready. Provider-staged launches now use the same readiness boundary through `PlayerReadyLaunchQueue`.
 
-Because the WebView is created and begins loading asynchronously during `onCreate()`, a provider download that completes before the initial player page finishes loading may attempt to call `window.Dos4AllPlayer.launch()` too early. This is a race condition to reproduce and test, not yet a confirmed user-visible failure.
+The initial source audit found that provider launches called `evaluateJavascript()` immediately, while the WebView was still loading asynchronously. This could invoke the guarded JavaScript call before `window.Dos4AllPlayer` existed, potentially leaving a provider launch stuck on its loading screen. The inconsistency has been corrected in the native dispatch path; end-to-end device timing still needs emulator validation.
 
 ## Current state inventory
 
@@ -19,18 +19,18 @@ Because the WebView is created and begins loading asynchronously during `onCreat
 | `activeInstalled` | Active installed-provider game | Used for active title, ID and `isPlaying()`. |
 | `pendingInstalled` | Installed game waiting for player readiness | Set by `playInstalledReady()`; cleared by `launchPendingInstalled()`. |
 | `activeProviderSession` | Provider-staged game and its install metadata | Set by `launchStagedSession()`; used by the JS bridge's Save to library action. |
-| `activeHostedGame` | Broad “hosted launch/player active” flag | Set before provider preparation completes, so it is not strictly an “emulation is running” flag. It also makes `isPlaying()` true while a provider download is in progress. |
+| `activeHostedGame` | Provider game preparation/session active flag | Set before provider preparation completes, so it is not strictly an “emulation is running” flag. It also makes `isPlaying()` true while a provider download is in progress. |
 | `playerReady` | Initial player page has completed loading | Set by the WebView page-finished callback. It is not reset because the WebView is created once per activity. |
 | `stagedLocalUrl` | Optional session-bundle URL for selected local audio assets | Cleared before local preparation and on return to library. |
 | `hostedLoadGeneration` | Cancellation/stale-result token for local and provider launch preparation | Incremented on a new operation, return to library and activity destruction. |
 | `installGeneration` | Cancellation/stale-result token for Save to device | Separate from player launch generation. |
 | `savingGameId` | Current Save to device operation | This is installation progress, not an emulator save operation or active player session. |
 
-### Legacy hosted-page path
+### Former direct-hosted page path — removed
 
-A source-wide reference audit found no assignment that gives a non-null value to `pendingHostedLaunch`, no assignment setting `pendingHostedGame` to true, and no non-null assignment to `hostedArchive` or `hostedArchiveName`. The associated `launchPendingHostedGame()` method is therefore not reachable through the current native flow.
+The source audit found that `pendingHostedLaunch`, `pendingHostedGame`, `hostedArchive` and `hostedArchiveName` were never populated by a current native launch path. The old `/hosted/` asset handler and JavaScript `launchHosted()` wrapper were therefore unreachable.
 
-The old `/hosted/` asset handler and JavaScript `launchHosted()` wrapper remain, but current provider play flows prepare a complete bundle, stage it under `/sessions/`, and use `launchStagedSession()`. Treat the old path as a cleanup candidate only after the readiness fix and its regression tests are in place; it is deliberately not removed in this change.
+That obsolete path has now been removed from `MainActivity`, `PlayerWebViewFactory` and `player.js`. All current provider flows prepare a complete validated js-dos bundle, stage it under `/sessions/`, and use the standard `Dos4AllPlayer.launch()` API. The separate `HostedArchiveLoader` remains in use for acquiring remote ZIP files; only the obsolete in-memory WebView delivery route was removed.
 
 ## Current launch paths
 
@@ -54,15 +54,15 @@ The old `/hosted/` asset handler and JavaScript `launchHosted()` wrapper remain,
 
 1. eXoDOS, Internet Archive and RGB Classic Games launch methods increment `hostedLoadGeneration`, set `activeHostedGame`, and start asynchronous acquisition/preparation.
 2. The completion callback calls `launchStagedSession()`.
-3. `launchStagedSession()` records the launch, sets `activeProviderSession`, marks the hosted game active, clears the local/installed state, and calls `player.evaluateJavascript()` immediately.
-4. Unlike the local and installed paths, this method does not check `playerReady` and does not queue a pending provider session for the page-finished callback.
+3. `launchStagedSession()` records the launch, sets `activeProviderSession`, marks the provider session active, clears the local/installed state, and submits the session to `PlayerReadyLaunchQueue`.
+4. If `playerReady` is false, `handlePlayerPageReady()` dispatches the pending provider session once. If the player is already ready, dispatch is immediate.
 
-**Risk:** if provider preparation finishes before the first `player.html` load has completed, the JavaScript launch expression may run before `window.Dos4AllPlayer` exists. The expression uses a guard, so this could fail silently and leave the activity displaying the loading state. The timing window may be uncommon, but the paths are inconsistent and should be made consistent.
+The readiness race identified in the initial audit is fixed at the dispatch boundary. The remaining validation requirement is an end-to-end emulator test that deliberately delays the first player-page load until after provider bundle preparation completes.
 
 ## Other lifecycle coordination
 
-- `returnToLibrary()` increments `hostedLoadGeneration`, requests player stop, hides the WebView, clears active/pending session fields, clears `stagedLocalUrl`, and returns to the library.
-- `onDestroy()` marks the activity destroyed, increments the launch/install generations, stops the player and destroys the WebView.
+- `returnToLibrary()` increments `hostedLoadGeneration`, clears the provider readiness queue, requests player stop, hides the WebView, clears active/pending session fields and `stagedLocalUrl`, and returns to the library.
+- `onDestroy()` marks the activity destroyed, increments the launch/install generations, clears the provider readiness queue, stops the player and destroys the WebView.
 - `onPause()` flushes DOS filesystem saves and pauses the player when `isPlaying()` is true.
 - `onResume()` reports deferred download/save errors and resumes the player when `isPlaying()` is true.
 - `isPlaying()` currently derives state from `activeGame != null || activeHostedGame || activeInstalled != null`. It does not directly inspect `activeProviderSession`; provider play relies on `activeHostedGame` being set consistently.
@@ -111,3 +111,15 @@ The provider path now uses `PlayerReadyLaunchQueue<ProviderSession>`:
 The queue's JUnit tests cover delayed dispatch, immediate dispatch, exactly-once behaviour, replacement by a newer target, cancellation and clearing an older pending target when a newer target is immediately dispatched.
 
 This closes the inconsistency identified above at the dispatch boundary. It does not yet replace the broader activity state fields, nor does it prove full end-to-end behaviour on a physical Android device. The Android Gradle test job is being used to compile and run these tests.
+
+## Provider install coordination — implemented
+
+The non-UI acquisition/install sequence now lives in `ProviderInstallCoordinator`:
+
+- The activity still owns the progress dialog, duplicate-install guard, generation token, cancellation source and UI refresh.
+- The coordinator invokes the provider package loader with progress, cancellation and large-download approval callbacks.
+- It checks cancellation after package acquisition, then calls the existing transactional `InstalledGameInstaller`.
+- It deletes package files marked `deleteAfterUse` in a `finally` block, including cancellation and install-failure paths. Cached package sources remain when `deleteAfterUse` is false.
+- `ProviderInstallCoordinatorTest` covers successful install/cleanup, cancellation after acquisition, retention of cached input, and cleanup after install failure.
+
+This extraction intentionally leaves provider-specific acquisition and the Android progress/approval UI in `MainActivity`. It does not duplicate archive validation or the installer's atomic file/index handling.

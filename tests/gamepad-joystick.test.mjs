@@ -78,6 +78,10 @@ test("toolbar button is adjacent to Pointer and the worker reaches DOSBox joysti
   );
   assert.match(player, /sendBackendEvent\(event\)/);
   assert.match(player, /dosJoystick\.setAxes\(lx, ly\)/);
+  assert.match(player, /if \(!commandInterface\) \{/);
+  assert.doesNotMatch(player.slice(player.indexOf("function setDosJoystickEnabled"), player.indexOf("function toggleDosJoystick")),
+    /!dosPlayer/);
+  assert.match(player, /Joystick mode applies to this session only because the game ID is unavailable/);
   assert.match(player, /const joystickButton = keyCode === 96 \? 0 : keyCode === 97 \? 1 : null/);
   assert.match(player, /dosJoystick\.setButton\(joystickButton, down\)/);
 

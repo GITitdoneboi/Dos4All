@@ -621,7 +621,12 @@ function syncDosJoystickMode() {
 }
 
 function setDosJoystickEnabled(enabled) {
-  if (!activeGameId || !dosPlayer || paused) return;
+  if (paused) return;
+  if (!commandInterface) {
+    errorNode.textContent = "The DOS input interface is not ready yet.";
+    errorNode.hidden = false;
+    return;
+  }
   try {
     if (enabled && !directTouch.hidden) {
       hideDirectTouch();
@@ -636,7 +641,12 @@ function setDosJoystickEnabled(enabled) {
         }
       }
     }
-    writeJoystickEnabled(localStorage, activeGameId, enabled);
+    if (activeGameId) {
+      writeJoystickEnabled(localStorage, activeGameId, enabled);
+    } else {
+      errorNode.textContent = "Joystick mode applies to this session only because the game ID is unavailable.";
+      errorNode.hidden = false;
+    }
     gamepadJoystickEnabled = enabled;
     syncDosJoystickMode();
   } catch (error) {

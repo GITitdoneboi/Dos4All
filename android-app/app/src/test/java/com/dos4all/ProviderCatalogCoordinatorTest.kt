@@ -49,11 +49,11 @@ class ProviderCatalogCoordinatorTest {
         val coordinator = ProviderCatalogCoordinator(worker, callbacks)
         val received = mutableListOf<String>()
 
-        coordinator.submit(
+        coordinator.submit<String>(
             gate,
             load = { throw IllegalStateException("late failure") },
-            onSuccess = { received += it },
-            onFailure = { received += it.message.orEmpty() }
+            onSuccess = { value -> received.add(value); Unit },
+            onFailure = { error -> received.add(error.message.orEmpty()); Unit }
         )
         gate.invalidate()
 
@@ -78,12 +78,12 @@ class ProviderCatalogCoordinatorTest {
                 report(10)
                 "old"
             },
-            onProgress = { progress += it },
-            onSuccess = { results += it },
+            onProgress = { progress.add(it); Unit },
+            onSuccess = { results.add(it); Unit },
             onFailure = { throw it }
         )
         worker.runNext()
-        coordinator.submit(gate, { "new" }, { results += it }) { throw it }
+        coordinator.submit(gate, { "new" }, { results.add(it); Unit }) { throw it }
         worker.runAll()
         callbacks.runAll()
 
@@ -105,8 +105,8 @@ class ProviderCatalogCoordinatorTest {
                 report(25)
                 "loaded"
             },
-            onProgress = { received += "progress:$it" },
-            onSuccess = { received += "result:$it" },
+            onProgress = { received.add("progress:$it"); Unit },
+            onSuccess = { received.add("result:$it"); Unit },
             onFailure = { throw it }
         )
 
@@ -125,7 +125,7 @@ class ProviderCatalogCoordinatorTest {
         val coordinator = ProviderCatalogCoordinator(worker, callbacks)
         var delivered = false
 
-        coordinator.submit(gate, { "loaded" }, { delivered = true }) { throw it }
+        coordinator.submit(gate, { "loaded" }, { delivered = true; Unit }) { throw it }
         worker.runAll()
         coordinator.close()
         callbacks.runAll()

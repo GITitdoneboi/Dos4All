@@ -1,6 +1,5 @@
 package com.dos4all
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.app.AlertDialog
@@ -28,9 +27,6 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -40,8 +36,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewClientCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.dos4all.providers.CatalogEntry
@@ -62,9 +56,9 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.LruCache
 import android.widget.ImageView
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -84,6 +78,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var installedDirectory: File
     private lateinit var sessionDirectory: File
     private lateinit var installedInstaller: InstalledGameInstaller
+    private lateinit var providerInstallCoordinator: ProviderInstallCoordinator
     private lateinit var bundleDirectory: File
     private lateinit var soundFonts: SoundFontStore
     private var soundFontPickerGameId: String? = null
@@ -106,7 +101,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private val archiveProvider = InternetArchiveProvider()
     private lateinit var exoProvider: ExoDosProvider
     private var exoIndex: ExoDosIndex? = null
-    private var exoGeneration = 0
+    private val exoRequestGate = ProviderRequestGate()
+    private val providerCatalogExecutor = Executors.newFixedThreadPool(3) { task ->
+        Thread(task, "dos4all-provider-catalog").apply { isDaemon = true }
+    }
+    private lateinit var providerCatalogCoordinator: ProviderCatalogCoordinator
+    private lateinit var providerCatalogCardFactory: ProviderCatalogCardFactory
     private lateinit var exoQuery: EditText
     private lateinit var exoResults: LinearLayout
     private var exoGrid: GridLayout? = null
@@ -120,11 +120,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var defaultGamepadSettingsOpen = false
     private var activeGame: LocalGame? = null
     private var pendingGame: LocalGame? = null
-    @Volatile private var hostedArchive: ByteArray? = null
-    @Volatile private var hostedArchiveName: String? = null
-    private var pendingHostedLaunch: HostedLaunch? = null
     private var pendingInstalled: InstalledGame? = null
     private var activeInstalled: InstalledGame? = null
+    private val providerLaunchQueue = PlayerReadyLaunchQueue<ProviderSession>()
     private var activeProviderSession: ProviderSession? = null
     private var savingGameId: String? = null
     @Volatile private var installGeneration = 0
@@ -133,7 +131,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     @Volatile private var activityResumed = false
     @Volatile private var activityDestroyed = false
     private var activeHostedGame = false
-    private var pendingHostedGame = false
     @Volatile private var hostedLoadGeneration = 0
     @Volatile private var sessionAdlibFallbackApproved = false
     @Volatile private var sessionCompatibilityFallbackApproved = false
@@ -147,14 +144,20 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private val catalogSeed = System.nanoTime()
     private var classicOrder = CatalogOrder.RANDOM
     private var exoOrder = CatalogOrder.RANDOM
+    private val gameCompatibilityPreferences by lazy(LazyThreadSafetyMode.NONE) {
+        getSharedPreferences(GAME_COMPATIBILITY_PREFERENCES, MODE_PRIVATE)
+    }
     private val classicCards = HashMap<String, View>()
     private var classicCardWidth = 0
     private lateinit var classicProgress: ProgressBar
     private val classicSearchHandler = Handler(Looper.getMainLooper())
     private val classicSearchRefresh = Runnable { showClassicGames() }
-    private var classicLoadGeneration = 0
+    private val classicCatalogRequestGate = ProviderRequestGate()
     private val thumbnailExecutor = Executors.newFixedThreadPool(4)
+    // Submit in visual order, with limited parallelism so visible eXoDOS artwork loads promptly.
+    private val exoArtworkExecutor = Executors.newFixedThreadPool(3)
     private lateinit var thumbnailDiskCache: ThumbnailDiskCache
+    private lateinit var providerArtworkFetcher: ProviderArtworkFetcher
     private data class ThumbnailMemoryEntry(val bitmap: Bitmap, val expiresAt: Long)
     private val thumbnailCache = object : LruCache<String, ThumbnailMemoryEntry>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ThumbnailMemoryEntry) = value.bitmap.byteCount
@@ -165,7 +168,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var currentArchiveMaxYear: Int? = null
     private var currentArchiveCollection: String? = InternetArchiveProvider.DEFAULT_COLLECTION
     private var currentArchiveSort = ArchiveSort.RANDOM
-    private var archiveSearchGeneration = 0
+    private val archiveSearchRequestGate = ProviderRequestGate()
     private var archiveCurrentPage = 0
     private var archiveTotal = 0
     private var archiveLoading = false
@@ -174,6 +177,21 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        providerCatalogCoordinator = ProviderCatalogCoordinator(
+            workerExecutor = providerCatalogExecutor,
+            callbackExecutor = Executor { command -> runOnUiThread(command) }
+        )
+        providerCatalogCardFactory = ProviderCatalogCardFactory(
+            context = this,
+            dp = ::dp,
+            makeText = { value, size, color, bold -> text(value, size, color, bold) },
+            margin = { top, bottom -> margin(top, bottom) },
+            makeButton = { label -> button(label) },
+            pendingThumbnail = { url -> PendingThumbnail(url) },
+            bindGridRightNavigation = { grid, card, focusable, targetChildIndex ->
+                bindGridRightNavigation(grid, card, focusable, targetChildIndex)
+            }
+        )
         library = LocalGameLibrary(this)
         soundFonts = SoundFontStore(File(filesDir, "soundfonts"),
             SoundFontStore.Bank("TimGM6mb (built-in)") { assets.open("soundfonts/TimGM6mb.sf2") })
@@ -184,6 +202,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         installedGames = InstalledGameLibrary(this)
         exoProvider = ExoDosProvider(cacheDir)
+        providerArtworkFetcher = ProviderArtworkFetcher(
+            archiveScreenshot = archiveProvider::fetchScreenshot,
+            exoArtwork = exoProvider::fetchArtwork,
+            classicThumbnail = classicCatalog::fetchThumbnail
+        )
         installedDirectory = File(filesDir, "installed-games").apply {
             if (!exists() && !mkdirs()) error("Could not create installed game storage")
         }
@@ -192,6 +215,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             if (!exists() && !mkdirs()) error("Could not create session storage")
         }
         installedInstaller = InstalledGameInstaller(installedDirectory, installedGames)
+        providerInstallCoordinator = ProviderInstallCoordinator(installedInstaller)
         activityState = LibraryActivityStateStore(this)
         thumbnailDiskCache = ThumbnailDiskCache(File(cacheDir, "classic-thumbnails"))
         bundleDirectory = File(filesDir, "game-bundles").apply {
@@ -227,13 +251,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     override fun onDestroy() {
         activityDestroyed = true
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(this)
-        archiveSearchGeneration++
-        exoGeneration++
-        classicLoadGeneration++
+        archiveSearchRequestGate.invalidate()
+        exoRequestGate.invalidate()
+        classicCatalogRequestGate.invalidate()
+        providerCatalogCoordinator.close()
+        providerCatalogExecutor.shutdownNow()
         thumbnailExecutor.shutdownNow()
+        exoArtworkExecutor.shutdownNow()
         hostedLoadGeneration++
         installGeneration++
-        hostedArchive = null
+        providerLaunchQueue.clear()
         if (::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
             player.destroy()
@@ -758,81 +785,22 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun buildPlayer(): android.webkit.WebView {
-        val loader = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .addPathHandler("/hosted/") { path ->
-                if (path == hostedArchiveName) {
-                    hostedArchive?.let {
-                        WebResourceResponse("application/zip", null, ByteArrayInputStream(it))
-                    }
-                } else {
-                    null
-                }
-            }
-            .addPathHandler(
-                "/bundles/",
-                WebViewAssetLoader.InternalStoragePathHandler(this, bundleDirectory)
-            )
-            .addPathHandler(
-                "/installed/",
-                WebViewAssetLoader.InternalStoragePathHandler(this, installedDirectory)
-            )
-            .addPathHandler(
-                "/sessions/",
-                WebViewAssetLoader.InternalStoragePathHandler(this, sessionDirectory)
-            )
-            .build()
-        return android.webkit.WebView(this).apply {
-            setBackgroundColor(0xFF11151C.toInt())
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.mediaPlaybackRequiresUserGesture = true
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
-            addJavascriptInterface(PlayerBridge(), "Dos4All")
-            webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClientCompat() {
-                override fun shouldInterceptRequest(
-                    view: android.webkit.WebView,
-                    request: WebResourceRequest
-                ): WebResourceResponse {
-                    if (request.url.scheme != "https" ||
-                        request.url.host != "appassets.androidplatform.net"
-                    ) {
-                        return blockedResponse()
-                    }
-                    val response = loader.shouldInterceptRequest(request.url)
-                        ?: return missingAssetResponse()
-                    val headers = response.responseHeaders.orEmpty().toMutableMap()
-                    headers["Cross-Origin-Opener-Policy"] = "same-origin"
-                    headers["Cross-Origin-Embedder-Policy"] = "require-corp"
-                    response.responseHeaders = headers
-                    return response
-                }
+    private fun buildPlayer(): android.webkit.WebView =
+        PlayerWebViewFactory(
+            context = this,
+            bundleDirectory = bundleDirectory,
+            installedDirectory = installedDirectory,
+            sessionDirectory = sessionDirectory,
+            bridge = PlayerBridge(),
+            onPlayerReady = ::handlePlayerPageReady
+        ).create()
 
-                override fun shouldOverrideUrlLoading(
-                    view: android.webkit.WebView,
-                    request: WebResourceRequest
-                ): Boolean = request.url.host != "appassets.androidplatform.net"
-
-                override fun onPageFinished(view: android.webkit.WebView, url: String) {
-                    super.onPageFinished(view, url)
-                    if (url.endsWith("/assets/player/player.html")) {
-                        playerReady = true
-                        if (defaultGamepadSettingsOpen) openDefaultGamepadSettings()
-                        pendingGame?.let(::launchPendingGame)
-                        pendingInstalled?.let(::launchPendingInstalled)
-                        if (pendingHostedGame) launchPendingHostedGame()
-                    }
-                }
-            }
-            loadUrl("https://appassets.androidplatform.net/assets/player/player.html")
-        }
+    private fun handlePlayerPageReady() {
+        playerReady = true
+        if (defaultGamepadSettingsOpen) openDefaultGamepadSettings()
+        pendingGame?.let(::launchPendingGame)
+        pendingInstalled?.let(::launchPendingInstalled)
+        providerLaunchQueue.dispatchPending(::dispatchProviderSession)
     }
 
     private fun openDefaultGamepadSettings() {
@@ -1019,28 +987,25 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             showExoDosResults()
             return
         }
-        val generation = ++exoGeneration
         exoResults.removeAllViews()
         exoResults.addView(text("Loading the eXoDOS file index…", 14f, 0xFFAAB3C1.toInt()))
-        Thread({
-            try {
-                val loaded = exoProvider.index(forceRefresh = forceRefresh)
-                runOnUiThread {
-                    if (isFinishing || isDestroyed || generation != exoGeneration) return@runOnUiThread
-                    exoIndex = loaded
-                    showExoDosResults()
-                }
-            } catch (error: Exception) {
-                runOnUiThread {
-                    if (isFinishing || isDestroyed || generation != exoGeneration) return@runOnUiThread
-                    exoResults.removeAllViews()
-                    exoResults.addView(text(
-                        "Could not load eXoDOS: ${error.message ?: error.javaClass.simpleName}",
-                        14f, 0xFFFFB4A9.toInt()
-                    ))
-                }
+        providerCatalogCoordinator.submit(
+            gate = exoRequestGate,
+            load = { exoProvider.index(forceRefresh = forceRefresh) },
+            onSuccess = { loaded ->
+                if (isFinishing || isDestroyed) return@submit
+                exoIndex = loaded
+                showExoDosResults()
+            },
+            onFailure = { error ->
+                if (isFinishing || isDestroyed) return@submit
+                exoResults.removeAllViews()
+                exoResults.addView(text(
+                    "Could not load eXoDOS: ${error.message ?: error.javaClass.simpleName}",
+                    14f, 0xFFFFB4A9.toInt()
+                ))
             }
-        }, "dos4all-exodos-index").start()
+        )
     }
 
     private fun showExoDosResults() {
@@ -1082,32 +1047,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val end = minOf(exoShown + 100, exoMatches.size)
         for (position in exoShown until end) {
             val entry = exoMatches[position]
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                setBackgroundColor(0xFF1C232D.toInt())
-                isClickable = true
-                isFocusable = true
-                contentDescription = "Check ${entry.title} in eXoDOS"
-                setOnClickListener { confirmExoDos(entry, index) }
-            }
-            val artwork = FrameLayout(this).apply { setBackgroundColor(0xFF27343E.toInt()) }
-            val fallback = text("Loading artwork…", 12f, 0xFF9CA8B7.toInt()).apply {
-                gravity = Gravity.CENTER
-            }
-            val image = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                contentDescription = "Artwork for ${entry.title}"
-                tag = PendingThumbnail("exodos-art:${entry.id}")
-            }
-            artwork.addView(fallback, FrameLayout.LayoutParams(-1, -1))
-            artwork.addView(image, FrameLayout.LayoutParams(-1, -1))
-            row.addView(artwork, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(8) })
-            row.addView(text(entry.title, 15f, 0xFFF4F6FA.toInt(), bold = true))
-            val detail = entry.unavailable ?: entry.size.takeIf { it > 0 }?.let(::formatBytes) ?: "Size unknown"
-            row.addView(text(detail, 12f,
-                if (entry.unavailable == null) 0xFF9CA8B7.toInt() else 0xFFFFB4A9.toInt()))
-            bindGridRightNavigation(grid, row, row)
+            val row = providerCatalogCardFactory.exoDosCard(
+                ProviderCatalogCardPresenter.exoDos(entry, ::formatBytes),
+                grid,
+                gameCompatibility(entry),
+                onCompatibilityClick = { onSelected -> showGameCompatibilityPicker(entry, onSelected) }
+            ) { confirmExoDos(entry, index) }
             grid.addView(row, GridLayout.LayoutParams(
                 GridLayout.spec(position / columns), GridLayout.spec(position % columns)
             ).apply {
@@ -1118,6 +1063,32 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         exoShown = end
         grid.post { loadVisibleThumbnails() }
+    }
+
+    private fun gameCompatibility(entry: ExoDosEntry): GameCompatibility =
+        GameCompatibility.fromStorage(
+            gameCompatibilityPreferences.getString(gameCompatibilityPreferenceKey(entry.id), null)
+        )
+
+    private fun showGameCompatibilityPicker(
+        entry: ExoDosEntry,
+        onSelected: (GameCompatibility) -> Unit
+    ) {
+        val choices = GameCompatibility.entries.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Test result · ${entry.title}")
+            .setMessage("Choose the result after testing this game on this device.")
+            .setItems(choices.map { it.label }.toTypedArray()) { _, which ->
+                val selected = choices[which]
+                val key = gameCompatibilityPreferenceKey(entry.id)
+                val editor = gameCompatibilityPreferences.edit()
+                if (selected == GameCompatibility.UNTESTED) editor.remove(key)
+                else editor.putString(key, selected.storageValue)
+                editor.apply()
+                onSelected(selected)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun confirmExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
@@ -1146,7 +1117,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         { approveBuiltInAudio(entry.title, cancelled) },
                         { approveMcbCompatibility(entry.title, cancelled) }
                     )
-                    ProviderPackage(prepared.file, prepared.configuration)
+                    ProviderInstallPackage(prepared.file, prepared.configuration)
                 }
             }
             .setPositiveButton("Play") { _, _ -> playExoDos(entry, index) }
@@ -1155,6 +1126,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun playExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
         if (soundFontImportBusy()) return
+        providerLaunchQueue.clear()
         val generation = ++hostedLoadGeneration
         val title = "${entry.title} - eXoDOS"
         activeHostedGame = true
@@ -1220,7 +1192,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             try {
                 archiveProvider.collectionScope(archiveCollection.text.toString())
             } catch (error: IllegalArgumentException) {
-                archiveSearchGeneration++
+                archiveSearchRequestGate.invalidate()
                 archiveLoading = false
                 archiveGrid = null
                 archiveResults.removeAllViews()
@@ -1234,7 +1206,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val exactInput = if (reuseSearch) "" else archiveExactYear.text.toString().trim()
         val exactYear = if (exactInput.isEmpty()) null else (
             exactInput.toIntOrNull()?.takeIf { it in 1..9999 } ?: run {
-                archiveSearchGeneration++
+                archiveSearchRequestGate.invalidate()
                 archiveLoading = false
                 archiveGrid = null
                 archiveResults.removeAllViews()
@@ -1255,7 +1227,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         currentArchiveYear = year
         currentArchiveMaxYear = maximumYear
         currentArchiveCollection = collection
-        val generation = ++archiveSearchGeneration
         val sort = currentArchiveSort
         val randomTotal = if (sort == ArchiveSort.RANDOM && page > 1) archiveTotal else null
         archiveLoading = true
@@ -1272,49 +1243,49 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             archiveResults.removeAllViews()
             archiveResults.addView(text("Searching Internet Archive…", 14f, 0xFFAAB3C1.toInt()))
         }
-        Thread({
-            try {
-                val result = archiveProvider.browseCollection(
+        providerCatalogCoordinator.submit(
+            gate = archiveSearchRequestGate,
+            load = {
+                archiveProvider.browseCollection(
                     collection, query, page, ARCHIVE_PAGE_SIZE, year, sort, maximumYear,
                     randomSeed = catalogSeed, randomTotal = randomTotal
                 )
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
-                        archiveLoading = false
-                        if (page > 1 && (result.totalResults != archiveTotal ||
-                                result.entries.any { it.id in archiveSeen })) {
-                            archivePageFailed = true
-                            archiveMore?.isEnabled = false
-                            archiveResults.addView(button("Catalogue changed · restart search").apply {
-                                setOnClickListener { searchArchive(reuseSearch = true) }
-                            }, margin(top = 8))
-                            return@runOnUiThread
-                        }
-                        showArchiveResults(result)
-                    }
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
-                        archiveLoading = false
+            },
+            onSuccess = { result ->
+                if (!isFinishing && !isDestroyed) {
+                    archiveLoading = false
+                    if (page > 1 && (result.totalResults != archiveTotal ||
+                            result.entries.any { it.id in archiveSeen })) {
                         archivePageFailed = true
-                        archiveMore?.isEnabled = true
-                        if (page == 1) archiveResults.removeAllViews()
-                        val restart = page > 1 && e.message?.contains("changed during browsing") == true
-                        val retry = text(
-                            "Internet Archive search failed: ${e.message ?: e.javaClass.simpleName}. " +
-                                if (restart) "Tap to restart." else "Tap to retry.",
-                            14f, 0xFFFFB4A9.toInt()
-                        )
-                        retry.setOnClickListener {
-                            searchArchive(if (restart) 1 else page, reuseSearch = true)
-                        }
-                        archivePageError = retry
-                        archiveResults.addView(retry)
+                        archiveMore?.isEnabled = false
+                        archiveResults.addView(button("Catalogue changed · restart search").apply {
+                            setOnClickListener { searchArchive(reuseSearch = true) }
+                        }, margin(top = 8))
+                        return@submit
                     }
+                    showArchiveResults(result)
+                }
+            },
+            onFailure = { error ->
+                if (!isFinishing && !isDestroyed) {
+                    archiveLoading = false
+                    archivePageFailed = true
+                    archiveMore?.isEnabled = true
+                    if (page == 1) archiveResults.removeAllViews()
+                    val restart = page > 1 && error.message?.contains("changed during browsing") == true
+                    val retry = text(
+                        "Internet Archive search failed: ${error.message ?: error.javaClass.simpleName}. " +
+                            if (restart) "Tap to restart." else "Tap to retry.",
+                        14f, 0xFFFFB4A9.toInt()
+                    )
+                    retry.setOnClickListener {
+                        searchArchive(if (restart) 1 else page, reuseSearch = true)
+                    }
+                    archivePageError = retry
+                    archiveResults.addView(retry)
                 }
             }
-        }, "dos4all-archive-search").start()
+        )
     }
 
     private fun showArchiveResults(page: CatalogPage) {
@@ -1345,36 +1316,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val cardWidth = dp((resources.configuration.screenWidthDp - 48).coerceAtLeast(1) / columns - 8)
         page.entries.filter { archiveSeen.add(it.id) }.forEach { entry ->
             val index = grid.childCount
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(6), dp(6), dp(6), dp(8))
-                setBackgroundColor(0xFF1C232D.toInt())
-                isClickable = true
-                isFocusable = true
-                contentDescription = "Check ${entry.title} on Internet Archive"
-                setOnClickListener { inspectArchiveEntry(entry, this) }
-            }
-            val image = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(0xFF27343E.toInt())
-                tag = PendingThumbnail("archive-screenshot:${entry.id}")
-            }
-            card.addView(image, LinearLayout.LayoutParams(-1, (cardWidth - dp(12)) * 3 / 4))
-            card.addView(text("Screenshot unavailable", 11f, 0xFF9CA8B7.toInt()), margin(top = 2))
-            card.addView(text(entry.title, 14f, 0xFFF4F6FA.toInt(), bold = true).apply {
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-            }, margin(top = 6))
-            val metadata = listOfNotNull(entry.creator, entry.year).joinToString(" · ")
-            if (metadata.isNotBlank()) {
-                card.addView(text(metadata, 11f, 0xFF9CA8B7.toInt()).apply {
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                }, margin(top = 4))
-            }
-            val downloads = entry.downloadCount?.let { " · ${formatCount(it)} downloads" }.orEmpty()
-            card.addView(text("Internet Archive$downloads", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
-            bindGridRightNavigation(grid, card, card)
+            val card = providerCatalogCardFactory.internetArchiveCard(
+                ProviderCatalogCardPresenter.internetArchive(entry, ::formatCount),
+                grid,
+                cardWidth
+            ) { check -> inspectArchiveEntry(entry, check) }
             grid.addView(card, GridLayout.LayoutParams(
                 GridLayout.spec(index / columns), GridLayout.spec(index % columns)
             ).apply {
@@ -1552,7 +1498,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     entry.title,
                     "Internet Archive"
                 ) { onProgress, cancelled, approve ->
-                    ProviderPackage(
+                    ProviderInstallPackage(
                         ArchiveDriveBundle.prepare(release, cacheDir, approve, onProgress, cancelled),
                         release.dosboxConf, deleteAfterUse = release.additionalDrive != null
                     )
@@ -1564,6 +1510,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun playArchiveRelease(entry: CatalogEntry, release: ArchiveRelease) {
         if (soundFontImportBusy()) return
+        providerLaunchQueue.clear()
         val generation = ++hostedLoadGeneration
         val title = "${entry.title} - Internet Archive"
         activeHostedGame = true
@@ -1643,6 +1590,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun prepareLocalLaunch(id: String, title: String, file: File, ready: () -> Unit) {
+        providerLaunchQueue.clear()
         val generation = ++hostedLoadGeneration
         stagedLocalUrl = null
         home.visibility = View.GONE
@@ -1684,6 +1632,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun playGameReady(game: LocalGame) {
+        providerLaunchQueue.clear()
         try {
             activityState.recordLaunch(game.id, game.title)
         } catch (e: Exception) {
@@ -1704,54 +1653,55 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun loadClassicGames() {
-        val generation = ++classicLoadGeneration
         classicStatus.text = "Loading online games…"
         classicProgress.visibility = View.VISIBLE
         classicProgress.isIndeterminate = true
-        Thread({
-            try {
+        providerCatalogCoordinator.submitWithProgress(
+            gate = classicCatalogRequestGate,
+            load = { reportProgress ->
                 var lastUpdate = 0L
-                val games = classicCatalog.fetchGames { loaded, total ->
+                classicCatalog.fetchGames { loaded, total ->
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastUpdate < 150 && loaded != total) return@fetchGames
                     lastUpdate = now
-                    runOnUiThread {
-                        if (generation != classicLoadGeneration) return@runOnUiThread
-                        classicStatus.text = "Loading online game list… " + formatTransfer(loaded, total)
-                        if (total > 0) {
-                            classicProgress.isIndeterminate = false
-                            classicProgress.max = 1000
-                            classicProgress.progress = (loaded * 1000 / total).toInt()
-                        }
+                    reportProgress(loaded to total)
+                }
+            },
+            onProgress = { (loaded, total) ->
+                if (!isFinishing && !isDestroyed) {
+                    classicStatus.text = "Loading online game list… " + formatTransfer(loaded, total)
+                    if (total > 0) {
+                        classicProgress.isIndeterminate = false
+                        classicProgress.max = 1000
+                        classicProgress.progress = (loaded * 1000 / total).toInt()
                     }
                 }
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && generation == classicLoadGeneration) {
-                        classicProgress.visibility = View.GONE
-                        classicGames = games
-                        classicCards.clear()
-                        showClassicGames()
-                        for (i in 0 until localGames.childCount) {
-                            val card = localGames.getChildAt(i) as? ViewGroup ?: continue
-                            val art = card.getChildAt(0) as? FrameLayout ?: continue
-                            val image = art.getChildAt(1) as? ImageView ?: continue
-                            val game = image.tag as? InstalledGame ?: continue
-                            if (game.id.startsWith("classicdosgames:")) image.tag = PendingInstalledArtwork(game)
-                        }
-                        loadVisibleThumbnails()
+            },
+            onSuccess = { games ->
+                if (!isFinishing && !isDestroyed) {
+                    classicProgress.visibility = View.GONE
+                    classicGames = games
+                    classicCards.clear()
+                    showClassicGames()
+                    for (i in 0 until localGames.childCount) {
+                        val card = localGames.getChildAt(i) as? ViewGroup ?: continue
+                        val art = card.getChildAt(0) as? FrameLayout ?: continue
+                        val image = art.getChildAt(1) as? ImageView ?: continue
+                        val game = image.tag as? InstalledGame ?: continue
+                        if (game.id.startsWith("classicdosgames:")) image.tag = PendingInstalledArtwork(game)
                     }
+                    loadVisibleThumbnails()
                 }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && generation == classicLoadGeneration) {
-                        classicProgress.visibility = View.GONE
-                        classicStatus.text = "Could not load the online game list: " +
-                            (e.message ?: e.javaClass.simpleName) + ". Tap to retry."
-                        classicStatus.setOnClickListener { loadClassicGames() }
-                    }
+            },
+            onFailure = { error ->
+                if (!isFinishing && !isDestroyed) {
+                    classicProgress.visibility = View.GONE
+                    classicStatus.text = "Could not load the online game list: " +
+                        (error.message ?: error.javaClass.simpleName) + ". Tap to retry."
+                    classicStatus.setOnClickListener { loadClassicGames() }
                 }
             }
-        }, "dos4all-classic-catalog").start()
+        )
     }
 
     private fun showClassicGames() {
@@ -1802,34 +1752,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         classicGrid.post { loadVisibleThumbnails() }
     }
 
-    private fun classicCard(game: ClassicDosGame, cardWidth: Int): View {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(6), dp(6), dp(6), dp(8))
-            setBackgroundColor(0xFF1C232D.toInt())
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Play ${game.title}"
-            setOnClickListener { confirmClassicLaunch(game) }
-        }
-        val image = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(0xFF27343E.toInt())
-            contentDescription = "Screenshot of ${game.title}"
-            tag = game.thumbnailUrl?.let { PendingThumbnail(it) }
-        }
-        card.addView(image, LinearLayout.LayoutParams(-1, (cardWidth - dp(12)) * 3 / 4))
-        card.addView(text(game.title, 14f, 0xFFF4F6FA.toInt(), bold = true).apply {
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        }, margin(top = 6))
-        card.addView(text("▶ Play · ${game.licenseClass}", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
-        val save = button("Save to device")
-        save.setOnClickListener { installClassicGame(game) }
-        card.addView(save, margin(top = 6))
-        bindGridRightNavigation(classicGrid, card, card)
-        return card
-    }
+    private fun classicCard(game: ClassicDosGame, cardWidth: Int): View =
+        providerCatalogCardFactory.classicDosCard(
+            presentation = ProviderCatalogCardPresenter.classicDos(game),
+            grid = classicGrid,
+            cardWidth = cardWidth,
+            onPlay = { confirmClassicLaunch(game) },
+            onInstall = { installClassicGame(game) }
+        )
 
     private fun bindGridRightNavigation(
         grid: GridLayout,
@@ -1891,7 +1821,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val top = location[1]
                 val fallback = artwork.getChildAt(0)
                 val nearViewport = top + row.height >= viewport.top - margin && top <= viewport.bottom + margin
-                if (!shouldLoadCatalogArtwork(i, nearViewport)) {
+                if (!shouldLoadExoArtwork(nearViewport)) {
                     releaseOffscreenThumbnail(image, fallback)
                     continue
                 }
@@ -1921,8 +1851,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         fallback?.visibility = View.VISIBLE
     }
 
-    private fun launcherColumnCount(): Int =
-        ((resources.configuration.screenWidthDp - 56).coerceAtLeast(1) / 200).coerceIn(2, 4)
+    private fun launcherColumnCount(): Int = catalogColumnCount(resources.configuration.screenWidthDp)
 
     private fun loadInstalledArtwork(game: InstalledGame, target: ImageView, fallback: View) {
         if ((target.tag as? PendingInstalledArtwork)?.game != game) return
@@ -1959,13 +1888,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         val download = if (cached != null && cachedBitmap != null) {
                             CachedThumbnail(cached.bytes, cached.expiresAt)
                         } else {
-                            val fetched = when {
-                                source.startsWith("archive-screenshot:") ->
-                                    archiveProvider.fetchScreenshot(source.removePrefix("archive-screenshot:"))
-                                source.startsWith("exodos-art:") ->
-                                    exoProvider.fetchArtwork(source.removePrefix("exodos-art:"))
-                                else -> classicCatalog.fetchThumbnail(source)
-                            }
+                            val fetched = providerArtworkFetcher.fetch(source)
                             fetched?.expiresAt?.let { CachedThumbnail(fetched.bytes, it) }
                         }
                         if (download == null) {
@@ -2009,8 +1932,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             thumbnailCache.remove(url)
         }
         val targetWidth = target.width.takeIf { it > 0 } ?: classicCardWidth
+        val artworkExecutor = if (url.startsWith("exodos-art:")) exoArtworkExecutor else thumbnailExecutor
         try {
-            thumbnailExecutor.execute {
+            artworkExecutor.execute {
                 val result = try {
                     val cached = try {
                         thumbnailDiskCache.get(url)
@@ -2029,15 +1953,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     if (cached != null && cachedBitmap != null) {
                         cachedBitmap to cached.expiresAt
                     } else {
-                        val download = when {
-                            url.startsWith("archive-screenshot:") ->
-                                archiveProvider.fetchScreenshot(url.removePrefix("archive-screenshot:"))
-                            url.startsWith("exodos-art:") ->
-                                exoProvider.fetchArtwork(url.removePrefix("exodos-art:"))
-                            else -> classicCatalog.fetchThumbnail(url)
-                        } ?: run {
+                        val download = providerArtworkFetcher.fetch(url) ?: run {
+                            Log.i("Dos4All", "No artwork returned for provider key: $url")
+                            val unavailable = if (url.startsWith("archive-screenshot:")) {
+                                "No screenshot in Archive metadata"
+                            } else {
+                                "Artwork unavailable"
+                            }
                             runOnUiThread {
-                                if (target.tag == url) (fallback as? TextView)?.text = "Artwork unavailable"
+                                if (target.tag == url) (fallback as? TextView)?.text = unavailable
                             }
                             return@execute
                         }
@@ -2054,7 +1978,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         decoded to download.expiresAt
                     }
                 } catch (error: IOException) {
-                    Log.w("Dos4All", "Could not load provider thumbnail", error)
+                    Log.w("Dos4All", "Could not load provider thumbnail for $url", error)
                     runOnUiThread {
                         if (target.tag == url) (fallback as? TextView)?.text = "Artwork temporarily unavailable"
                     }
@@ -2139,6 +2063,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun playClassicGame(game: ClassicDosGame) {
         if (soundFontImportBusy()) return
+        providerLaunchQueue.clear()
         val generation = ++hostedLoadGeneration
         val title = "${game.title} - RGB Classic Games"
         val started = SystemClock.elapsedRealtime()
@@ -2220,26 +2145,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
     }
 
-    private fun launchPendingHostedGame() {
-        pendingHostedGame = false
-        val launch = pendingHostedLaunch ?: return
-        player.evaluateJavascript(
-            "window.Dos4AllPlayer && window.Dos4AllPlayer.launchHosted(" +
-                "${JSONObject.quote("https://appassets.androidplatform.net/hosted/${launch.archiveName}")}," +
-                "${JSONObject.quote(launch.gameId)}," +
-                "${JSONObject.quote(launch.title)}," +
-                "${JSONObject.quote(launch.dosboxConf)})",
-            null
-        )
-    }
-
-    private data class ProviderPackage(
-        val file: File,
-        val dosboxConf: String,
-        val stripSelectedBank: Boolean = false,
-        val deleteAfterUse: Boolean = false
-    )
-
     private data class ProviderSession(
         val id: String,
         val title: String,
@@ -2256,7 +2161,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             "RGB Classic Games"
         ) { onProgress, cancelled, approve ->
             val launch = classicCatalog.fetchLaunch(game)
-            ProviderPackage(
+            ProviderInstallPackage(
                 HostedArchiveLoader(cacheDir).loadToFile(
                     launch.archiveUrl,
                     allowedRedirect = { ClassicDosGamesProvider.isAllowedPageUrl(it.toString()) },
@@ -2274,7 +2179,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         id: String,
         title: String,
         sourceLabel: String,
-        load: ((Long, Long) -> Unit, () -> Boolean, (HostedArchiveLoader.LargeDownloadWarning) -> Boolean) -> ProviderPackage
+        load: ((Long, Long) -> Unit, () -> Boolean, (HostedArchiveLoader.LargeDownloadWarning) -> Boolean) -> ProviderInstallPackage
     ) {
         if (soundFontImportBusy()) return
         if (savingGameId != null) {
@@ -2322,46 +2227,51 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             try {
                 var lastUpdate = 0L
                 val cancelled = { generation != installGeneration || activityDestroyed }
-                val pack = load(progress@{ loaded, total ->
-                    val now = SystemClock.elapsedRealtime()
-                    if (generation != installGeneration || (now - lastUpdate < 150 && loaded != total)) return@progress
-                    lastUpdate = now
-                    runOnUiThread {
-                        if (generation != installGeneration) return@runOnUiThread
-                        status.text = "Downloading… " + formatTransfer(loaded, total)
-                        if (total > 0) {
-                            progress.isIndeterminate = false
-                            progress.max = 1000
-                            progress.progress = (loaded * 1000 / total).toInt()
+                val installed = providerInstallCoordinator.install(
+                    id = id,
+                    title = title,
+                    sourceLabel = sourceLabel,
+                    load = load,
+                    isCancelled = cancelled,
+                    onProgress = { loaded, total ->
+                        val now = SystemClock.elapsedRealtime()
+                        if (generation == installGeneration &&
+                            (now - lastUpdate >= 150 || loaded == total)
+                        ) {
+                            lastUpdate = now
+                            runOnUiThread {
+                                if (generation != installGeneration) return@runOnUiThread
+                                status.text = "Downloading… " + formatTransfer(loaded, total)
+                                if (total > 0) {
+                                    progress.isIndeterminate = false
+                                    progress.max = 1000
+                                    progress.progress = (loaded * 1000 / total).toInt()
+                                }
+                            }
+                        }
+                    },
+                    approveLargeDownload = { warning -> approveLargeDownload(title, warning, cancelled) },
+                    onPackageReady = {
+                        runOnUiThread {
+                            if (generation == installGeneration) status.text = "Writing the installed copy…"
                         }
                     }
-                }, cancelled, { warning -> approveLargeDownload(title, warning, cancelled) })
-                try {
-                    if (cancelled()) return@Thread
-                    runOnUiThread {
-                        if (generation == installGeneration) status.text = "Writing the installed copy…"
+                ) ?: return@Thread
+                runOnUiThread {
+                    if (isFinishing || isDestroyed || generation != installGeneration) return@runOnUiThread
+                    savingGameId = null
+                    if (dialog.isShowing) dialog.dismiss()
+                    libraryFilter = LibraryFilter.ALL
+                    libraryQuery.text.clear()
+                    refreshLibrary()
+                    selectHomeTab(local = true)
+                    if (!installedInstaller.isComplete(installed)) {
+                        showError(
+                            "Incomplete install",
+                            IllegalStateException("$title was indexed but its files are missing.")
+                        )
                     }
-                    val installed = installedInstaller.install(
-                        id, title, sourceLabel, pack.file, pack.dosboxConf, pack.stripSelectedBank, cancelled
-                    )
-                    runOnUiThread {
-                        if (isFinishing || isDestroyed || generation != installGeneration) return@runOnUiThread
-                        savingGameId = null
-                        if (dialog.isShowing) dialog.dismiss()
-                        libraryFilter = LibraryFilter.ALL
-                        libraryQuery.text.clear()
-                        refreshLibrary()
-                        selectHomeTab(local = true)
-                        if (!installedInstaller.isComplete(installed)) {
-                            showError(
-                                "Incomplete install",
-                                IllegalStateException("$title was indexed but its files are missing.")
-                            )
-                        }
-                        updatePlayerLibraryState()
-                    }
-                } finally {
-                    if (pack.deleteAfterUse) java.nio.file.Files.deleteIfExists(pack.file.toPath())
+                    updatePlayerLibraryState()
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -2398,6 +2308,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun playInstalledReady(game: InstalledGame) {
+        providerLaunchQueue.clear()
         try {
             activityState.recordLaunch(game.id, game.title)
         } catch (e: Exception) {
@@ -2406,8 +2317,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             return
         }
         activeHostedGame = false
-        pendingHostedGame = false
-        pendingHostedLaunch = null
         activeGame = null
         activeProviderSession = null
         pendingGame = null
@@ -2440,14 +2349,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         activeProviderSession = session
         activeHostedGame = true
-        pendingHostedGame = false
-        pendingHostedLaunch = null
-        hostedArchive = null
-        hostedArchiveName = null
         activeGame = null
         pendingGame = null
         activeInstalled = null
         pendingInstalled = null
+        providerLaunchQueue.submit(session, playerReady, ::dispatchProviderSession)
+    }
+
+    private fun dispatchProviderSession(session: ProviderSession) {
+        if (activeProviderSession !== session) return
         player.evaluateJavascript(
             "window.Dos4AllPlayer && window.Dos4AllPlayer.launch(" +
                 "${JSONObject.quote("https://appassets.androidplatform.net/sessions/${Uri.encode(session.bundle.name)}")}," +
@@ -2496,6 +2406,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun returnToLibrary() {
         defaultGamepadSettingsOpen = false
         hostedLoadGeneration++
+        providerLaunchQueue.clear()
         if (::player.isInitialized) {
             player.evaluateJavascript("window.Dos4AllPlayer && window.Dos4AllPlayer.stop()", null)
             player.visibility = View.GONE
@@ -2507,10 +2418,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         activeInstalled = null
         pendingInstalled = null
         activeHostedGame = false
-        pendingHostedGame = false
-        pendingHostedLaunch = null
-        hostedArchive = null
-        hostedArchiveName = null
         home.visibility = View.VISIBLE
         refreshLibrary()
         applyImmersiveMode(false)
@@ -2727,24 +2634,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .show()
     }
 
-    private fun blockedResponse() = WebResourceResponse(
-        "text/plain",
-        "utf-8",
-        403,
-        "Blocked",
-        mapOf("Cache-Control" to "no-store"),
-        ByteArrayInputStream(ByteArray(0))
-    )
-
-    private fun missingAssetResponse() = WebResourceResponse(
-        "text/plain",
-        "utf-8",
-        404,
-        "Not Found",
-        mapOf("Cache-Control" to "no-store"),
-        ByteArrayInputStream(ByteArray(0))
-    )
-
     private fun applyImmersiveMode(enabled: Boolean) {
         window.setFlags(
             if (enabled) WindowManager.LayoutParams.FLAG_FULLSCREEN else 0,
@@ -2913,7 +2802,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 if (gameId != activeLibraryGameId()) return@runOnUiThread
                 val session = activeProviderSession ?: return@runOnUiThread
                 installProviderGame(session.id, session.title, session.sourceLabel) { _, _, _ ->
-                    ProviderPackage(session.bundle, session.dosboxConf, session.hasSelectedBank)
+                    ProviderInstallPackage(session.bundle, session.dosboxConf, session.hasSelectedBank)
                 }
             }
         }
@@ -3011,6 +2900,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         private const val ARCHIVE_PAGE_SIZE = 100
         private const val TIMING_TAG = "Dos4AllTiming"
         private const val PREFERENCES = "dos4all-online"
+        private const val GAME_COMPATIBILITY_PREFERENCES = "dos4all-game-compatibility"
         private const val ONLINE_NOTICE_ACCEPTED = "classic-online-notice-accepted"
     }
 
@@ -3034,12 +2924,5 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         return if (total > 0) "${size(loaded)} of ${size(total)}" else "${size(loaded)} received"
     }
-
-    private data class HostedLaunch(
-        val archiveName: String,
-        val gameId: String,
-        val title: String,
-        val dosboxConf: String
-    )
 
 }

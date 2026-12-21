@@ -149,7 +149,6 @@ let paused = false;
 let touchProfile = null;
 let touchMouseController = null;
 let activeGameId = null;
-let hostedSession = false;
 let gamepadMapping = null;
 let gameControlProfile = null;
 let gameControlError = "";
@@ -662,7 +661,7 @@ async function saveOperation(mode, key, value) {
 }
 
 async function flushSaves() {
-  if (!dosPlayer || hostedSession) return { ok: true, skipped: true };
+  if (!dosPlayer) return { ok: true, skipped: true };
   const status = document.getElementById("save-status");
   try {
     const saved = await saveCoordinator.save(dosPlayer);
@@ -691,7 +690,7 @@ async function stop(keepLoading = false) {
   hideDirectTouch();
   setTouchMouseButton(0);
   const current = dosPlayer;
-  const persistFiles = !hostedSession;
+  const persistFiles = true;
   dosPlayer = null;
   await saveCoordinator.stop(current, persistFiles);
   if (generation !== launchGeneration) return false;
@@ -701,7 +700,6 @@ async function stop(keepLoading = false) {
   originalCycles = null;
   speedStatus.textContent = "";
   speedNotice.hidden = true;
-  hostedSession = false;
   document.getElementById("save-button").hidden = false;
   document.getElementById("save-explanation").textContent =
     "Saves DOS files, not emulator save states.";
@@ -872,7 +870,7 @@ async function closeGame() {
   }
 }
 
-async function launch(bundleUrl, gameId, title, dosboxConf = null) {
+async function launch(bundleUrl, gameId, title) {
   timingOrigin = performance.now();
   showLoading(title || "DOS game", "Preparing game files…");
   if (!(await stop(true))) return;
@@ -881,36 +879,13 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
     throw new Error("The packaged js-dos runtime is unavailable.");
   }
   const parsed = new URL(bundleUrl, location.origin);
-  const allowedPath = dosboxConf === null
-    ? ["/bundles/", "/installed/", "/sessions/"]
-    : ["/hosted/"];
+  const allowedPath = ["/bundles/", "/installed/", "/sessions/"];
   if (parsed.origin !== location.origin || !allowedPath.some((root) => parsed.pathname.startsWith(root))) {
     throw new Error("The selected bundle is outside the local library.");
   }
 
-  let initFs;
-  if (dosboxConf !== null) {
-    if (typeof dosboxConf !== "string" || !dosboxConf.trim()) {
-      throw new Error("The provider startup configuration is missing.");
-    }
-    try {
-      const response = await fetch(parsed.href, { cache: "no-store" });
-      if (!response.ok) throw new Error(`The online archive could not be loaded: HTTP ${response.status}`);
-      initFs = new Uint8Array(await response.arrayBuffer());
-    } catch (error) {
-      if (generation !== launchGeneration) return;
-      throw error;
-    }
-    if (generation !== launchGeneration) return;
-    markTiming("archive-in-player");
-  }
   activeGameId = gameId;
-  hostedSession = dosboxConf !== null;
-  document.getElementById("save-button").hidden = hostedSession;
-  if (hostedSession) {
-    document.getElementById("save-explanation").textContent =
-      "Online session: progress saving is unavailable.";
-  }
+  document.getElementById("save-button").hidden = false;
   titleNode.textContent = title || "DOS game";
   errorNode.hidden = true;
   try {
@@ -934,7 +909,7 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
     refreshGamepadMapping();
     showLoading(null, "Loading the emulator runtime…");
     dosPlayer = window.Dos(document.getElementById("player"), {
-      ...(hostedSession ? { dosboxConf, initFs } : { url: parsed.href }),
+      url: parsed.href,
       pathPrefix: new URL("../emulators/", location.href).href,
       opfsRoot: "dos4all-bundle-cache",
       fsChanges: {
@@ -945,7 +920,7 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
         delete: async (key) => saveOperation("readwrite", key, null)
       },
       autoStart: true,
-      autoSave: !hostedSession,
+      autoSave: true,
       runInBackground: false,
       renderAspect: "AsIs",
       imageRendering: "pixelated",
@@ -1006,16 +981,6 @@ window.Dos4AllPlayer = {
       errorNode.textContent = error?.message || "The bundle could not be started.";
       errorNode.hidden = false;
       console.error("Dos4All player launch failed", error);
-    }
-  },
-  async launchHosted(bundleUrl, gameId, title, dosboxConf) {
-    try {
-      await launch(bundleUrl, gameId, title, dosboxConf);
-    } catch (error) {
-      hideLoading();
-      errorNode.textContent = error?.message || "The online game could not be started.";
-      errorNode.hidden = false;
-      console.error("Dos4All online player launch failed", error);
     }
   },
   async stop() {

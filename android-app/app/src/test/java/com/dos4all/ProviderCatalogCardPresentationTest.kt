@@ -19,6 +19,7 @@ class ProviderCatalogCardPresentationTest {
         assertEquals("exodos-art:${available.id}", availableCard.thumbnailKey)
         assertEquals("Artwork for Commander Keen (1990)", availableCard.artworkDescription)
         assertEquals("Loading artwork…", availableCard.artworkFallback)
+        assertEquals(ProviderArtworkState.LOADING.label, availableCard.artworkStatusLabel)
         assertEquals("2048 bytes", availableCard.primaryDetail)
         assertEquals(CatalogCardDetailTone.STANDARD, availableCard.primaryDetailTone)
 

@@ -29,7 +29,8 @@ internal data class ProviderCatalogCardPresentation(
     val primaryDetail: String?,
     val primaryDetailTone: CatalogCardDetailTone = CatalogCardDetailTone.STANDARD,
     val secondaryDetail: String? = null,
-    val actionLabel: String? = null
+    val actionLabel: String? = null,
+    val artworkStatusLabel: String? = null
 )
 
 internal object ProviderCatalogCardPresenter {
@@ -42,6 +43,7 @@ internal object ProviderCatalogCardPresenter {
             thumbnailKey = "exodos-art:${entry.id}",
             artworkDescription = "Artwork for ${entry.title}",
             artworkFallback = "Loading artwork…",
+            artworkStatusLabel = ProviderArtworkState.LOADING.label,
             primaryDetail = detail,
             primaryDetailTone = if (unavailable == null) CatalogCardDetailTone.STANDARD
                 else CatalogCardDetailTone.WARNING
@@ -118,6 +120,12 @@ internal class ProviderCatalogCardFactory(
         artwork.addView(fallback, FrameLayout.LayoutParams(-1, -1))
         artwork.addView(image, FrameLayout.LayoutParams(-1, -1))
         row.addView(artwork, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(8) })
+        presentation.artworkStatusLabel?.let { label ->
+            row.addView(makeText(label, 10f, ProviderArtworkState.LOADING.color, false),
+                LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = dp(4)
+                })
+        }
         row.addView(makeText(presentation.title, 15f, 0xFFF4F6FA.toInt(), true))
         presentation.primaryDetail?.let { detail ->
             val color = if (presentation.primaryDetailTone == CatalogCardDetailTone.WARNING) {

@@ -1789,13 +1789,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 row.getLocationOnScreen(location)
                 val top = location[1]
                 val fallback = artwork.getChildAt(0)
+                val statusView = row.getChildAt(1) as? TextView
                 val nearViewport = top + row.height >= viewport.top - margin && top <= viewport.bottom + margin
                 if (!shouldLoadExoArtwork(nearViewport)) {
-                    releaseOffscreenThumbnail(image, fallback)
+                    releaseOffscreenThumbnail(image, fallback, statusView)
                     continue
                 }
                 val pending = image.tag as? PendingThumbnail ?: continue
-                loadThumbnail(pending.url, image, fallback, pending.retriesRemaining)
+                loadThumbnail(pending.url, image, fallback, pending.retriesRemaining, statusView)
             }
         }
         if (::localGames.isInitialized && localGames.isShown) {
@@ -1812,12 +1813,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
     }
 
-    private fun releaseOffscreenThumbnail(image: ImageView, fallback: View?) {
+    private fun releaseOffscreenThumbnail(image: ImageView, fallback: View?, statusView: TextView? = null) {
         val url = image.tag as? String ?: return
         if (image.drawable == null) return
         image.setImageDrawable(null)
         image.tag = PendingThumbnail(url)
         fallback?.visibility = View.VISIBLE
+        updateArtworkStatus(statusView, ProviderArtworkState.LOADING)
     }
 
     private fun launcherColumnCount(): Int = catalogColumnCount(resources.configuration.screenWidthDp)
@@ -1889,13 +1891,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         url: String,
         target: ImageView,
         fallback: View? = null,
-        retriesRemaining: Int = 1
+        retriesRemaining: Int = 1,
+        statusView: TextView? = null
     ) {
         target.tag = url
+        updateArtworkStatus(statusView, ProviderArtworkState.LOADING)
         thumbnailCache.get(url)?.let { entry ->
             if (entry.expiresAt > System.currentTimeMillis()) {
                 target.setImageBitmap(entry.bitmap)
                 fallback?.visibility = View.GONE
+                updateArtworkStatus(statusView, ProviderArtworkState.WORKING)
                 return
             }
             thumbnailCache.remove(url)
@@ -1927,10 +1932,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                             val unavailable = if (url.startsWith("archive-screenshot:")) {
                                 "No screenshot in Archive metadata"
                             } else {
-                                "Artwork unavailable"
+                                "No matching screenshot"
                             }
                             runOnUiThread {
-                                if (target.tag == url) (fallback as? TextView)?.text = unavailable
+                                if (target.tag == url) {
+                                    (fallback as? TextView)?.text = unavailable
+                                    updateArtworkStatus(statusView, ProviderArtworkState.PARTLY_WORKING)
+                                }
                             }
                             return@execute
                         }
@@ -1949,7 +1957,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 } catch (error: IOException) {
                     Log.w("Dos4All", "Could not load provider thumbnail for $url", error)
                     runOnUiThread {
-                        if (target.tag == url) (fallback as? TextView)?.text = "Artwork temporarily unavailable"
+                        if (target.tag == url) {
+                            (fallback as? TextView)?.text = if (retriesRemaining > 0) "Artwork temporarily unavailable; retrying" else "Artwork request failed"
+                            updateArtworkStatus(statusView, if (retriesRemaining > 0) ProviderArtworkState.LOADING else ProviderArtworkState.NOT_WORKING)
+                        }
                     }
                     if (retriesRemaining > 0) target.postDelayed({
                         if (target.isAttachedToWindow && target.tag == url) {
@@ -1967,12 +1978,19 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     if (target.tag == url) {
                         target.setImageBitmap(bitmap)
                         fallback?.visibility = View.GONE
+                        updateArtworkStatus(statusView, ProviderArtworkState.WORKING)
                     }
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             target.tag = PendingThumbnail(url, retriesRemaining)
         }
+    }
+
+    private fun updateArtworkStatus(view: TextView?, state: ProviderArtworkState) {
+        view ?: return
+        view.text = state.label
+        view.setTextColor(state.color)
     }
 
     private fun decodeThumbnail(bytes: ByteArray, targetWidth: Int): Bitmap? {

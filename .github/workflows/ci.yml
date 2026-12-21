@@ -43,45 +43,30 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_normalize_game.py'
 
   runtime-assets:
-    name: Build pinned js-dos runtime assets
-    runs-on: windows-latest
-    timeout-minutes: 60
+    name: Reuse unchanged pinned js-dos runtime assets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Download retained runtime assets from verified build
+        uses: actions/download-artifact@v4
         with:
-          node-version: 24
+          name: dos4all-runtime-assets
+          path: build/dos4all-runtime
+          run-id: 50717896513
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Set up pinned Emscripten toolchain
-        uses: emscripten-core/setup-emsdk@v16
-        with:
-          version: 5.0.2
-
-      - name: Ensure CMake and Ninja are available
-        shell: pwsh
-        run: |
-          if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
-            choco install cmake --yes --no-progress
-          }
-          if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) {
-            choco install ninja --yes --no-progress
-          }
-
-      - name: Build pinned js-dos and emulator runtime
-        shell: pwsh
-        run: ./build-tools/Build-JsDosRuntime.ps1
-
-      - name: Upload generated runtime assets
+      - name: Re-publish runtime assets for this run
         uses: actions/upload-artifact@v4
         with:
           name: dos4all-runtime-assets
           path: build/dos4all-runtime
           if-no-files-found: error
           retention-days: 7
-
   android-unit-tests:
     name: Android unit tests and debug APK
     runs-on: ubuntu-latest

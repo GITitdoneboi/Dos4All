@@ -1,6 +1,5 @@
 package com.dos4all
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.app.AlertDialog
@@ -28,9 +27,6 @@ import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -40,8 +36,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewClientCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.dos4all.providers.CatalogEntry
@@ -62,7 +56,6 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.LruCache
 import android.widget.ImageView
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -758,81 +751,24 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun buildPlayer(): android.webkit.WebView {
-        val loader = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-            .addPathHandler("/hosted/") { path ->
-                if (path == hostedArchiveName) {
-                    hostedArchive?.let {
-                        WebResourceResponse("application/zip", null, ByteArrayInputStream(it))
-                    }
-                } else {
-                    null
-                }
-            }
-            .addPathHandler(
-                "/bundles/",
-                WebViewAssetLoader.InternalStoragePathHandler(this, bundleDirectory)
-            )
-            .addPathHandler(
-                "/installed/",
-                WebViewAssetLoader.InternalStoragePathHandler(this, installedDirectory)
-            )
-            .addPathHandler(
-                "/sessions/",
-                WebViewAssetLoader.InternalStoragePathHandler(this, sessionDirectory)
-            )
-            .build()
-        return android.webkit.WebView(this).apply {
-            setBackgroundColor(0xFF11151C.toInt())
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = false
-            settings.allowContentAccess = false
-            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.mediaPlaybackRequiresUserGesture = true
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
-            addJavascriptInterface(PlayerBridge(), "Dos4All")
-            webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClientCompat() {
-                override fun shouldInterceptRequest(
-                    view: android.webkit.WebView,
-                    request: WebResourceRequest
-                ): WebResourceResponse {
-                    if (request.url.scheme != "https" ||
-                        request.url.host != "appassets.androidplatform.net"
-                    ) {
-                        return blockedResponse()
-                    }
-                    val response = loader.shouldInterceptRequest(request.url)
-                        ?: return missingAssetResponse()
-                    val headers = response.responseHeaders.orEmpty().toMutableMap()
-                    headers["Cross-Origin-Opener-Policy"] = "same-origin"
-                    headers["Cross-Origin-Embedder-Policy"] = "require-corp"
-                    response.responseHeaders = headers
-                    return response
-                }
+    private fun buildPlayer(): android.webkit.WebView =
+        PlayerWebViewFactory(
+            context = this,
+            bundleDirectory = bundleDirectory,
+            installedDirectory = installedDirectory,
+            sessionDirectory = sessionDirectory,
+            hostedArchiveName = { hostedArchiveName },
+            hostedArchive = { hostedArchive },
+            bridge = PlayerBridge(),
+            onPlayerReady = ::handlePlayerPageReady
+        ).create()
 
-                override fun shouldOverrideUrlLoading(
-                    view: android.webkit.WebView,
-                    request: WebResourceRequest
-                ): Boolean = request.url.host != "appassets.androidplatform.net"
-
-                override fun onPageFinished(view: android.webkit.WebView, url: String) {
-                    super.onPageFinished(view, url)
-                    if (url.endsWith("/assets/player/player.html")) {
-                        playerReady = true
-                        if (defaultGamepadSettingsOpen) openDefaultGamepadSettings()
-                        pendingGame?.let(::launchPendingGame)
-                        pendingInstalled?.let(::launchPendingInstalled)
-                        if (pendingHostedGame) launchPendingHostedGame()
-                    }
-                }
-            }
-            loadUrl("https://appassets.androidplatform.net/assets/player/player.html")
-        }
+    private fun handlePlayerPageReady() {
+        playerReady = true
+        if (defaultGamepadSettingsOpen) openDefaultGamepadSettings()
+        pendingGame?.let(::launchPendingGame)
+        pendingInstalled?.let(::launchPendingInstalled)
+        if (pendingHostedGame) launchPendingHostedGame()
     }
 
     private fun openDefaultGamepadSettings() {
@@ -2726,24 +2662,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .setPositiveButton("OK", null)
             .show()
     }
-
-    private fun blockedResponse() = WebResourceResponse(
-        "text/plain",
-        "utf-8",
-        403,
-        "Blocked",
-        mapOf("Cache-Control" to "no-store"),
-        ByteArrayInputStream(ByteArray(0))
-    )
-
-    private fun missingAssetResponse() = WebResourceResponse(
-        "text/plain",
-        "utf-8",
-        404,
-        "Not Found",
-        mapOf("Cache-Control" to "no-store"),
-        ByteArrayInputStream(ByteArray(0))
-    )
 
     private fun applyImmersiveMode(enabled: Boolean) {
         window.setFlags(

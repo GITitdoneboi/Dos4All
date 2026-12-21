@@ -1923,8 +1923,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         cachedBitmap to cached.expiresAt
                     } else {
                         val download = providerArtworkFetcher.fetch(url) ?: run {
+                            Log.i("Dos4All", "No artwork returned for provider key: $url")
+                            val unavailable = if (url.startsWith("archive-screenshot:")) {
+                                "No screenshot in Archive metadata"
+                            } else {
+                                "Artwork unavailable"
+                            }
                             runOnUiThread {
-                                if (target.tag == url) (fallback as? TextView)?.text = "Artwork unavailable"
+                                if (target.tag == url) (fallback as? TextView)?.text = unavailable
                             }
                             return@execute
                         }
@@ -1941,7 +1947,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         decoded to download.expiresAt
                     }
                 } catch (error: IOException) {
-                    Log.w("Dos4All", "Could not load provider thumbnail", error)
+                    Log.w("Dos4All", "Could not load provider thumbnail for $url", error)
                     runOnUiThread {
                         if (target.tag == url) (fallback as? TextView)?.text = "Artwork temporarily unavailable"
                     }

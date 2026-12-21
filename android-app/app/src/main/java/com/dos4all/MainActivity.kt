@@ -106,6 +106,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         Thread(task, "dos4all-provider-catalog").apply { isDaemon = true }
     }
     private lateinit var providerCatalogCoordinator: ProviderCatalogCoordinator
+    private lateinit var providerCatalogCardFactory: ProviderCatalogCardFactory
     private lateinit var exoQuery: EditText
     private lateinit var exoResults: LinearLayout
     private var exoGrid: GridLayout? = null
@@ -173,6 +174,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         providerCatalogCoordinator = ProviderCatalogCoordinator(
             workerExecutor = providerCatalogExecutor,
             callbackExecutor = Executor { command -> runOnUiThread(command) }
+        )
+        providerCatalogCardFactory = ProviderCatalogCardFactory(
+            context = this,
+            dp = ::dp,
+            makeText = { value, size, color, bold -> text(value, size, color, bold) },
+            margin = { top, bottom -> margin(top, bottom) },
+            makeButton = { label -> button(label) },
+            pendingThumbnail = { url -> PendingThumbnail(url) },
+            bindGridRightNavigation = { grid, card, focusable, targetChildIndex ->
+                bindGridRightNavigation(grid, card, focusable, targetChildIndex)
+            }
         )
         library = LocalGameLibrary(this)
         soundFonts = SoundFontStore(File(filesDir, "soundfonts"),
@@ -1023,32 +1035,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val end = minOf(exoShown + 100, exoMatches.size)
         for (position in exoShown until end) {
             val entry = exoMatches[position]
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(8), dp(12), dp(8))
-                setBackgroundColor(0xFF1C232D.toInt())
-                isClickable = true
-                isFocusable = true
-                contentDescription = "Check ${entry.title} in eXoDOS"
-                setOnClickListener { confirmExoDos(entry, index) }
-            }
-            val artwork = FrameLayout(this).apply { setBackgroundColor(0xFF27343E.toInt()) }
-            val fallback = text("Loading artwork…", 12f, 0xFF9CA8B7.toInt()).apply {
-                gravity = Gravity.CENTER
-            }
-            val image = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                contentDescription = "Artwork for ${entry.title}"
-                tag = PendingThumbnail("exodos-art:${entry.id}")
-            }
-            artwork.addView(fallback, FrameLayout.LayoutParams(-1, -1))
-            artwork.addView(image, FrameLayout.LayoutParams(-1, -1))
-            row.addView(artwork, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(8) })
-            row.addView(text(entry.title, 15f, 0xFFF4F6FA.toInt(), bold = true))
-            val detail = entry.unavailable ?: entry.size.takeIf { it > 0 }?.let(::formatBytes) ?: "Size unknown"
-            row.addView(text(detail, 12f,
-                if (entry.unavailable == null) 0xFF9CA8B7.toInt() else 0xFFFFB4A9.toInt()))
-            bindGridRightNavigation(grid, row, row)
+            val row = providerCatalogCardFactory.exoDosCard(
+                ProviderCatalogCardPresenter.exoDos(entry, ::formatBytes),
+                grid
+            ) { confirmExoDos(entry, index) }
             grid.addView(row, GridLayout.LayoutParams(
                 GridLayout.spec(position / columns), GridLayout.spec(position % columns)
             ).apply {
@@ -1286,36 +1276,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val cardWidth = dp((resources.configuration.screenWidthDp - 48).coerceAtLeast(1) / columns - 8)
         page.entries.filter { archiveSeen.add(it.id) }.forEach { entry ->
             val index = grid.childCount
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(6), dp(6), dp(6), dp(8))
-                setBackgroundColor(0xFF1C232D.toInt())
-                isClickable = true
-                isFocusable = true
-                contentDescription = "Check ${entry.title} on Internet Archive"
-                setOnClickListener { inspectArchiveEntry(entry, this) }
-            }
-            val image = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(0xFF27343E.toInt())
-                tag = PendingThumbnail("archive-screenshot:${entry.id}")
-            }
-            card.addView(image, LinearLayout.LayoutParams(-1, (cardWidth - dp(12)) * 3 / 4))
-            card.addView(text("Screenshot unavailable", 11f, 0xFF9CA8B7.toInt()), margin(top = 2))
-            card.addView(text(entry.title, 14f, 0xFFF4F6FA.toInt(), bold = true).apply {
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-            }, margin(top = 6))
-            val metadata = listOfNotNull(entry.creator, entry.year).joinToString(" · ")
-            if (metadata.isNotBlank()) {
-                card.addView(text(metadata, 11f, 0xFF9CA8B7.toInt()).apply {
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                }, margin(top = 4))
-            }
-            val downloads = entry.downloadCount?.let { " · ${formatCount(it)} downloads" }.orEmpty()
-            card.addView(text("Internet Archive$downloads", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
-            bindGridRightNavigation(grid, card, card)
+            val card = providerCatalogCardFactory.internetArchiveCard(
+                ProviderCatalogCardPresenter.internetArchive(entry, ::formatCount),
+                grid,
+                cardWidth
+            ) { check -> inspectArchiveEntry(entry, check) }
             grid.addView(card, GridLayout.LayoutParams(
                 GridLayout.spec(index / columns), GridLayout.spec(index % columns)
             ).apply {
@@ -1747,34 +1712,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         classicGrid.post { loadVisibleThumbnails() }
     }
 
-    private fun classicCard(game: ClassicDosGame, cardWidth: Int): View {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(6), dp(6), dp(6), dp(8))
-            setBackgroundColor(0xFF1C232D.toInt())
-            isClickable = true
-            isFocusable = true
-            contentDescription = "Play ${game.title}"
-            setOnClickListener { confirmClassicLaunch(game) }
-        }
-        val image = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(0xFF27343E.toInt())
-            contentDescription = "Screenshot of ${game.title}"
-            tag = game.thumbnailUrl?.let { PendingThumbnail(it) }
-        }
-        card.addView(image, LinearLayout.LayoutParams(-1, (cardWidth - dp(12)) * 3 / 4))
-        card.addView(text(game.title, 14f, 0xFFF4F6FA.toInt(), bold = true).apply {
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        }, margin(top = 6))
-        card.addView(text("▶ Play · ${game.licenseClass}", 11f, 0xFF75D6C1.toInt()), margin(top = 2))
-        val save = button("Save to device")
-        save.setOnClickListener { installClassicGame(game) }
-        card.addView(save, margin(top = 6))
-        bindGridRightNavigation(classicGrid, card, card)
-        return card
-    }
+    private fun classicCard(game: ClassicDosGame, cardWidth: Int): View =
+        providerCatalogCardFactory.classicDosCard(
+            presentation = ProviderCatalogCardPresenter.classicDos(game),
+            grid = classicGrid,
+            cardWidth = cardWidth,
+            onPlay = { confirmClassicLaunch(game) },
+            onInstall = { installClassicGame(game) }
+        )
 
     private fun bindGridRightNavigation(
         grid: GridLayout,

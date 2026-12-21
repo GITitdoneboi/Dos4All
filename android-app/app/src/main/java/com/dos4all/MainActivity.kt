@@ -144,6 +144,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private val catalogSeed = System.nanoTime()
     private var classicOrder = CatalogOrder.RANDOM
     private var exoOrder = CatalogOrder.RANDOM
+    private val gameCompatibilityPreferences by lazy(LazyThreadSafetyMode.NONE) {
+        getSharedPreferences(GAME_COMPATIBILITY_PREFERENCES, MODE_PRIVATE)
+    }
     private val classicCards = HashMap<String, View>()
     private var classicCardWidth = 0
     private lateinit var classicProgress: ProgressBar
@@ -1046,7 +1049,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             val entry = exoMatches[position]
             val row = providerCatalogCardFactory.exoDosCard(
                 ProviderCatalogCardPresenter.exoDos(entry, ::formatBytes),
-                grid
+                grid,
+                gameCompatibility(entry),
+                onCompatibilityClick = { onSelected -> showGameCompatibilityPicker(entry, onSelected) }
             ) { confirmExoDos(entry, index) }
             grid.addView(row, GridLayout.LayoutParams(
                 GridLayout.spec(position / columns), GridLayout.spec(position % columns)
@@ -1058,6 +1063,32 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         exoShown = end
         grid.post { loadVisibleThumbnails() }
+    }
+
+    private fun gameCompatibility(entry: ExoDosEntry): GameCompatibility =
+        GameCompatibility.fromStorage(
+            gameCompatibilityPreferences.getString(gameCompatibilityPreferenceKey(entry.id), null)
+        )
+
+    private fun showGameCompatibilityPicker(
+        entry: ExoDosEntry,
+        onSelected: (GameCompatibility) -> Unit
+    ) {
+        val choices = GameCompatibility.entries.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Test result · ${entry.title}")
+            .setMessage("Choose the result after testing this game on this device.")
+            .setItems(choices.map { it.label }.toTypedArray()) { _, which ->
+                val selected = choices[which]
+                val key = gameCompatibilityPreferenceKey(entry.id)
+                val editor = gameCompatibilityPreferences.edit()
+                if (selected == GameCompatibility.UNTESTED) editor.remove(key)
+                else editor.putString(key, selected.storageValue)
+                editor.apply()
+                onSelected(selected)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun confirmExoDos(entry: ExoDosEntry, index: ExoDosIndex) {
@@ -2869,6 +2900,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         private const val ARCHIVE_PAGE_SIZE = 100
         private const val TIMING_TAG = "Dos4AllTiming"
         private const val PREFERENCES = "dos4all-online"
+        private const val GAME_COMPATIBILITY_PREFERENCES = "dos4all-game-compatibility"
         private const val ONLINE_NOTICE_ACCEPTED = "classic-online-notice-accepted"
     }
 

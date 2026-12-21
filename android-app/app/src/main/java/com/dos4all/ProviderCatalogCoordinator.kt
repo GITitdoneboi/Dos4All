@@ -27,9 +27,9 @@ internal class ProviderCatalogCoordinator(
         load: () -> T,
         onSuccess: (T) -> Unit,
         onFailure: (Exception) -> Unit
-    ): Int = submitWithProgress(
+    ): Int = submitWithProgress<T, Unit>(
         gate = gate,
-        load = { _: Unit -> load() },
+        load = { _ -> load() },
         onProgress = {},
         onSuccess = onSuccess,
         onFailure = onFailure

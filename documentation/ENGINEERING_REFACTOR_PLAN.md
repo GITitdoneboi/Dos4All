@@ -1,7 +1,7 @@
 # Engineering refactoring plan
 
-**Status:** Proposed; no runtime code changed by this plan.  
-**Baseline:** `main`, reviewed 2026-12-21.  
+**Status:** Proposed; no runtime code changed by this plan.
+**Baseline:** `main`, reviewed 2026-12-21.
 **Primary target:** `android-app/app/src/main/java/com/dos4all/MainActivity.kt`.
 
 ## 1. Objective and constraints

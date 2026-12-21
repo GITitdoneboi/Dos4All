@@ -622,12 +622,10 @@ function syncDosJoystickMode() {
 
 function setDosJoystickEnabled(enabled) {
   if (paused) return;
-  if (!commandInterface) {
-    errorNode.textContent = "The DOS input interface is not ready yet.";
-    errorNode.hidden = false;
-    return;
-  }
   try {
+    // Save the preference immediately; syncDosJoystickMode activates it once ci-ready arrives.
+    errorNode.hidden = true;
+    errorNode.textContent = "";
     if (enabled && !directTouch.hidden) {
       hideDirectTouch();
       saveControlMode(null);

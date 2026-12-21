@@ -100,7 +100,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private val archiveProvider = InternetArchiveProvider()
     private lateinit var exoProvider: ExoDosProvider
     private var exoIndex: ExoDosIndex? = null
-    private var exoGeneration = 0
+    private val exoRequestGate = ProviderRequestGate()
     private lateinit var exoQuery: EditText
     private lateinit var exoResults: LinearLayout
     private var exoGrid: GridLayout? = null
@@ -143,7 +143,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var classicProgress: ProgressBar
     private val classicSearchHandler = Handler(Looper.getMainLooper())
     private val classicSearchRefresh = Runnable { showClassicGames() }
-    private var classicLoadGeneration = 0
+    private val classicCatalogRequestGate = ProviderRequestGate()
     private val thumbnailExecutor = Executors.newFixedThreadPool(4)
     private lateinit var thumbnailDiskCache: ThumbnailDiskCache
     private data class ThumbnailMemoryEntry(val bitmap: Bitmap, val expiresAt: Long)
@@ -156,7 +156,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var currentArchiveMaxYear: Int? = null
     private var currentArchiveCollection: String? = InternetArchiveProvider.DEFAULT_COLLECTION
     private var currentArchiveSort = ArchiveSort.RANDOM
-    private var archiveSearchGeneration = 0
+    private val archiveSearchRequestGate = ProviderRequestGate()
     private var archiveCurrentPage = 0
     private var archiveTotal = 0
     private var archiveLoading = false
@@ -219,9 +219,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     override fun onDestroy() {
         activityDestroyed = true
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(this)
-        archiveSearchGeneration++
-        exoGeneration++
-        classicLoadGeneration++
+        archiveSearchRequestGate.invalidate()
+        exoRequestGate.invalidate()
+        classicCatalogRequestGate.invalidate()
         thumbnailExecutor.shutdownNow()
         hostedLoadGeneration++
         installGeneration++
@@ -952,20 +952,20 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             showExoDosResults()
             return
         }
-        val generation = ++exoGeneration
+        val generation = exoRequestGate.start()
         exoResults.removeAllViews()
         exoResults.addView(text("Loading the eXoDOS file index…", 14f, 0xFFAAB3C1.toInt()))
         Thread({
             try {
                 val loaded = exoProvider.index(forceRefresh = forceRefresh)
                 runOnUiThread {
-                    if (isFinishing || isDestroyed || generation != exoGeneration) return@runOnUiThread
+                    if (isFinishing || isDestroyed || !exoRequestGate.isCurrent(generation)) return@runOnUiThread
                     exoIndex = loaded
                     showExoDosResults()
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    if (isFinishing || isDestroyed || generation != exoGeneration) return@runOnUiThread
+                    if (isFinishing || isDestroyed || !exoRequestGate.isCurrent(generation)) return@runOnUiThread
                     exoResults.removeAllViews()
                     exoResults.addView(text(
                         "Could not load eXoDOS: ${error.message ?: error.javaClass.simpleName}",
@@ -1154,7 +1154,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             try {
                 archiveProvider.collectionScope(archiveCollection.text.toString())
             } catch (error: IllegalArgumentException) {
-                archiveSearchGeneration++
+                archiveSearchRequestGate.invalidate()
                 archiveLoading = false
                 archiveGrid = null
                 archiveResults.removeAllViews()
@@ -1168,7 +1168,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val exactInput = if (reuseSearch) "" else archiveExactYear.text.toString().trim()
         val exactYear = if (exactInput.isEmpty()) null else (
             exactInput.toIntOrNull()?.takeIf { it in 1..9999 } ?: run {
-                archiveSearchGeneration++
+                archiveSearchRequestGate.invalidate()
                 archiveLoading = false
                 archiveGrid = null
                 archiveResults.removeAllViews()
@@ -1189,7 +1189,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         currentArchiveYear = year
         currentArchiveMaxYear = maximumYear
         currentArchiveCollection = collection
-        val generation = ++archiveSearchGeneration
+        val generation = archiveSearchRequestGate.start()
         val sort = currentArchiveSort
         val randomTotal = if (sort == ArchiveSort.RANDOM && page > 1) archiveTotal else null
         archiveLoading = true
@@ -1213,7 +1213,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     randomSeed = catalogSeed, randomTotal = randomTotal
                 )
                 runOnUiThread {
-                    if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
+                    if (!isFinishing && !isDestroyed && archiveSearchRequestGate.isCurrent(generation)) {
                         archiveLoading = false
                         if (page > 1 && (result.totalResults != archiveTotal ||
                                 result.entries.any { it.id in archiveSeen })) {
@@ -1229,7 +1229,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    if (!isFinishing && !isDestroyed && generation == archiveSearchGeneration) {
+                    if (!isFinishing && !isDestroyed && archiveSearchRequestGate.isCurrent(generation)) {
                         archiveLoading = false
                         archivePageFailed = true
                         archiveMore?.isEnabled = true
@@ -1641,7 +1641,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun loadClassicGames() {
-        val generation = ++classicLoadGeneration
+        val generation = classicCatalogRequestGate.start()
         classicStatus.text = "Loading online games…"
         classicProgress.visibility = View.VISIBLE
         classicProgress.isIndeterminate = true
@@ -1653,7 +1653,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     if (now - lastUpdate < 150 && loaded != total) return@fetchGames
                     lastUpdate = now
                     runOnUiThread {
-                        if (generation != classicLoadGeneration) return@runOnUiThread
+                        if (!classicCatalogRequestGate.isCurrent(generation)) return@runOnUiThread
                         classicStatus.text = "Loading online game list… " + formatTransfer(loaded, total)
                         if (total > 0) {
                             classicProgress.isIndeterminate = false
@@ -1663,7 +1663,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     }
                 }
                 runOnUiThread {
-                    if (!isFinishing && !isDestroyed && generation == classicLoadGeneration) {
+                    if (!isFinishing && !isDestroyed && classicCatalogRequestGate.isCurrent(generation)) {
                         classicProgress.visibility = View.GONE
                         classicGames = games
                         classicCards.clear()
@@ -1680,7 +1680,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    if (!isFinishing && !isDestroyed && generation == classicLoadGeneration) {
+                    if (!isFinishing && !isDestroyed && classicCatalogRequestGate.isCurrent(generation)) {
                         classicProgress.visibility = View.GONE
                         classicStatus.text = "Could not load the online game list: " +
                             (e.message ?: e.javaClass.simpleName) + ". Tap to retry."

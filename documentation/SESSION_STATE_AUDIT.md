@@ -1,7 +1,7 @@
 # Player session state audit
 
-**Reviewed:** 2026-12-21  
-**Scope:** Android activity launch, readiness, lifecycle and provider-staging state.  
+**Reviewed:** 2026-12-21
+**Scope:** Android activity launch, readiness, lifecycle and provider-staging state.
 **Status:** Analysis only. No session lifecycle code changed by this audit.
 
 ## Summary

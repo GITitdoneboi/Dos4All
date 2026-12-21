@@ -45,7 +45,7 @@ jobs:
   android-unit-tests:
     name: Android Kotlin unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -77,11 +77,31 @@ jobs:
           yes | "$sdkmanager_path" --licenses >/dev/null
           "${sdkmanager_path}" "platforms;android-37.0" "build-tools;37.0.0"
 
+      - name: Set up Node.js for runtime assets
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up pinned Emscripten toolchain
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 5.0.2
+          actions-cache-folder: emsdk-cache
+
+      - name: Install WebAssembly build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake ninja-build
+
       - name: Run Android unit tests
         working-directory: android-app
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon :app:testDebugUnitTest
+
+      - name: Build pinned js-dos runtime assets
+        shell: pwsh
+        run: ./build-tools/Build-JsDosRuntime.ps1
 
       - name: Build debug APK
         working-directory: android-app

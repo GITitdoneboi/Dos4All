@@ -58,6 +58,7 @@ import android.util.LruCache
 import android.widget.ImageView
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -101,6 +102,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private lateinit var exoProvider: ExoDosProvider
     private var exoIndex: ExoDosIndex? = null
     private val exoRequestGate = ProviderRequestGate()
+    private val providerCatalogExecutor = Executors.newFixedThreadPool(3) { task ->
+        Thread(task, "dos4all-provider-catalog").apply { isDaemon = true }
+    }
+    private lateinit var providerCatalogCoordinator: ProviderCatalogCoordinator
     private lateinit var exoQuery: EditText
     private lateinit var exoResults: LinearLayout
     private var exoGrid: GridLayout? = null
@@ -165,6 +170,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        providerCatalogCoordinator = ProviderCatalogCoordinator(
+            workerExecutor = providerCatalogExecutor,
+            callbackExecutor = Executor { command -> runOnUiThread(command) }
+        )
         library = LocalGameLibrary(this)
         soundFonts = SoundFontStore(File(filesDir, "soundfonts"),
             SoundFontStore.Bank("TimGM6mb (built-in)") { assets.open("soundfonts/TimGM6mb.sf2") })
@@ -222,6 +231,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         archiveSearchRequestGate.invalidate()
         exoRequestGate.invalidate()
         classicCatalogRequestGate.invalidate()
+        providerCatalogCoordinator.close()
+        providerCatalogExecutor.shutdownNow()
         thumbnailExecutor.shutdownNow()
         hostedLoadGeneration++
         installGeneration++
@@ -952,28 +963,25 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             showExoDosResults()
             return
         }
-        val generation = exoRequestGate.start()
         exoResults.removeAllViews()
         exoResults.addView(text("Loading the eXoDOS file index…", 14f, 0xFFAAB3C1.toInt()))
-        Thread({
-            try {
-                val loaded = exoProvider.index(forceRefresh = forceRefresh)
-                runOnUiThread {
-                    if (isFinishing || isDestroyed || !exoRequestGate.isCurrent(generation)) return@runOnUiThread
-                    exoIndex = loaded
-                    showExoDosResults()
-                }
-            } catch (error: Exception) {
-                runOnUiThread {
-                    if (isFinishing || isDestroyed || !exoRequestGate.isCurrent(generation)) return@runOnUiThread
-                    exoResults.removeAllViews()
-                    exoResults.addView(text(
-                        "Could not load eXoDOS: ${error.message ?: error.javaClass.simpleName}",
-                        14f, 0xFFFFB4A9.toInt()
-                    ))
-                }
+        providerCatalogCoordinator.submit(
+            gate = exoRequestGate,
+            load = { exoProvider.index(forceRefresh = forceRefresh) },
+            onSuccess = { loaded ->
+                if (isFinishing || isDestroyed) return@submit
+                exoIndex = loaded
+                showExoDosResults()
+            },
+            onFailure = { error ->
+                if (isFinishing || isDestroyed) return@submit
+                exoResults.removeAllViews()
+                exoResults.addView(text(
+                    "Could not load eXoDOS: ${error.message ?: error.javaClass.simpleName}",
+                    14f, 0xFFFFB4A9.toInt()
+                ))
             }
-        }, "dos4all-exodos-index").start()
+        )
     }
 
     private fun showExoDosResults() {
@@ -1189,7 +1197,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         currentArchiveYear = year
         currentArchiveMaxYear = maximumYear
         currentArchiveCollection = collection
-        val generation = archiveSearchRequestGate.start()
         val sort = currentArchiveSort
         val randomTotal = if (sort == ArchiveSort.RANDOM && page > 1) archiveTotal else null
         archiveLoading = true
@@ -1206,49 +1213,49 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             archiveResults.removeAllViews()
             archiveResults.addView(text("Searching Internet Archive…", 14f, 0xFFAAB3C1.toInt()))
         }
-        Thread({
-            try {
-                val result = archiveProvider.browseCollection(
+        providerCatalogCoordinator.submit(
+            gate = archiveSearchRequestGate,
+            load = {
+                archiveProvider.browseCollection(
                     collection, query, page, ARCHIVE_PAGE_SIZE, year, sort, maximumYear,
                     randomSeed = catalogSeed, randomTotal = randomTotal
                 )
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && archiveSearchRequestGate.isCurrent(generation)) {
-                        archiveLoading = false
-                        if (page > 1 && (result.totalResults != archiveTotal ||
-                                result.entries.any { it.id in archiveSeen })) {
-                            archivePageFailed = true
-                            archiveMore?.isEnabled = false
-                            archiveResults.addView(button("Catalogue changed · restart search").apply {
-                                setOnClickListener { searchArchive(reuseSearch = true) }
-                            }, margin(top = 8))
-                            return@runOnUiThread
-                        }
-                        showArchiveResults(result)
-                    }
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && archiveSearchRequestGate.isCurrent(generation)) {
-                        archiveLoading = false
+            },
+            onSuccess = { result ->
+                if (!isFinishing && !isDestroyed) {
+                    archiveLoading = false
+                    if (page > 1 && (result.totalResults != archiveTotal ||
+                            result.entries.any { it.id in archiveSeen })) {
                         archivePageFailed = true
-                        archiveMore?.isEnabled = true
-                        if (page == 1) archiveResults.removeAllViews()
-                        val restart = page > 1 && e.message?.contains("changed during browsing") == true
-                        val retry = text(
-                            "Internet Archive search failed: ${e.message ?: e.javaClass.simpleName}. " +
-                                if (restart) "Tap to restart." else "Tap to retry.",
-                            14f, 0xFFFFB4A9.toInt()
-                        )
-                        retry.setOnClickListener {
-                            searchArchive(if (restart) 1 else page, reuseSearch = true)
-                        }
-                        archivePageError = retry
-                        archiveResults.addView(retry)
+                        archiveMore?.isEnabled = false
+                        archiveResults.addView(button("Catalogue changed · restart search").apply {
+                            setOnClickListener { searchArchive(reuseSearch = true) }
+                        }, margin(top = 8))
+                        return@submit
                     }
+                    showArchiveResults(result)
+                }
+            },
+            onFailure = { error ->
+                if (!isFinishing && !isDestroyed) {
+                    archiveLoading = false
+                    archivePageFailed = true
+                    archiveMore?.isEnabled = true
+                    if (page == 1) archiveResults.removeAllViews()
+                    val restart = page > 1 && error.message?.contains("changed during browsing") == true
+                    val retry = text(
+                        "Internet Archive search failed: ${error.message ?: error.javaClass.simpleName}. " +
+                            if (restart) "Tap to restart." else "Tap to retry.",
+                        14f, 0xFFFFB4A9.toInt()
+                    )
+                    retry.setOnClickListener {
+                        searchArchive(if (restart) 1 else page, reuseSearch = true)
+                    }
+                    archivePageError = retry
+                    archiveResults.addView(retry)
                 }
             }
-        }, "dos4all-archive-search").start()
+        )
     }
 
     private fun showArchiveResults(page: CatalogPage) {
@@ -1641,54 +1648,55 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun loadClassicGames() {
-        val generation = classicCatalogRequestGate.start()
         classicStatus.text = "Loading online games…"
         classicProgress.visibility = View.VISIBLE
         classicProgress.isIndeterminate = true
-        Thread({
-            try {
+        providerCatalogCoordinator.submitWithProgress(
+            gate = classicCatalogRequestGate,
+            load = { reportProgress ->
                 var lastUpdate = 0L
-                val games = classicCatalog.fetchGames { loaded, total ->
+                classicCatalog.fetchGames { loaded, total ->
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastUpdate < 150 && loaded != total) return@fetchGames
                     lastUpdate = now
-                    runOnUiThread {
-                        if (!classicCatalogRequestGate.isCurrent(generation)) return@runOnUiThread
-                        classicStatus.text = "Loading online game list… " + formatTransfer(loaded, total)
-                        if (total > 0) {
-                            classicProgress.isIndeterminate = false
-                            classicProgress.max = 1000
-                            classicProgress.progress = (loaded * 1000 / total).toInt()
-                        }
+                    reportProgress(loaded to total)
+                }
+            },
+            onProgress = { (loaded, total) ->
+                if (!isFinishing && !isDestroyed) {
+                    classicStatus.text = "Loading online game list… " + formatTransfer(loaded, total)
+                    if (total > 0) {
+                        classicProgress.isIndeterminate = false
+                        classicProgress.max = 1000
+                        classicProgress.progress = (loaded * 1000 / total).toInt()
                     }
                 }
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && classicCatalogRequestGate.isCurrent(generation)) {
-                        classicProgress.visibility = View.GONE
-                        classicGames = games
-                        classicCards.clear()
-                        showClassicGames()
-                        for (i in 0 until localGames.childCount) {
-                            val card = localGames.getChildAt(i) as? ViewGroup ?: continue
-                            val art = card.getChildAt(0) as? FrameLayout ?: continue
-                            val image = art.getChildAt(1) as? ImageView ?: continue
-                            val game = image.tag as? InstalledGame ?: continue
-                            if (game.id.startsWith("classicdosgames:")) image.tag = PendingInstalledArtwork(game)
-                        }
-                        loadVisibleThumbnails()
+            },
+            onSuccess = { games ->
+                if (!isFinishing && !isDestroyed) {
+                    classicProgress.visibility = View.GONE
+                    classicGames = games
+                    classicCards.clear()
+                    showClassicGames()
+                    for (i in 0 until localGames.childCount) {
+                        val card = localGames.getChildAt(i) as? ViewGroup ?: continue
+                        val art = card.getChildAt(0) as? FrameLayout ?: continue
+                        val image = art.getChildAt(1) as? ImageView ?: continue
+                        val game = image.tag as? InstalledGame ?: continue
+                        if (game.id.startsWith("classicdosgames:")) image.tag = PendingInstalledArtwork(game)
                     }
+                    loadVisibleThumbnails()
                 }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed && classicCatalogRequestGate.isCurrent(generation)) {
-                        classicProgress.visibility = View.GONE
-                        classicStatus.text = "Could not load the online game list: " +
-                            (e.message ?: e.javaClass.simpleName) + ". Tap to retry."
-                        classicStatus.setOnClickListener { loadClassicGames() }
-                    }
+            },
+            onFailure = { error ->
+                if (!isFinishing && !isDestroyed) {
+                    classicProgress.visibility = View.GONE
+                    classicStatus.text = "Could not load the online game list: " +
+                        (error.message ?: error.javaClass.simpleName) + ". Tap to retry."
+                    classicStatus.setOnClickListener { loadClassicGames() }
                 }
             }
-        }, "dos4all-classic-catalog").start()
+        )
     }
 
     private fun showClassicGames() {

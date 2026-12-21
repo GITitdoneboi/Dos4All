@@ -138,12 +138,17 @@ internal class ProviderCatalogCardFactory(
                 }
             }
         }
+        compatibilityBadge.tag = "game-compatibility-badge"
         bindCompatibilityBadge(compatibilityBadge, compatibility)
         row.addView(compatibilityBadge, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(6) })
         bindGridRightNavigation(grid, row, row, null)
         return row
+    }
+
+    fun updateCompatibilityBadge(view: TextView, status: GameCompatibility) {
+        bindCompatibilityBadge(view, status)
     }
 
     private fun bindCompatibilityBadge(view: TextView, status: GameCompatibility) {

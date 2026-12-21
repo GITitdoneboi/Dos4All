@@ -147,6 +147,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private val gameCompatibilityPreferences by lazy(LazyThreadSafetyMode.NONE) {
         getSharedPreferences(GAME_COMPATIBILITY_PREFERENCES, MODE_PRIVATE)
     }
+    private val exoCompatibilityBadges = HashMap<String, TextView>()
     private val classicCards = HashMap<String, View>()
     private var classicCardWidth = 0
     private lateinit var classicProgress: ProgressBar
@@ -1067,6 +1068,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     showGameCompatibilityPicker(entry.id, entry.title, onSelected)
                 }
             ) { confirmExoDos(entry, index) }
+            row.findViewWithTag<TextView>("game-compatibility-badge")?.let {
+                exoCompatibilityBadges[entry.id] = it
+            }
             grid.addView(row, GridLayout.LayoutParams(
                 GridLayout.spec(position / columns), GridLayout.spec(position % columns)
             ).apply {
@@ -1102,6 +1106,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 if (!editor.commit()) {
                     showError("Could not save game compatibility result", IOException("Preferences could not be written."))
                     return@setItems
+                }
+                exoCompatibilityBadges[gameId]?.let {
+                    providerCatalogCardFactory.updateCompatibilityBadge(it, selected)
                 }
                 onSelected(selected)
             }

@@ -201,6 +201,14 @@ The old `/hosted/` WebView endpoint, native archive byte-array state, `launchPen
 - The activity retains the progress UI, duplicate-install guard, generation token, cancellation ownership, approval prompts and library refresh.
 - Four JUnit tests cover successful install/cleanup, cancellation after acquisition, retention of cached sources, and cleanup after install failure.
 
+### Provider artwork dispatch extraction
+
+- `ProviderArtworkFetcher` now owns the provider-selection boundary for thumbnail retrieval.
+- Internet Archive screenshot keys and eXoDOS artwork keys are dispatched by their existing prefixes; unprefixed URLs continue to route to RGB Classic Games, preserving the established cache-key format.
+- Both catalogue-thumbnail and installed-game-artwork loading paths use the same fetcher. Bitmap decoding, memory/disk caching, retry timing, installed-artwork persistence, and UI-thread delivery remain in `MainActivity` unchanged.
+- Three JVM tests cover Archive routing, eXoDOS routing, and the unprefixed RGB Classic Games URL convention.
+- This is deliberately a narrow extraction: it does not merge provider network policies or alter their response/cache lifetimes.
+
 ### Provider request lifecycle
 
 - `ProviderRequestGate` owns atomic generation tokens for eXoDOS index loading, Internet Archive search/pagination and the RGB Classic Games catalogue.

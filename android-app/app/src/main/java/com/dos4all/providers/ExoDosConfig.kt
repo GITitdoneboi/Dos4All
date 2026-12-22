@@ -704,10 +704,11 @@ internal object ExoDosConfig {
                 image != null -> {
                     val path = archivePath(image.groupValues[1])
                     if (path != null && path.substringBefore('/').equals(directory, true)) {
-                        runCatching { ExoDosDisc.inspect(zip, path) }.getOrNull()?.let {
-                            disc = it
-                            hasCdDrive = true
-                        }
+                        // Retain archive-contained CD mounts when ISO9660 inspection cannot
+                        // parse the disc layout. DOSBox can still expose the original CUE/BIN.
+                        val inspected = runCatching { ExoDosDisc.inspect(zip, path) }.getOrNull()
+                        disc = inspected ?: ExoDosDisc(path, emptySet(), emptySet(), emptyMap())
+                        hasCdDrive = true
                     }
                 }
                 cdMount != null -> {

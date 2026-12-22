@@ -123,7 +123,13 @@ internal class ProviderCatalogCardFactory(
         artwork.addView(fallback, FrameLayout.LayoutParams(-1, -1))
         artwork.addView(image, FrameLayout.LayoutParams(-1, -1))
         row.addView(artwork, LinearLayout.LayoutParams(-1, dp(120)).apply { bottomMargin = dp(8) })
-        row.addView(makeText(presentation.title, 15f, 0xFFF4F6FA.toInt(), true))
+        row.addView(makeText(presentation.title, 15f, 0xFFF4F6FA.toInt(), true).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER_VERTICAL
+            includeFontPadding = false
+        }, LinearLayout.LayoutParams(-1, dp(42)))
+
         val compatibilityBadge = makeText("", 11f, compatibility.foregroundColor, true).apply {
             gravity = Gravity.CENTER
             setPadding(dp(7), dp(3), dp(7), dp(3))
@@ -133,28 +139,33 @@ internal class ProviderCatalogCardFactory(
         }
         compatibilityBadge.tag = "game-compatibility-badge"
         bindCompatibilityBadge(compatibilityBadge, compatibility)
-        val metadataRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+
+        // Fixed three-column metadata row: the compatibility pill stays on the card's
+        // true horizontal centre, independent of title length, year or file-size width.
+        val metadataRow = FrameLayout(context).apply {
+            minimumHeight = dp(26)
         }
         presentation.dateDetail?.let { date ->
-            metadataRow.addView(makeText(date, 11f, 0xFF9CA8B7.toInt(), false), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        } ?: metadataRow.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        metadataRow.addView(compatibilityBadge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
-
+            metadataRow.addView(makeText(date, 11f, 0xFF9CA8B7.toInt(), false).apply {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            }, FrameLayout.LayoutParams(dp(58), dp(26), Gravity.START or Gravity.CENTER_VERTICAL))
+        }
+        metadataRow.addView(compatibilityBadge, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(24), Gravity.CENTER
+        ))
         presentation.primaryDetail?.let { detail ->
             val color = if (presentation.primaryDetailTone == CatalogCardDetailTone.WARNING) {
                 0xFFFFB4A9.toInt()
             } else 0xFF9CA8B7.toInt()
             metadataRow.addView(makeText(detail, 11f, color, false).apply {
                 maxWidth = dp(76)
-                gravity = Gravity.END
+                gravity = Gravity.CENTER_VERTICAL or Gravity.END
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-            })
+            }, FrameLayout.LayoutParams(dp(76), dp(26), Gravity.END or Gravity.CENTER_VERTICAL))
         }
         if (presentation.dateDetail != null || presentation.primaryDetail != null) {
-            row.addView(metadataRow, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            row.addView(metadataRow, LinearLayout.LayoutParams(-1, dp(26)).apply {
                 topMargin = dp(3)
             })
         }

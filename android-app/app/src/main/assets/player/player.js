@@ -152,11 +152,10 @@ const errorNode = document.getElementById("player-error");
 const titleNode = document.getElementById("game-title");
 const touchFallback = document.getElementById("touch-fallback");
 const directTouch = document.getElementById("direct-touch");
-const controlsButton = document.getElementById("controls-button");
 const pointerButton = document.getElementById("pointer-button");
 const joystickButton = document.getElementById("joystick-button");
-const mouseClickButton = document.getElementById("mouse-click-button");
 let touchMouseButton = 1;
+let mouseMode = "off";
 const database = "dos4all-player";
 const storeName = "game-saves";
 let dosPlayer = null;
@@ -225,6 +224,31 @@ for (const [mode, { label }] of Object.entries(speedModes)) {
   speedSelect.append(new Option(label, mode));
 }
 
+const CYCLE_STEP = 1000;
+const MIN_CYCLES = 1000;
+const MAX_CYCLES = 100000;
+let selectedCycles = null;
+
+// Install only after js-dos is ready. Do not observe or rewrite its live DOM.
+function installCycleControls() {
+  const sidebar = document.querySelector("#player .sidebar");
+  if (!sidebar || sidebar.querySelector("#dos4all-cycle-control")) return;
+  const controls = document.createElement("div");
+  controls.id = "dos4all-cycle-control";
+  controls.innerHTML = '<button type="button" data-cycle="-1" aria-label="Decrease CPU cycles">−</button><output aria-live="polite">CPU</output><button type="button" data-cycle="1" aria-label="Increase CPU cycles">+</button>';
+  controls.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-cycle]");
+    if (!button || !commandInterface) return;
+    const baseline = Number.isFinite(selectedCycles) ? selectedCycles : (originalCycles || 8000);
+    selectedCycles = Math.max(MIN_CYCLES, Math.min(MAX_CYCLES, baseline + Number(button.dataset.cycle) * CYCLE_STEP));
+    sendBackendEvents(["auto_adjust:0", `cycles:${selectedCycles}`]);
+    controls.querySelector("output").textContent = selectedCycles.toLocaleString();
+    if (activeGameId) localStorage.setItem(`dos4all-cpu-cycles:${encodeURIComponent(activeGameId)}`, String(selectedCycles));
+  });
+  const insertionPoint = sidebar.querySelector(".cycles, .settings-button");
+  sidebar.insertBefore(controls, insertionPoint || null);
+  controls.querySelector("output").textContent = Number.isFinite(selectedCycles) ? selectedCycles.toLocaleString() : "CPU";
+}
 function sendBackendEvents(events) {
   if (!commandInterface) return false;
   for (const event of events) {
@@ -251,6 +275,14 @@ async function applySavedSpeed(ci, generation) {
     ? "The previous Max setting is disabled because it can stall games. The game configuration is in use."
     : "";
   speedNotice.hidden = !disabledMax;
+  const savedCycles = Number(localStorage.getItem(`dos4all-cpu-cycles:${encodeURIComponent(activeGameId)}`));
+  selectedCycles = Number.isFinite(savedCycles) && savedCycles >= MIN_CYCLES
+    ? Math.min(MAX_CYCLES, savedCycles)
+    : originalCycles;
+  installCycleControls();
+  if (Number.isFinite(savedCycles) && savedCycles >= MIN_CYCLES) {
+    sendBackendEvents(["auto_adjust:0", `cycles:${selectedCycles}`]);
+  }
   if (mode !== "original") sendBackendEvents(speedEvents(mode, originalCycles));
 }
 
@@ -446,14 +478,15 @@ const gamepadMouse = createGamepadMouse(
   () => commandInterface,
   () => Boolean(commandInterface) && !directTouch.hidden && !paused &&
     document.getElementById("gamepad-menu").hidden,
-  mouseButton
+  mouseButton,
+  { getLeftClickKey: () => mouseMode === "lb" ? 102 : mouseMode === "rb" ? 103 : null }
 );
 
 function physicalInput(deviceId, id, down) {
   const pointer = `gamepad:${deviceId}:${id}`;
-  if (!directTouch.hidden && (id === "key:102" || id === "key:103")) {
+  if (!directTouch.hidden && (id === "key:102" || id === "key:103") &&
+      gamepadMouse.button(deviceId, Number(id.slice(4)), down)) {
     releasePointer(pointer);
-    gamepadMouse.button(deviceId, Number(id.slice(4)), down);
     return;
   }
   if (!down) {
@@ -667,26 +700,53 @@ function refreshGamepadMapping() {
   document.getElementById("pause-settings-button").title = recommended
     ? "Settings: suggested gamepad profile active" : "Game settings";
 }
+function renderMouseMode() {
+  const labels = { off: "Mouse OFF", on: "Mouse ON", lb: "Mouse LB", rb: "Mouse RB" };
+  pointerButton.textContent = labels[mouseMode];
+  pointerButton.setAttribute("aria-pressed", String(mouseMode !== "off"));
+  pointerButton.title = mouseMode === "lb"
+    ? "Controller LB is assigned to left click. Tap to switch the left-click assignment to RB."
+    : mouseMode === "rb"
+      ? "Controller RB is assigned to left click. Tap to turn mouse off."
+      : mouseMode === "on"
+        ? "Mouse is on. Tap to assign left click to controller LB."
+        : "Mouse is off. Tap to enable mouse mode.";
+}
+
 function hideDirectTouch() {
+  gamepadMouse.release();
   gamepadMouse.release();
   touchMouseController?.releaseAll();
   touchMouseController = null;
   directTouch.hidden = true;
-  pointerButton.textContent = "Mouse";
-  mouseClickButton.hidden = true;
+  mouseMode = "off";
+  renderMouseMode();
   syncDosJoystickMode();
 }
 
 function setTouchMouseButton(button) {
   touchMouseController?.setTouchButton(button);
   touchMouseButton = button;
-  const right = button === 1;
-  const label = right ? "Right" : "Left";
-  const opposite = right ? "left" : "right";
-  mouseClickButton.textContent = label + " Button";
-  mouseClickButton.setAttribute("aria-pressed", String(right));
-  mouseClickButton.setAttribute("aria-label",
-    "Touch mouse button: " + label + ". Switch to " + opposite + " button");
+}
+
+async function cycleMouseMode() {
+  if (!dosPlayer || paused) return;
+  if (mouseMode === "off") {
+    await toggleDirectTouch();
+    return;
+  }
+  if (mouseMode === "on") {
+    releaseGamepad();
+    mouseMode = "lb";
+  } else if (mouseMode === "lb") {
+    releaseGamepad();
+    mouseMode = "rb";
+  } else {
+    hideDirectTouch();
+    saveControlMode(null);
+    return;
+  }
+  renderMouseMode();
 }
 
 function saveControlMode(mode) {
@@ -847,7 +907,6 @@ async function stop(keepLoading = false) {
   document.body.classList.remove("settings-only");
   document.getElementById("gamepad-menu").hidden = true;
   touchFallback.hidden = true;
-  controlsButton.textContent = "Controls";
   document.getElementById("pause-menu").hidden = true;
   gameCompatibilityPanel.hidden = true;
   document.getElementById("pause-button").textContent = "Menu";
@@ -863,7 +922,6 @@ function setPaused(value) {
     releaseAllKeys();
     hideDirectTouch();
     touchFallback.hidden = true;
-    controlsButton.textContent = "Controls";
     document.getElementById("gamepad-menu").hidden = true;
   }
   dosPlayer.setPaused(paused);
@@ -907,7 +965,6 @@ async function toggleControls() {
     if (!touchFallback.hidden) {
       releaseAllKeys();
       touchFallback.hidden = true;
-      controlsButton.textContent = "Controls";
       saveControlMode(null);
       updateOverlayVisibility();
       return;
@@ -918,7 +975,6 @@ async function toggleControls() {
     hideDirectTouch();
     renderTouchControls();
     touchFallback.hidden = false;
-    controlsButton.textContent = "Hide controls";
     saveControlMode("keyboard");
     updateOverlayVisibility();
   } catch (error) {
@@ -947,7 +1003,6 @@ async function toggleDirectTouch() {
     }
     releaseAllKeys();
     touchFallback.hidden = true;
-    controlsButton.textContent = "Controls";
     releaseGamepad();
     touchMouseController = createTouchMouseController(
       {
@@ -962,8 +1017,8 @@ async function toggleDirectTouch() {
     );
     setTouchMouseButton(touchMouseButton);
     directTouch.hidden = false;
-    mouseClickButton.hidden = false;
-    pointerButton.textContent = "Hide mouse";
+    mouseMode = "on";
+    renderMouseMode();
     saveControlMode("pointer");
     updateOverlayVisibility();
   } catch (error) {
@@ -1153,8 +1208,8 @@ window.Dos4AllPlayer = {
   toggleDirectTouch() {
     return toggleDirectTouch();
   },
-  toggleMouseClick() {
-    if (touchMouseController && !paused) setTouchMouseButton(touchMouseButton === 0 ? 1 : 0);
+  cycleMouseMode() {
+    return cycleMouseMode();
   },
   toggleDosJoystick() {
     toggleDosJoystick();

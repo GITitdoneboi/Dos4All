@@ -11,7 +11,7 @@ const { createGamepadMouse, createMouseButtons } =
 
 function harness() {
   const events = [];
-  let enabled = true, time = 0, next = 0;
+  let enabled = true, time = 0, next = 0, leftClickKey = 102;
   const frames = new Map();
   const ci = {
     sendMouseRelativeMotion: (x, y) => events.push(["move", x, y]),
@@ -21,11 +21,13 @@ function harness() {
   const mouse = createGamepadMouse(() => ci, () => enabled, button, {
     now: () => time,
     requestFrame: fn => { frames.set(++next, fn); return next; },
-    cancelFrame: id => frames.delete(id)
+    cancelFrame: id => frames.delete(id),
+    getLeftClickKey: () => leftClickKey
   });
   return {
     mouse, events, button, frames,
     disable() { enabled = false; },
+    assignLeftClick(keyCode) { leftClickKey = keyCode; },
     step(ms = 20) {
       time += ms;
       const callbacks = [...frames.values()];
@@ -54,20 +56,24 @@ test("either stick moves continuously with a radial dead zone and bounded diagon
   assert.equal(h.frames.size, 0);
 });
 
-test("shoulders hold left/right buttons for dragging and disconnect releases only that controller", () => {
+test("left click can be reassigned from LB to RB and disconnect releases only that controller", () => {
   const h = harness();
-  h.mouse.button(1, 102, true);
-  h.mouse.button(1, 102, true);
+  assert.equal(h.mouse.button(1, 102, true), true);
+  assert.equal(h.mouse.button(1, 103, true), false);
   h.mouse.button(2, 102, true);
-  h.mouse.button(1, 103, true);
-  h.mouse.axes(1, 1, 0, 0, 0);
-  h.step();
   h.mouse.release(1);
+  assert.deepEqual(h.events.filter(e => e[0] === "button"), [["button", 0, true]]);
+  h.mouse.release(2);
   assert.deepEqual(h.events.filter(e => e[0] === "button"),
-    [["button", 0, true], ["button", 1, true], ["button", 1, false]]);
-  h.mouse.button(2, 102, false);
-  assert.deepEqual(h.events.at(-1), ["button", 0, false]);
-  h.mouse.release();
+    [["button", 0, true], ["button", 0, false]]);
+
+  h.assignLeftClick(103);
+  h.mouse.button(1, 103, true);
+  h.mouse.button(2, 103, true);
+  h.mouse.release(1);
+  h.mouse.release(2);
+  assert.deepEqual(h.events.filter(e => e[0] === "button"),
+    [["button", 0, true], ["button", 0, false], ["button", 0, true], ["button", 0, false]]);
   assert.equal(h.frames.size, 0);
 });
 
@@ -81,13 +87,13 @@ test("touch and stick clicks share ownership without prematurely releasing a dra
   assert.deepEqual(h.events.at(-1), ["button", 0, false]);
 });
 
-test("mode suspension cancels motion and held buttons, without replaying on resume", () => {
+test("mode suspension cancels motion and the assigned left button without replaying on resume", () => {
   const h = harness();
-  h.mouse.button(1, 103, true);
+  h.mouse.button(1, 102, true);
   h.mouse.axes(1, 1, 0, 0, 0);
   h.disable();
   h.step();
-  assert.deepEqual(h.events, [["button", 1, true], ["button", 1, false]]);
+  assert.deepEqual(h.events, [["button", 0, true], ["button", 0, false]]);
   assert.equal(h.frames.size, 0);
   h.mouse.axes(1, 1, 0, 0, 0);
   assert.equal(h.frames.size, 0);
@@ -104,11 +110,11 @@ const gamepadSource = await readFile(
 );
 const { axisDirections } = await import(`data:text/javascript;base64,${Buffer.from(gamepadSource).toString("base64")}`);
 
-test("Mouse mode reserves both sticks and shoulders, then restores saved keyboard mappings", () => {
+test("Mouse mode reserves sticks and only the selected click shoulder, then restores normal mappings", () => {
   const events = [];
   const context = {
     directTouch: { hidden: false }, commandInterface: {}, paused: false,
-    gamepadJoystickEnabled: false,
+    gamepadJoystickEnabled: false, mouseMode: "lb",
     dosJoystick: {
       setAxes: (x, y) => events.push(["joystickAxes", x, y]),
       setButton: (index, down) => events.push(["joystickButton", index, down])
@@ -116,7 +122,12 @@ test("Mouse mode reserves both sticks and shoulders, then restores saved keyboar
     document: { getElementById: () => ({ hidden: true }) },
     gamepadMapping: { "key:102": 81, "key:103": 69, "axis:lx+": 262, "axis:rx+": 68, "axis:hx+": 10 },
     gamepadMouse: {
-      button: (...args) => events.push(["mouseButton", ...args]),
+      button: (...args) => {
+        const [deviceId, keyCode, down] = args;
+        if (keyCode !== (context.mouseMode === "lb" ? 102 : context.mouseMode === "rb" ? 103 : null)) return false;
+        events.push(["mouseButton", deviceId, keyCode, down]);
+        return true;
+      },
       axes: (...args) => events.push(["mouseAxes", ...args])
     },
     releasePointer: id => events.push(["release", id]),
@@ -127,12 +138,22 @@ test("Mouse mode reserves both sticks and shoulders, then restores saved keyboar
   vm.createContext(context);
   vm.runInContext(`${physicalInput}\nglobalThis.bridge = {${button}${axes}};`, context);
   context.physicalInput(7, "key:102", true);
+  context.physicalInput(7, "key:103", true);
   context.physicalInput(7, "key:103", false);
   context.bridge.gamepadAxes(7, 1, 0, 1, 0, 1, 0, 0, 0);
   assert.deepEqual(events.filter(e => e[0] === "mouseButton"),
-    [["mouseButton", 7, 102, true], ["mouseButton", 7, 103, false]]);
-  assert.deepEqual(events.filter(e => e[0] === "key").map(e => e[2]), [10]);
+    [["mouseButton", 7, 102, true]]);
+  assert.deepEqual(events.filter(e => e[0] === "key").map(e => e[2]), [69, 10]);
   assert.equal(events.filter(e => e[0] === "mouseAxes").length, 1);
+  events.length = 0;
+  context.mouseMode = "rb";
+  context.physicalInput(7, "key:102", true);
+  context.physicalInput(7, "key:102", false);
+  context.physicalInput(7, "key:103", true);
+  assert.deepEqual(events.filter(e => e[0] === "mouseButton"),
+    [["mouseButton", 7, 103, true]]);
+  assert.deepEqual(events.filter(e => e[0] === "key").map(e => e[2]), [81]);
+
   events.length = 0;
   context.directTouch.hidden = true;
   context.physicalInput(7, "key:102", true);

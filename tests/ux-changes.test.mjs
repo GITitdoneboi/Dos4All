@@ -12,13 +12,18 @@ test("catalogue exposes a floating top control after scrolling", async () => {
   assert.match(activity, /topButton\.visibility = if \(y > dp\(300\)\) View\.VISIBLE else View\.GONE/);
 });
 
-test("player labels and sends the selected touch mouse button", async () => {
+test("mouse toolbar cycles ON and assigns left click to LB or RB before OFF", async () => {
   const html = await source("android-app/app/src/main/assets/player/player.html");
   const js = await source("android-app/app/src/main/assets/player/player.js");
-  assert.match(html, />Mouse<\/button>/);
-  assert.match(html, /aria-label="Touch mouse button: Right[^>]*>Right Button<\/button>/);
-  assert.match(js, /let touchMouseButton = 1/);
-  assert.match(js, /mouseClickButton\.textContent = label \+ " Button"/);
+  const mouse = await source("android-app/app/src/main/assets/player/gamepad-mouse.js");
+  assert.match(html, /id="pointer-button"[^>]*cycleMouseMode\(\)">Mouse OFF<\/button>/);
+  assert.doesNotMatch(html, /id="controls-button"|mouse-click-button|mouse-left-button|mouse-right-button/);
+  assert.match(js, /off: "Mouse OFF", on: "Mouse ON", lb: "Mouse LB", rb: "Mouse RB"/);
+  assert.match(js, /mouseMode === "lb" \? 102 : mouseMode === "rb" \? 103 : null/);
+  assert.match(js, /mouseMode = "lb"/);
+  assert.match(js, /mouseMode = "rb"/);
+  assert.match(mouse, /keyCode !== getLeftClickKey\(\)/);
+  assert.match(js, /gamepadMouse\.button\(deviceId, Number\(id\.slice\(4\)\), down\)/);
   assert.match(js, /touchMouseController\?\.setTouchButton\(button\)/);
 });
 

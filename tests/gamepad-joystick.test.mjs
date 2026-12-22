@@ -71,8 +71,8 @@ test("toolbar button is adjacent to Mouse and the worker reaches DOSBox joystick
   );
   const toolbar = html.slice(html.indexOf('<header id="player-toolbar">'), html.indexOf("</header>"));
   assert.ok(toolbar.indexOf('id="pointer-button"') < toolbar.indexOf('id="joystick-button"'));
-  assert.match(toolbar, /id="pointer-button"[^>]*>Mouse<\/button>/);
-  assert.match(toolbar, /id="mouse-click-button"[^>]*>Right Button<\/button>/);
+  assert.match(toolbar, /id="pointer-button"[^>]*cycleMouseMode\(\)">Mouse OFF<\/button>/);
+  assert.doesNotMatch(toolbar, /mouse-click-button|mouse-left-button|mouse-right-button/);
   assert.match(toolbar, /id="joystick-button"[^>]*aria-pressed="false"/);
 
   const player = await readFile(

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.1.0-rc.1 (pre-release)
+
+- Add selectable Original, Classic DOS Blue and Amber CRT launcher themes,
+  a home-screen Theme shortcut, and System UI, Android Monospace and Spleen
+  8x16 DOS bitmap font choices.
+- Refine Local Installs with a compact search/action toolbar, a horizontal
+  selected-game strip, larger artwork cards and artwork extraction from
+  supported imported bundles.
+- Standardise provider card titles to two lines with ellipsis and centre the
+  compatibility badge independently of year and file-size metadata.
+- Add a guided MT-32/CM-32L setup that selects the Control ROM and then
+  automatically prompts for the matching PCM ROM, validating the pair.
+- Add native DOS joystick mode, per-game controller mapping improvements and
+  configurable LB/RB left-click assignment in pointer mode.
+- Improve eXoDOS catalogue metadata, artwork loading, configuration
+  compatibility reporting, search controls and in-game compatibility editing.
+- Improve provider launch readiness, stale-request handling, artwork routing
+  and catalogue rendering.
+
 ## 1.0.0
 
 - Ship the first Dos4All Android release: one library for supported online

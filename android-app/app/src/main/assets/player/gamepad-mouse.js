@@ -23,6 +23,7 @@ export function createGamepadMouse(getInterface, isEnabled, mouseButton, options
   const requestFrame = options.requestFrame ?? requestAnimationFrame;
   const cancelFrame = options.cancelFrame ?? cancelAnimationFrame;
   const now = options.now ?? (() => performance.now());
+  const getLeftClickKey = options.getLeftClickKey ?? (() => 102);
   const devices = new Map();
   let frame = null;
   let previous = 0;
@@ -30,7 +31,7 @@ export function createGamepadMouse(getInterface, isEnabled, mouseButton, options
   function release(deviceId = null) {
     for (const [id] of devices) {
       if (deviceId !== null && id !== deviceId) continue;
-      for (const button of [0, 1]) mouseButton(`stick:${id}`, button, false);
+      for (const keyCode of [102, 103]) mouseButton(`stick:${id}:${keyCode}`, 0, false);
       devices.delete(id);
     }
     if (devices.size === 0 && frame !== null) {
@@ -78,9 +79,10 @@ export function createGamepadMouse(getInterface, isEnabled, mouseButton, options
     },
     button(id, keyCode, down) {
       if (keyCode !== 102 && keyCode !== 103) return false;
+      if (keyCode !== getLeftClickKey()) return false;
       if (isEnabled()) {
         device(id);
-        mouseButton(`stick:${id}`, keyCode === 102 ? 0 : 1, down);
+        mouseButton(`stick:${id}:${keyCode}`, 0, down);
       } else {
         release(id);
       }

@@ -553,3 +553,11 @@ button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel 
   #game-title { flex-basis: calc(100% - 110px); }
   #player-toolbar button { flex: 1; padding-inline: 8px; }
 }
+
+/* Replace the Turbo and Expand actions without changing js-dos DOM. */
+#player .sidebar .fullscreen-button, #player .sidebar .turbo { display:none !important; }
+#player .sidebar #dos4all-cycle-control { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; width:100%; padding:4px 2px; color:#f4f6fa; }
+#player .sidebar #dos4all-cycle-control button { width:44px; min-height:38px; padding:2px; font-size:22px; line-height:1; }
+#player .sidebar #dos4all-cycle-control output { max-width:100%; font:10px/1.2 'Lucida Console',monospace; text-align:center; overflow-wrap:anywhere; }
+
+#player-toolbar #pointer-button[aria-pressed="true"] { background:#75d6c1; border-color:#75d6c1; color:#0b1718; }

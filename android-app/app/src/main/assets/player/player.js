@@ -305,9 +305,9 @@ const compatibilityLabels = Object.freeze({
 });
 
 function refreshGameCompatibility() {
-  const isExoDos = typeof activeGameId === "string" && activeGameId.startsWith("exodos:");
-  gameCompatibilityPanel.hidden = !isExoDos;
-  if (!isExoDos) return;
+  const hasActiveGame = typeof activeGameId === "string" && activeGameId.length > 0;
+  gameCompatibilityPanel.hidden = !hasActiveGame;
+  if (!hasActiveGame) return;
   try {
     const storedValue = window.Dos4All?.getGameCompatibility?.(activeGameId) || "unknown";
     const value = Object.prototype.hasOwnProperty.call(compatibilityLabels, storedValue) ? storedValue : "unknown";
@@ -315,15 +315,15 @@ function refreshGameCompatibility() {
     gameCompatibilitySelect.value = value;
     gameCompatibilitySelect.disabled = false;
   } catch (error) {
-    gameCompatibilityStatus.textContent = "Could not read result";
+    gameCompatibilityStatus.textContent = "Could not read status";
     gameCompatibilitySelect.value = "unknown";
     gameCompatibilitySelect.disabled = true;
-    console.error("Dos4All compatibility result read failed", error);
+    console.error("Dos4All compatibility status read failed", error);
   }
 }
 
 function setGameCompatibility(value) {
-  if (!paused || !activeGameId?.startsWith("exodos:")) {
+  if (!paused || typeof activeGameId !== "string" || activeGameId.length === 0) {
     refreshGameCompatibility();
     return;
   }
@@ -340,12 +340,12 @@ function setGameCompatibility(value) {
   } catch (error) {
     gameCompatibilitySelect.disabled = false;
     refreshGameCompatibility();
-    console.error("Dos4All compatibility result save failed", error);
+    console.error("Dos4All compatibility status save failed", error);
   }
 }
 
 function updateGameCompatibility(value) {
-  if (!activeGameId?.startsWith("exodos:")) return;
+  if (typeof activeGameId !== "string" || activeGameId.length === 0) return;
   const normalized = Object.prototype.hasOwnProperty.call(compatibilityLabels, value) ? value : "unknown";
   gameCompatibilityStatus.textContent = compatibilityLabels[normalized];
   gameCompatibilitySelect.value = normalized;

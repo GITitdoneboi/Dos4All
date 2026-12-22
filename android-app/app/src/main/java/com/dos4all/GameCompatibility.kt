@@ -7,7 +7,7 @@ internal enum class GameCompatibility(
     val foregroundColor: Int,
     val backgroundColor: Int
 ) {
-    UNKNOWN("Unknown", "Unknown - Set result", null, 0xFFE0E6ED.toInt(), 0xFF35404D.toInt()),
+    UNKNOWN("Unknown", "Unknown - Set status", null, 0xFFE0E6ED.toInt(), 0xFF35404D.toInt()),
     WORKING("Working", "Working", "working", 0xFF75D6C1.toInt(), 0xFF173D35.toInt()),
     NOT_WORKING("Not working", "Not working", "not-working", 0xFFFF8A80.toInt(), 0xFF4A2929.toInt());
 

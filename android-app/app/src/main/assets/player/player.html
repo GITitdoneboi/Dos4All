@@ -63,13 +63,13 @@
           <button id="library-button" type="button" disabled onclick="window.Dos4AllPlayer.saveToLibrary()">Save to library</button>
           <button id="pause-settings-button" type="button" aria-label="Gamepad and MIDI sound settings" onclick="window.Dos4AllPlayer.openSettings()">Settings</button>
         </div>
-        <section id="game-compatibility" aria-label="Game compatibility result" hidden>
+        <section id="game-compatibility" aria-label="Game compatibility status" hidden>
           <div>
-            <p class="eyebrow">TEST RESULT</p>
+            <p class="eyebrow">COMPATIBILITY</p>
             <strong id="game-compatibility-status">Unknown</strong>
           </div>
-          <label id="game-compatibility-picker-label" for="game-compatibility-select">Set result
-            <select id="game-compatibility-select" aria-label="Set eXoDOS compatibility result"
+          <label id="game-compatibility-picker-label" for="game-compatibility-select">Set status
+            <select id="game-compatibility-select" aria-label="Set game compatibility status"
               onchange="window.Dos4AllPlayer.setGameCompatibility(this.value)">
               <option value="unknown">Unknown</option>
               <option value="working">Working</option>

@@ -561,3 +561,163 @@ button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel 
 #player .sidebar #dos4all-cycle-control output { max-width:100%; font:10px/1.2 'Lucida Console',monospace; text-align:center; overflow-wrap:anywhere; }
 
 #player-toolbar #pointer-button[aria-pressed="true"] { background:#75d6c1; border-color:#75d6c1; color:#0b1718; }
+
+/* DOS4ALL running-game overlay theme ------------------------------------- */
+:root {
+  --dos-navy: #07112d;
+  --dos-panel: #08152e;
+  --dos-panel-raised: #142b55;
+  --dos-blue: #4c83ff;
+  --dos-blue-bright: #6aa0ff;
+  --dos-cyan: #10dde8;
+  --dos-gold: #ffd21f;
+  --dos-text: #f4f6ff;
+  --dos-muted: #a8bedb;
+  --dos-danger: #ff8997;
+}
+
+html, body { background: var(--dos-navy); color: var(--dos-text); }
+#player-toolbar {
+  background: var(--dos-panel);
+  border-bottom: 2px solid var(--dos-gold);
+  box-shadow: 0 2px 0 rgb(76 131 255 / 42%);
+}
+#game-title { color: var(--dos-text); }
+
+#pause-menu, #gamepad-menu {
+  background: rgb(2 7 21 / 84%);
+  backdrop-filter: blur(2px);
+}
+#pause-panel, #gamepad-panel {
+  border: 2px solid var(--dos-blue);
+  border-radius: 2px;
+  outline: 1px solid rgb(16 221 232 / 24%);
+  background: var(--dos-panel);
+  color: var(--dos-text);
+  box-shadow: 0 0 0 3px rgb(76 131 255 / 12%), 0 22px 56px rgb(0 0 0 / 62%);
+}
+#pause-panel h1, #gamepad-title { color: var(--dos-text); }
+#pause-panel p, #gamepad-description, #gamepad-evidence { color: var(--dos-muted); }
+.eyebrow { color: var(--dos-cyan) !important; }
+
+#player-toolbar button,
+#gamepad-actions button,
+#pause-panel button {
+  border: 1px solid var(--dos-blue);
+  border-radius: 2px;
+  background: var(--dos-panel-raised);
+  color: var(--dos-text);
+  box-shadow: inset 0 1px rgb(255 255 255 / 6%), 0 2px 0 #030918;
+  transition: border-color 100ms ease, background-color 100ms ease, transform 100ms ease;
+}
+#player-toolbar button:hover,
+#gamepad-actions button:hover,
+#pause-panel button:hover {
+  border-color: var(--dos-gold);
+  background: #193769;
+}
+#player-toolbar #pause-button,
+#pause-panel .primary {
+  background: var(--dos-gold);
+  border-color: var(--dos-gold);
+  color: #171300;
+  box-shadow: inset 0 1px rgb(255 255 255 / 40%), 0 2px 0 #725600;
+}
+#player-toolbar #pause-button:hover,
+#pause-panel .primary:hover { background: #ffe16a; }
+#player-toolbar #joystick-button[aria-pressed="true"],
+#player-toolbar #pointer-button[aria-pressed="true"] {
+  background: var(--dos-gold);
+  border-color: var(--dos-gold);
+  color: #171300;
+}
+#pause-panel button:disabled,
+#gamepad-actions button:disabled {
+  background: #111e3a;
+  border-color: #31496f;
+  color: #8092b1;
+  box-shadow: none;
+}
+#favorite-button[aria-pressed="true"] {
+  background: #302708;
+  border-color: var(--dos-gold);
+  color: var(--dos-gold);
+}
+#pause-panel #close-game-button {
+  background: #24152b;
+  border-color: var(--dos-danger);
+  color: #ffc0c7;
+}
+
+#game-compatibility {
+  background: #07152f;
+  border: 1px solid var(--dos-blue);
+  border-left: 3px solid var(--dos-cyan);
+  border-radius: 2px;
+  box-shadow: inset 0 1px rgb(255 255 255 / 3%);
+}
+#game-compatibility .eyebrow { color: var(--dos-cyan) !important; }
+#game-compatibility strong { color: var(--dos-gold); }
+#game-compatibility-picker-label, #speed-label { color: var(--dos-muted); }
+#speed-select, #game-compatibility-select, #gamepad-mappings select {
+  border: 1px solid var(--dos-blue);
+  border-radius: 2px;
+  background: #061027;
+  color: var(--dos-text);
+  color-scheme: dark;
+}
+#gamepad-mappings label { border-bottom-color: rgb(76 131 255 / 52%); }
+
+#speed-notice:not([hidden]), #touch-fallback {
+  border: 1px solid var(--dos-blue);
+  border-radius: 2px;
+  background: var(--dos-panel);
+  color: var(--dos-text);
+}
+#speed-notice:not([hidden]) { box-shadow: 0 4px 20px rgb(0 0 0 / 45%); }
+#speed-notice button { border: 1px solid var(--dos-gold); background: var(--dos-panel-raised); color: var(--dos-gold); }
+#dos4all-tap-shortcuts, #dos4all-tap-right {
+  border: 1px solid var(--dos-blue);
+  border-radius: 2px;
+  background: rgb(7 17 45 / 96%);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 42%);
+}
+#dos4all-tap-shortcuts .touch-key, #dos4all-tap-right .touch-key, .touch-key {
+  border: 1px solid rgb(76 131 255 / 78%);
+  border-radius: 2px;
+  background: rgb(20 43 85 / 94%);
+  color: var(--dos-text);
+}
+#dos4all-tap-shortcuts .touch-key:active,
+#dos4all-tap-right .touch-key:active,
+.touch-key:active {
+  border-color: var(--dos-gold);
+  background: #244b83;
+}
+#loading-panel {
+  border: 2px solid var(--dos-blue);
+  border-radius: 2px;
+  background: var(--dos-panel);
+  box-shadow: 0 0 0 3px rgb(76 131 255 / 12%), 0 18px 50px rgb(0 0 0 / 58%);
+}
+#loading-phase, #loading-bar { color: var(--dos-cyan); accent-color: var(--dos-gold); }
+button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel :focus {
+  outline: 2px solid var(--dos-gold);
+  outline-offset: 2px;
+}
+/* Keep the player panels on the same deep-navy base as the launcher. */
+#player-toolbar { background-color: #08152e !important; }
+#pause-menu, #gamepad-menu { background-color: rgb(2 7 21 / 92%) !important; }
+#pause-panel, #gamepad-panel { background-color: #08152e !important; }
+#player-toolbar button, #gamepad-actions button, #pause-panel button:not(.primary) {
+  background-color: #142b55 !important;
+}
+#player-toolbar #pause-button, #pause-panel .primary {
+  background-color: #ffd21f !important;
+}
+#pause-panel button:disabled, #gamepad-actions button:disabled {
+  background-color: #111e3a !important;
+}
+#speed-select, #game-compatibility-select, #gamepad-mappings select {
+  background-color: #061027 !important;
+}

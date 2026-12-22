@@ -184,7 +184,7 @@ internal class ProviderCatalogCardFactory(
             GameCompatibility.NOT_WORKING -> "Not working"
         }
         view.setTextColor(status.foregroundColor)
-        view.contentDescription = "Game compatibility: ${status.label}. Select to change the test result."
+        view.contentDescription = "Game compatibility: ${status.label}. Select to change the compatibility status."
         view.background = GradientDrawable().apply {
             cornerRadius = dp(5).toFloat()
             setColor(status.backgroundColor)

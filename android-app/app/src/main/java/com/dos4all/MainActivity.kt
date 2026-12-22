@@ -114,7 +114,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         SIZE("Size"),
         YEAR("Year")
     }
-    private var dosCatalogueSort = DosCatalogueSort.NAME
+    private var dosCatalogueSort = DosCatalogueSort.RANDOM
+    private enum class DosCatalogueFilter(val label: String) { ALL("All games"), WORKING("Working"), NOT_WORKING("Not working"), UNKNOWN("Unknown status"), FAVOURITES("Favourites") }
+    private var dosCatalogueFilter = DosCatalogueFilter.ALL
+    private var dosCatalogueMinimumYear: Int? = null
+    private var dosCatalogueMaximumYear: Int? = null
+    private var dosCatalogueGenre: String? = null
+    private var exoGenreById: Map<String, String> = emptyMap()
+    private var exoGenreIndexLoaded = false
+    private var exoGenreIndexLoading = false
     private var dosLauncherDialogOpen = false
     private val dosRandomOrderIds = mutableMapOf<String, List<String>>()
     private var dosAllGameIds: List<String> = emptyList()
@@ -303,6 +311,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     launcherThemePreferences.edit().putString("font", LauncherFont.DOS_BITMAP.name).apply()
                 }
                 rebuildLauncherHome()
+                if (playerReady) applyPlayerOverlayTheme()
                 dialog.dismiss()
             }
             .setNegativeButton("Close", null)
@@ -363,7 +372,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .setMessage(
                 "Select a game from the catalogue to view its artwork and details. " +
                 "Use Play, Install, Details, and Compatibility for the selected game, and Search to find a title. " +
-                "Controller: D-pad browse; A Play; B Search; X Sort; Y Favourite; L1/R1 switch list and grid; " +
+                "Controller: D-pad browse; A Play; B Search; X Sort/Filter; Y Favourite; L1/R1 switch list and grid; " +
                 "Select opens Catalogue and Start opens Settings. " +
                 "The command bar and footer are also touch controls."
             )
@@ -372,28 +381,226 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun showDosSortPicker() {
-        val options = arrayOf(
-            "Random",
-            "Name (A-Z)",
-            "Size (Largest first)",
-            "Year (Newest first)"
-        )
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Sort Catalogue")
-            .setSingleChoiceItems(options, dosCatalogueSort.ordinal) { dialog, which ->
-                dosCatalogueSort = DosCatalogueSort.entries[which]
-                if (dosCatalogueSort == DosCatalogueSort.RANDOM) dosRandomOrderIds.remove(dosCatalogSource)
-                refreshLibrary()
-                Toast.makeText(this, "Sort: " + options[which], Toast.LENGTH_SHORT).show()
-                dialog.dismiss()
+        AlertDialog.Builder(this)
+            .setTitle("Sort & Filter Catalogue")
+            .setItems(arrayOf("Sort by: " + dosCatalogueSort.label, "Filter games" +
+                filterSummary())) { _, action ->
+                if (action == 0) {
+                    val options = arrayOf("Random", "Name (A-Z)", "Size (Largest first)", "Year (Newest first)")
+                    AlertDialog.Builder(this)
+                        .setTitle("Sort games")
+                        .setSingleChoiceItems(options, dosCatalogueSort.ordinal) { dialog, which ->
+                            dosCatalogueSort = DosCatalogueSort.entries[which]
+                            if (dosCatalogueSort == DosCatalogueSort.RANDOM) dosRandomOrderIds.remove(dosCatalogSource)
+                            refreshLibrary()
+                            dialog.dismiss()
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                } else {
+                    showDosFilterPicker()
+                }
             }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun filterSummary(): String {
+        val parts = mutableListOf<String>()
+        if (dosCatalogueFilter != DosCatalogueFilter.ALL) parts += dosCatalogueFilter.label
+        dosCatalogueGenre?.let { parts += it }
+        if (dosCatalogueMinimumYear != null || dosCatalogueMaximumYear != null) {
+            parts += (dosCatalogueMinimumYear?.toString() ?: "Any") + "-" +
+                (dosCatalogueMaximumYear?.toString() ?: "Any")
+        }
+        return if (parts.isEmpty()) "(All games)" else "(" + parts.joinToString(", ") + ")"
+    }
+
+    private fun showDosFilterPicker() {
+        if (dosCatalogSource == "EXODOS" && !exoGenreIndexLoaded) {
+            if (exoGenreIndexLoading) {
+                Toast.makeText(this, "Genre metadata is still loading.", Toast.LENGTH_SHORT).show()
+                return
+            }
+            exoGenreIndexLoading = true
+            val progress = android.app.ProgressDialog.show(
+                this, "Loading genres", "Reading eXoDOS game metadata...", true, false
+            )
+            artworkExecutor.execute {
+                var loaded: Map<String, String> = emptyMap()
+                var failure: String? = null
+                try {
+                    val entries = exoIndex?.entries.orEmpty()
+                    loaded = buildMap {
+                        entries.forEach { entry ->
+                            exoProvider.fetchDetails(entry)?.genre
+                                ?.trim()?.takeIf { it.isNotEmpty() }
+                                ?.let { put(entry.id, it) }
+                        }
+                    }
+                } catch (error: Exception) {
+                    failure = error.message ?: "Could not load eXoDOS genre metadata."
+                }
+                runOnUiThread {
+                    exoGenreIndexLoading = false
+                    if (isFinishing || isDestroyed) {
+                        progress.dismiss()
+                        return@runOnUiThread
+                    }
+                    progress.dismiss()
+                    if (failure == null) {
+                        exoGenreById = loaded
+                        exoGenreIndexLoaded = true
+                        showDosFilterPicker()
+                    } else {
+                        Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
+                        showDosFilterPicker(showGenreUnavailable = true)
+                    }
+                }
+            }
+            return
+        }
+        showDosFilterPicker(showGenreUnavailable = false)
+    }
+
+    private fun showDosFilterPicker(showGenreUnavailable: Boolean) {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(4))
+        }
+        fun addLabel(value: String) {
+            content.addView(TextView(this).apply {
+                text = value
+                textSize = 13f
+                setTextColor(launcherPalette().muted)
+                typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+                setPadding(0, dp(7), 0, dp(4))
+            })
+        }
+        fun makeSpinner(values: List<String>, selected: Int, enabled: Boolean = true): android.widget.Spinner {
+            return android.widget.Spinner(this).apply {
+                adapter = android.widget.ArrayAdapter(
+                    this@MainActivity, android.R.layout.simple_spinner_dropdown_item, values
+                )
+                setSelection(selected.coerceIn(0, values.lastIndex))
+                isEnabled = enabled
+            }
+        }
+
+        addLabel("GENRE")
+        val genres = (listOf("Any genre") +
+            DosGenreTags.options(exoGenreById.values))
+        val genreSelection = dosCatalogueGenre?.let { value -> genres.indexOfFirst { it.equals(value, true) } }
+            ?.takeIf { it >= 0 } ?: 0
+        val genreSpinner = makeSpinner(
+            if (dosCatalogSource == "EXODOS" && !showGenreUnavailable) genres
+            else listOf(if (dosCatalogSource == "EXODOS") "Genre data unavailable" else "Genre filter: eXoDOS only"),
+            genreSelection,
+            dosCatalogSource == "EXODOS" && !showGenreUnavailable && genres.size > 1
+        )
+        content.addView(genreSpinner, LinearLayout.LayoutParams(-1, dp(44)))
+
+        addLabel("YEAR RANGE")
+        val years = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun yearInput(hintText: String, value: Int?): EditText = EditText(this).apply {
+            hint = hintText
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            textSize = 15f
+            setTextColor(launcherPalette().text)
+            setHintTextColor(launcherPalette().muted)
+            background = retroSurface(launcherPalette().field, launcherPalette().border, 0)
+            setPadding(dp(10), 0, dp(10), 0)
+            value?.let { setText(it.toString()) }
+        }
+        val minimumYear = yearInput("From", dosCatalogueMinimumYear)
+        val maximumYear = yearInput("To", dosCatalogueMaximumYear)
+        years.addView(minimumYear, LinearLayout.LayoutParams(0, dp(44), 1f))
+        years.addView(View(this), LinearLayout.LayoutParams(dp(10), 1))
+        years.addView(maximumYear, LinearLayout.LayoutParams(0, dp(44), 1f))
+        content.addView(years)
+
+        addLabel("COMPATIBILITY")
+        val compatibilityOptions = listOf("All statuses", "Working", "Not working", "Unknown", "Favourites")
+        val compatibilitySpinner = makeSpinner(compatibilityOptions, dosCatalogueFilter.ordinal)
+        content.addView(compatibilitySpinner, LinearLayout.LayoutParams(-1, dp(44)))
+
+        val scroll = ScrollView(this).apply { addView(content) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Filter Catalogue")
+            .setView(scroll)
+            .setPositiveButton("Apply", null)
+            .setNeutralButton("Clear", null)
             .setNegativeButton("Cancel", null)
             .create()
-        dosLauncherDialogOpen = true
-        dialog.setOnDismissListener { dosLauncherDialogOpen = false }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val minimum = minimumYear.text.toString().trim().toIntOrNull()
+                val maximum = maximumYear.text.toString().trim().toIntOrNull()
+                if (minimumYear.text.isNotBlank() && minimum == null) {
+                    minimumYear.error = "Enter a valid year"
+                    return@setOnClickListener
+                }
+                if (maximumYear.text.isNotBlank() && maximum == null) {
+                    maximumYear.error = "Enter a valid year"
+                    return@setOnClickListener
+                }
+                if (minimum != null && maximum != null && minimum > maximum) {
+                    maximumYear.error = "Must be on or after the start year"
+                    return@setOnClickListener
+                }
+                dosCatalogueMinimumYear = minimum
+                dosCatalogueMaximumYear = maximum
+                dosCatalogueFilter = DosCatalogueFilter.entries[compatibilitySpinner.selectedItemPosition]
+                dosCatalogueGenre = if (dosCatalogSource == "EXODOS" &&
+                    !showGenreUnavailable && genreSpinner.isEnabled &&
+                    genreSpinner.selectedItemPosition > 0) {
+                    genreSpinner.selectedItem.toString()
+                } else null
+                refreshLibrary()
+                dialog.dismiss()
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                dosCatalogueFilter = DosCatalogueFilter.ALL
+                dosCatalogueMinimumYear = null
+                dosCatalogueMaximumYear = null
+                dosCatalogueGenre = null
+                refreshLibrary()
+                dialog.dismiss()
+            }
+        }
         dialog.show()
     }
 
+    private fun matchesDosCatalogueFilter(
+        gameId: String,
+        favoriteIds: Set<String>,
+        year: Int?,
+        genre: String? = null
+    ): Boolean {
+        val compatibilityMatches = when (dosCatalogueFilter) {
+            DosCatalogueFilter.ALL -> true
+            DosCatalogueFilter.FAVOURITES -> gameId in favoriteIds
+            DosCatalogueFilter.WORKING -> GameCompatibility.fromStorage(
+                gameCompatibilityPreferences.getString(gameCompatibilityPreferenceKey(gameId), null)
+            ) == GameCompatibility.WORKING
+            DosCatalogueFilter.NOT_WORKING -> GameCompatibility.fromStorage(
+                gameCompatibilityPreferences.getString(gameCompatibilityPreferenceKey(gameId), null)
+            ) == GameCompatibility.NOT_WORKING
+            DosCatalogueFilter.UNKNOWN -> GameCompatibility.fromStorage(
+                gameCompatibilityPreferences.getString(gameCompatibilityPreferenceKey(gameId), null)
+            ) == GameCompatibility.UNKNOWN
+        }
+        if (!compatibilityMatches) return false
+        if (dosCatalogueMinimumYear != null || dosCatalogueMaximumYear != null) {
+            if (year == null) return false
+            if (dosCatalogueMinimumYear != null && year < dosCatalogueMinimumYear!!) return false
+            if (dosCatalogueMaximumYear != null && year > dosCatalogueMaximumYear!!) return false
+        }
+        if (dosCatalogSource == "EXODOS" && dosCatalogueGenre != null &&
+            !DosGenreTags.contains(genre, dosCatalogueGenre!!)) return false
+        return true
+    }
     private fun <T> sortDosCatalogue(
         items: List<T>,
         id: (T) -> String,
@@ -481,7 +688,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun dosAnsiPanelDrawable(
         fill: Int = 0xFF00051D.toInt(),
-        border: Int = 0xFF304BFF.toInt()
+        border: Int = 0xFF304BFF.toInt(),
+        insetBorder: Int = 0xFF1B2EAA.toInt()
     ): android.graphics.drawable.Drawable = object : android.graphics.drawable.Drawable() {
         private val paint = android.graphics.Paint().apply {
             isAntiAlias = false
@@ -540,7 +748,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             paint.strokeWidth = dp(2).toFloat()
             canvas.drawPath(steppedPath(b, dp(2), dp(3)), paint)
 
-            paint.color = 0xFF1B2EAA.toInt()
+            paint.color = insetBorder
             paint.strokeWidth = dp(1).toFloat()
             canvas.drawPath(steppedPath(b, dp(6), dp(2)), paint)
 
@@ -645,7 +853,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                                     "dos-action-details" -> 0xFF07112D.toInt() to 0xFFB9C7F4.toInt()
                                     else -> 0xFF171303.toInt() to 0xFFFFD21F.toInt()
                                 }
-                                val normal = dosAnsiPanelDrawable(fill, stroke)
+                                val insetStroke = darkerFrameStroke(stroke)
+                                val normal = dosAnsiPanelDrawable(fill, stroke, insetStroke)
                                 addState(intArrayOf(android.R.attr.state_pressed),
                                     dosAnsiPanelDrawable(
                                         if (dosActionTag == "dos-action-play") 0xFF123A17.toInt() else 0xFF17265B.toInt(),
@@ -698,7 +907,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         val value = view.text?.toString().orEmpty()
                         val lower = value.lowercase()
                         val color = when {
-                            usesDosGameLauncher() && view.tag == "dos-status" -> palette.text
+                            view.tag == "compatibility-pixel-badge" -> 0xFF071326.toInt()
+                            // Game titles are data, not labels: do not infer accent colour from uppercase spelling.
+                            view.tag == "dos-game-title" -> palette.text
+                            view.tag == "dos-status" -> when {
+                                lower.contains("not working") -> palette.red
+                                lower.contains("unknown") -> palette.muted
+                                else -> palette.green
+                            }
                             lower.contains("not working") -> palette.red
                             lower.contains("unknown") -> palette.amber
                             lower.contains("working") -> palette.green
@@ -796,7 +1012,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             pendingThumbnail = { url -> PendingThumbnail(url) },
             bindGridRightNavigation = { grid, card, focusable, targetChildIndex ->
                 bindGridRightNavigation(grid, card, focusable, targetChildIndex)
-            }
+            },
+            compatibilityColor = { status -> retroCompatibilityAccent(status) },
+            compatibilityBackground = { launcherPalette().field }
         )
         library = LocalGameLibrary(this)
         soundFonts = SoundFontStore(File(filesDir, "soundfonts"),
@@ -1258,8 +1476,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         footerAction("A  PLAY", 0xFF39E822.toInt()) { playSelectedLocalGame() }
         footerAction("B  SEARCH", 0xFFFF5555.toInt()) { showDosSearchDialog() }
-        footerAction("X  SORT", 0xFF348CFF.toInt()) { showDosSortPicker() }
-        footerAction("Y  FAV", 0xFFFFD928.toInt()) { toggleSelectedFavourite() }
+        footerAction("X  SORT/FILTER", 0xFF348CFF.toInt()) { showDosSortPicker() }
+        footerAction("Y  FAVORITE", 0xFFFFD928.toInt()) { toggleSelectedFavourite() }
         footerAction("LB/RB  VIEW", null) { toggleDosCatalogueView() }
         centre.addView(footer, LinearLayout.LayoutParams(-1, dp(34)))
         localTab.setOnClickListener { showRetroLibrary(LibraryFilter.ALL) }
@@ -1276,72 +1494,65 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             is LibraryItem.Imported -> File(bundleDirectory, item.game.fileName).length()
             is LibraryItem.Installed -> item.game.bytes
         }
-        val row = LinearLayout(this).apply {
+        val statusDescription = compatibility.name.lowercase().replace("_", " ")
+        return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(2), dp(5), dp(2))
-            setBackgroundColor(
-                if (selected) 0xFF142CC4.toInt() else android.graphics.Color.TRANSPARENT
-            )
+            setBackgroundColor(if (selected) 0xFF142CC4.toInt() else android.graphics.Color.TRANSPARENT)
             isClickable = true
             isFocusable = true
-            contentDescription = item.title + ", " +
-                if (item.id in state.favoriteIds) "favourite, " + compatibility.name.lowercase()
-                else compatibility.name.lowercase()
+            contentDescription = item.title + ", " + statusDescription
             setOnClickListener {
                 selectedClassicGameId = null
                 selectedExoDosId = null
                 selectedLocalGameId = item.id
                 refreshLibrary()
             }
-        }
-        val titleView = TextView(this).apply {
-            text = item.title
-            textSize = 15f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            gravity = Gravity.CENTER_VERTICAL
-            typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL)
-            setTextColor(0xFFF3F5FF.toInt())
-        }
-        applyFavouriteStar(titleView, item.id in state.favoriteIds)
-        row.addView(titleView, LinearLayout.LayoutParams(0, dp(22), 1f))
-        row.addView(TextView(this).apply {
-            text = "—"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL)
-            setTextColor(0xFFC5CBE0.toInt())
-        }, LinearLayout.LayoutParams(dp(52), dp(22)))
-        row.addView(TextView(this).apply {
-            text = if (byteCount > 0) formatBytes(byteCount) else "—"
-            textSize = 11f
-            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
-            setPadding(0, 0, dp(6), 0)
-            typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL)
-            setTextColor(0xFFE7EBFA.toInt())
-        }, LinearLayout.LayoutParams(dp(70), dp(22)))
-        val statusDescription = when (compatibility) {
-            GameCompatibility.WORKING -> "Working"
-            GameCompatibility.NOT_WORKING -> "Not Working"
-            GameCompatibility.UNKNOWN -> "Unknown"
-        }
-        row.addView(TextView(this).apply {
-            text = "■"
-            textSize = 15f
-            maxLines = 1
-            gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
-            setTextColor(retroCompatibilityAccent(compatibility))
-            isClickable = true
-            contentDescription = "Change compatibility for " + item.title + ": " + statusDescription
-            setOnClickListener {
-                showGameCompatibilityPicker(item.id, item.title) { refreshLibrary() }
+            val titleView = TextView(this@MainActivity).apply {
+                text = item.title
+                textSize = 15f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                gravity = Gravity.CENTER_VERTICAL
+                typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL)
+                setTextColor(0xFFF3F5FF.toInt())
             }
-        }, LinearLayout.LayoutParams(dp(94), dp(22)))
-        return row
+            applyFavouriteStar(titleView, item.id in state.favoriteIds)
+            addView(titleView, LinearLayout.LayoutParams(0, dp(22), 1f))
+            addView(TextView(this@MainActivity).apply {
+                text = yearFromGameTitle(item.title)?.toString() ?: "—"
+                textSize = 12f
+                gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL)
+                setTextColor(0xFFC5CBE0.toInt())
+            }, LinearLayout.LayoutParams(dp(52), dp(22)))
+            addView(TextView(this@MainActivity).apply {
+                text = if (byteCount > 0) formatBytes(byteCount) else "—"
+                textSize = 11f
+                gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+                setPadding(0, 0, dp(6), 0)
+                typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL)
+                setTextColor(0xFFE7EBFA.toInt())
+            }, LinearLayout.LayoutParams(dp(70), dp(22)))
+            addView(TextView(this@MainActivity).apply {
+                tag = "compatibility-pixel-badge"
+                text = when (compatibility) {
+                    GameCompatibility.WORKING -> "OK"
+                    GameCompatibility.NOT_WORKING -> "NO"
+                    GameCompatibility.UNKNOWN -> "?"
+                }
+                textSize = 11f
+                typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(0xFF071326.toInt())
+                background = retroSurface(retroCompatibilityAccent(compatibility), 0xFF071326.toInt(), 0)
+                isClickable = true
+                contentDescription = "Change compatibility for ${item.title}: $statusDescription"
+                setOnClickListener { showGameCompatibilityPicker(item.id, item.title) { refreshLibrary() } }
+            }, LinearLayout.LayoutParams(dp(36), dp(22)))
+        }
     }
-
     private fun dosClassicCatalogueRow(
         game: ClassicDosGame,
         selected: Boolean,
@@ -1410,6 +1621,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         contentDescription = title + ", " + status.name.lowercase()
         setOnClickListener { onSelect() }
         val titleView = TextView(this@MainActivity).apply {
+            tag = "dos-game-title"
             text = title
             textSize = 13f
             maxLines = 1
@@ -1422,35 +1634,40 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         addView(titleView, LinearLayout.LayoutParams(0, dp(36), 1f))
         addView(TextView(this@MainActivity).apply {
             text = year
-            textSize = 13f
+            textSize = 12f
+            maxLines = 1
             gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL)
-            setTextColor(0xFFE7EBFA.toInt())
+            setTextColor(0xFFC5CBE0.toInt())
         }, LinearLayout.LayoutParams(dp(52), dp(36)))
         addView(TextView(this@MainActivity).apply {
             text = size
-            textSize = 12f
+            textSize = 11f
+            maxLines = 1
             gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
             setPadding(0, 0, dp(6), 0)
             typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL)
             setTextColor(0xFFE7EBFA.toInt())
         }, LinearLayout.LayoutParams(dp(70), dp(36)))
-        val statusDescription = when (status) {
-            GameCompatibility.WORKING -> "Working"
-            GameCompatibility.NOT_WORKING -> "Not Working"
-            GameCompatibility.UNKNOWN -> "Unknown"
+        val statusCell = FrameLayout(this@MainActivity).apply {
+            addView(TextView(this@MainActivity).apply {
+                tag = "compatibility-pixel-badge"
+                text = when (status) {
+                    GameCompatibility.WORKING -> "OK"
+                    GameCompatibility.NOT_WORKING -> "NO"
+                    GameCompatibility.UNKNOWN -> "?"
+                }
+                textSize = 11f
+                typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(0xFF071326.toInt())
+                background = retroSurface(retroCompatibilityAccent(status), 0xFF071326.toInt(), 0)
+                isClickable = true
+                contentDescription = "Change compatibility for " + title + ": " + status.name.lowercase().replace("_", " ")
+                setOnClickListener { showGameCompatibilityPicker(gameId, title) { refreshLibrary() } }
+            }, FrameLayout.LayoutParams(dp(36), dp(24), Gravity.CENTER))
         }
-        addView(TextView(this@MainActivity).apply {
-            text = "■"
-            textSize = 15f
-            maxLines = 1
-            gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
-            setTextColor(retroCompatibilityAccent(status))
-            isClickable = true
-            contentDescription = "Change compatibility for " + title + ": " + statusDescription
-            setOnClickListener { showGameCompatibilityPicker(gameId, title) { refreshLibrary() } }
-        }, LinearLayout.LayoutParams(dp(94), dp(36)))
+        addView(statusCell, LinearLayout.LayoutParams(dp(94), dp(36)))
     }
 
     private fun styleDosArtworkFrame(frame: FrameLayout) {
@@ -1575,43 +1792,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val publisherLine = metadataLine("Publisher", "Loading…")
         metadataLine("Size", if (exo.size > 0) formatBytes(exo.size) else "Unknown")
 
-        val descriptionTitle = TextView(this).apply {
-            text = "DESCRIPTION"
-            textSize = 11f
-            typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
-            setTextColor(0xFF10DDE8.toInt())
-        }
-        localDetails.addView(descriptionTitle, LinearLayout.LayoutParams(-1, dp(18)).apply {
-            topMargin = dp(3)
-        })
-        val descriptionText = TextView(this).apply {
-            text = "Loading game description..."
-            textSize = 11f
-            maxLines = 5
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL)
-            setTextColor(0xFFD5DFEC.toInt())
-            setLineSpacing(dp(2).toFloat(), 1f)
-            contentDescription = "Game description for ${exo.title}"
-        }
-        localDetails.addView(descriptionText, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(5)
-        })
 
         val status = gameCompatibility(exo)
-        val statusLabel = when (status) {
-            GameCompatibility.WORKING -> "Working"
-            GameCompatibility.NOT_WORKING -> "Not Working"
-            GameCompatibility.UNKNOWN -> "Unknown"
-        }
-        val statusLine = metadataLine("Status", "■  $statusLabel")
-        statusLine.text = android.text.SpannableString("■  $statusLabel").apply {
-            setSpan(
-                android.text.style.ForegroundColorSpan(status.foregroundColor),
-                0, 1,
-                android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
-            )
-        }
+        val statusLabel = status.label
+        val statusLine = metadataLine("Status", statusLabel, status.foregroundColor)
         statusLine.setOnClickListener {
             showGameCompatibilityPicker(exo.id, exo.title) { refreshLibrary() }
         }
@@ -1707,15 +1891,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         detailRequestGeneration != exoDetailsRequestGeneration) return@runOnUiThread
                     genreLine.text = metadata?.genre ?: "Unknown"
                     publisherLine.text = metadata?.publisher ?: "Unknown"
-                    descriptionText.text = metadata?.notes
-                        ?.takeIf { it.isNotBlank() }
-                        ?.take(1600)
-                        ?: "No game description supplied in the eXoDOS metadata."
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             genreLine.text = "Unknown"
-            descriptionText.text = "Game description is not available right now."
             publisherLine.text = "Unknown"
         }
     }
@@ -1812,15 +1991,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             gameCompatibilityPreferences.getString(gameCompatibilityPreferenceKey(item.id), null)
         )
         val badge = TextView(this).apply {
-            text = when (status) {
-                GameCompatibility.WORKING -> "■ Working  ▼"
-                GameCompatibility.NOT_WORKING -> "■ Not Working  ▼"
-                GameCompatibility.UNKNOWN -> "■ Unknown  ▼"
-            }
+            text = status.label
             textSize = 12f
             gravity = Gravity.CENTER_VERTICAL
             typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
-            setTextColor(retroCompatibilityAccent(status))
+            setTextColor(0xFF071326.toInt())
             setOnClickListener { showGameCompatibilityPicker(item.id, title) { refreshLibrary() } }
         }
         localDetails.addView(badge, LinearLayout.LayoutParams(-1, dp(32)).apply { bottomMargin = dp(5) })
@@ -1846,10 +2021,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         localDetails.addView(configure, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6) })
     }
 
-    private fun retroCompatibilityAccent(status: GameCompatibility): Int = when (status) {
+    private fun retroCompatibilityAccent(status: GameCompatibility): Int = if (usesDosGameLauncher()) {
+        val palette = launcherPalette()
+        when (status) {
+            GameCompatibility.WORKING -> palette.green
+            GameCompatibility.NOT_WORKING -> palette.red
+            GameCompatibility.UNKNOWN -> palette.muted
+        }
+    } else when (status) {
         GameCompatibility.WORKING -> 0xFF35E875.toInt()
         GameCompatibility.NOT_WORKING -> 0xFFFF554D.toInt()
-        GameCompatibility.UNKNOWN -> 0xFFFFD21F.toInt()
+        GameCompatibility.UNKNOWN -> 0xFF9CA8B7.toInt()
     }
 
     private fun retroSurface(fill: Int, stroke: Int, radius: Int): android.graphics.drawable.Drawable =
@@ -2201,11 +2383,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             val status = GameCompatibility.fromStorage(
                 gameCompatibilityPreferences.getString(gameCompatibilityPreferenceKey(classicId), null))
             localDetails.addView(TextView(this).apply {
-                text = when (status) {
-                    GameCompatibility.WORKING -> "✓  Working   ▾"
-                    GameCompatibility.NOT_WORKING -> "×  Not Working   ▾"
-                    GameCompatibility.UNKNOWN -> "?  Unknown   ▾"
-                }
+                text = status.label
                 textSize = 14f
                 gravity = Gravity.CENTER_VERTICAL
                 typeface = android.graphics.Typeface.create("sans-serif", 1)
@@ -2340,7 +2518,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             val status = gameCompatibility(exo)
             localDetails.addView(TextView(this).apply {
-                val statusLabel = when (status) {
+                val glyph = when (status) { GameCompatibility.WORKING -> "OK"; GameCompatibility.NOT_WORKING -> "NO"; GameCompatibility.UNKNOWN -> "?" }
+        val statusLabel = when (status) {
                     GameCompatibility.WORKING -> "■  Working   ▾"
                     GameCompatibility.NOT_WORKING -> "■  Not Working   ▾"
                     GameCompatibility.UNKNOWN -> "■  Unknown   ▾"
@@ -2356,11 +2535,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 textSize = if (usesDosGameLauncher()) 14f else 13f
                 gravity = Gravity.CENTER_VERTICAL
                 typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
-                setTextColor(if (usesDosGameLauncher()) 0xFFF6F6FF.toInt() else status.foregroundColor)
+                setTextColor(0xFF071326.toInt())
                 setPadding(dp(10), 0, dp(6), 0)
                 background = retroSurface(
-                    if (usesDosGameLauncher()) 0xFF000724.toInt() else status.backgroundColor,
-                    status.foregroundColor,
+                    if (usesDosGameLauncher()) launcherPalette().field else status.backgroundColor,
+                    retroCompatibilityAccent(status),
                     if (usesDosGameLauncher()) 0 else 8
                 )
                 setOnClickListener {
@@ -2521,9 +2700,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             textSize = 11f
             gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-            setTextColor(retroCompatibilityAccent(compatibility))
+            setTextColor(0xFF071326.toInt())
             setPadding(dp(9), 0, dp(9), 0)
-            background = retroSurface(0xFF071326.toInt(), retroCompatibilityAccent(compatibility), 7)
+            background = retroSurface(if (usesDosGameLauncher()) launcherPalette().field else 0xFF071326.toInt(), retroCompatibilityAccent(compatibility), 7)
             setOnClickListener {
                 showGameCompatibilityPicker(selected.id, selected.title) { refreshLibrary() }
             }
@@ -3201,10 +3380,136 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun handlePlayerPageReady() {
         playerReady = true
+        applyPlayerOverlayTheme()
         if (defaultGamepadSettingsOpen) openDefaultGamepadSettings()
         pendingGame?.let(::launchPendingGame)
         pendingInstalled?.let(::launchPendingInstalled)
         providerLaunchQueue.dispatchPending(::dispatchProviderSession)
+    }
+
+    /**
+     * Transparent WebView frame asset generated from the native dosAnsiPanelDrawable path.
+     * The two strokes and corner steps are identical to the Android launcher drawable.
+     */
+    private fun playerOverlayFrameBorderDataUri(borderColor: Int, innerBorderColor: Int = 0xFF1B2EAA.toInt()): String {
+        val size = 64
+        val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint().apply {
+            isAntiAlias = false
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.SQUARE
+            strokeJoin = android.graphics.Paint.Join.MITER
+        }
+        fun steppedPath(inset: Int, step: Int): android.graphics.Path {
+            val left = inset.toFloat()
+            val top = inset.toFloat()
+            val right = size.toFloat() - inset
+            val bottom = size.toFloat() - inset
+            val unit = step.toFloat()
+            return android.graphics.Path().apply {
+                moveTo(left + 3f * unit, top)
+                lineTo(right - 3f * unit, top)
+                lineTo(right - 3f * unit, top + unit)
+                lineTo(right - 2f * unit, top + unit)
+                lineTo(right - 2f * unit, top + 2f * unit)
+                lineTo(right - unit, top + 2f * unit)
+                lineTo(right - unit, bottom - 2f * unit)
+                lineTo(right - 2f * unit, bottom - 2f * unit)
+                lineTo(right - 2f * unit, bottom - unit)
+                lineTo(right - 3f * unit, bottom - unit)
+                lineTo(right - 3f * unit, bottom)
+                lineTo(left + 3f * unit, bottom)
+                lineTo(left + 3f * unit, bottom - unit)
+                lineTo(left + 2f * unit, bottom - unit)
+                lineTo(left + 2f * unit, bottom - 2f * unit)
+                lineTo(left + unit, bottom - 2f * unit)
+                lineTo(left + unit, top + 2f * unit)
+                lineTo(left + 2f * unit, top + 2f * unit)
+                lineTo(left + 2f * unit, top + unit)
+                lineTo(left + 3f * unit, top + unit)
+                close()
+            }
+        }
+        paint.color = borderColor
+        paint.strokeWidth = 2f
+        canvas.drawPath(steppedPath(inset = 2, step = 3), paint)
+        paint.color = innerBorderColor
+        paint.strokeWidth = 1f
+        canvas.drawPath(steppedPath(inset = 6, step = 2), paint)
+        val output = java.io.ByteArrayOutputStream()
+        check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)) {
+            "Could not encode overlay frame border."
+        }
+        bitmap.recycle()
+        val encoded = android.util.Base64.encodeToString(output.toByteArray(), android.util.Base64.NO_WRAP)
+        return "data:image/png;base64,$encoded"
+    }
+    private fun darkerFrameStroke(color: Int): Int {
+        fun channel(shift: Int): Int = (((color ushr shift) and 0xFF) * 0.48f).toInt().coerceIn(0, 255)
+        return android.graphics.Color.rgb(channel(16), channel(8), channel(0))
+    }
+    private fun applyPlayerOverlayTheme() {
+        val fontFamily = when (selectedLauncherFont()) {
+            LauncherFont.SYSTEM -> "sans-serif"
+            LauncherFont.MONOSPACE -> "monospace"
+            LauncherFont.DOS_BITMAP -> "'Dos4AllSpleen', monospace"
+        }
+        val fontFace = if (selectedLauncherFont() == LauncherFont.DOS_BITMAP) {
+            """
+                @font-face {
+                    font-family: 'Dos4AllSpleen';
+                    src: url('https://appassets.androidplatform.net/assets/fonts/spleen-8x16.otf') format('opentype');
+                    font-display: swap;
+                }
+            """.trimIndent()
+        } else ""
+        val palette = launcherPalette()
+        fun cssColor(color: Int): String = String.format(java.util.Locale.ROOT, "#%06X", color and 0xFFFFFF)
+        val themeName = selectedLauncherTheme().name.lowercase(java.util.Locale.ROOT).replace('_', '-')
+        val frameBorder = playerOverlayFrameBorderDataUri(palette.border)
+        val accentFrameBorder = playerOverlayFrameBorderDataUri(palette.accent, darkerFrameStroke(palette.accent))
+        val warningFrameBorder = playerOverlayFrameBorderDataUri(palette.amber, darkerFrameStroke(palette.amber))
+        val dangerFrameBorder = playerOverlayFrameBorderDataUri(palette.red, darkerFrameStroke(palette.red))
+        val goodFrameBorder = playerOverlayFrameBorderDataUri(palette.green, darkerFrameStroke(palette.green))
+        val paletteCss = """
+            :root {
+                --dos-background: ${cssColor(palette.background)};
+                --dos-panel: ${cssColor(palette.panel)};
+                --dos-card: ${cssColor(palette.card)};
+                --dos-field: ${cssColor(palette.field)};
+                --dos-button: ${cssColor(palette.button)};
+                --dos-border: ${cssColor(palette.border)};
+                --dos-accent: ${cssColor(palette.accent)};
+                --dos-text: ${cssColor(palette.text)};
+                --dos-muted: ${cssColor(palette.muted)};
+                --dos-selected: ${cssColor(palette.selected)};
+                --dos-good: ${cssColor(palette.green)};
+                --dos-warning: ${cssColor(palette.amber)};
+                --dos-danger: ${cssColor(palette.red)};
+                --dos-frame-border-image: url("$frameBorder");
+                --dos-accent-frame-image: url("$accentFrameBorder");
+                --dos-warning-frame-image: url("$warningFrameBorder");
+                --dos-danger-frame-image: url("$dangerFrameBorder");
+                --dos-good-frame-image: url("$goodFrameBorder");
+            }
+            body { --dos-theme-name: '$themeName'; }
+        """.trimIndent()
+        val css = """
+            $fontFace
+            #player-toolbar, #player-toolbar *,
+            #pause-menu, #pause-menu *,
+            #gamepad-menu, #gamepad-menu * {
+                font-family: $fontFamily !important;
+            }
+        """.trimIndent()
+        player.evaluateJavascript(
+            "(() => { let s = document.getElementById('dos4all-overlay-font'); " +
+                "if (!s) { s = document.createElement('style'); s.id = 'dos4all-overlay-font'; document.head.appendChild(s); } " +
+                "document.body.dataset.dosTheme = ${JSONObject.quote(themeName)}; " +
+                "s.textContent = ${JSONObject.quote(paletteCss + "\n" + css)}; })()",
+            null
+        )
     }
 
     private fun openDefaultGamepadSettings() {
@@ -3294,7 +3599,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 if (usesDosGameLauncher()) false else alphabeticalSort
             )
             if (usesDosGameLauncher()) sortDosCatalogue(
-                localItems,
+                localItems.filter { matchesDosCatalogueFilter(it.id, state.favoriteIds, yearFromGameTitle(it.title)) },
                 id = { it.id },
                 name = { it.title },
                 size = {
@@ -3308,7 +3613,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         val retroClassicGames = if (usesDosGameLauncher() && dosCatalogSource == "RGB") {
             sortDosCatalogue(
-                classicGames.filter { it.title.contains(query, ignoreCase = true) },
+                classicGames.filter { it.title.contains(query, ignoreCase = true) &&
+                    matchesDosCatalogueFilter("classicdosgames:" + it.id, state.favoriteIds, yearFromGameTitle(it.title)) },
                 id = { "classicdosgames:" + it.id },
                 name = { it.title },
                 size = { null },
@@ -3317,7 +3623,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         } else emptyList()
         val allRetroExoGames = if (usesDosGameLauncher() && dosCatalogSource == "EXODOS") {
             sortDosCatalogue(
-                exoIndex?.entries.orEmpty().filter { it.title.contains(query, ignoreCase = true) },
+                exoIndex?.entries.orEmpty().filter { it.title.contains(query, ignoreCase = true) &&
+                    matchesDosCatalogueFilter(it.id, state.favoriteIds, it.year, exoGenreById[it.id]) },
                 id = { it.id },
                 name = { it.title },
                 size = { it.size.takeIf { value -> value > 0L } },
@@ -3477,20 +3784,18 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             val badgeColor = retroCompatibilityAccent(compatibility)
             val badge = TextView(this).apply {
-                val marker = android.text.SpannableString("● " + badgeLabel)
-                marker.setSpan(android.text.style.ForegroundColorSpan(badgeColor), 0, 1,
-                    android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                text = marker
+                tag = "compatibility-pixel-badge"
+                text = when (compatibility) { GameCompatibility.WORKING -> "OK"; GameCompatibility.NOT_WORKING -> "NO"; GameCompatibility.UNKNOWN -> "?" }
                 textSize = 11f
                 gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.create("sans-serif", 1)
-                setTextColor(badgeColor)
-                background = retroSurface(0xFF071326.toInt(), 0xFF263D5B.toInt(), 7)
+                setTextColor(0xFF071326.toInt())
+                background = retroSurface(badgeColor, 0xFF071326.toInt(), 0)
                 setOnClickListener {
                     showGameCompatibilityPicker(game.id, game.title) { refreshLibrary() }
                 }
             }
-            card.addView(badge, LinearLayout.LayoutParams(-1, dp(21)).apply { bottomMargin = dp(4) })
+            card.addView(badge, LinearLayout.LayoutParams(dp(38), dp(22)).apply { gravity = Gravity.CENTER; bottomMargin = dp(4) })
             val titleView = TextView(this).apply {
                 text = game.title
                 textSize = 12f
@@ -3587,19 +3892,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             val badgeColor = retroCompatibilityAccent(compatibility)
             card.addView(TextView(this).apply {
-                val marker = android.text.SpannableString("● " + badgeLabel)
-                marker.setSpan(android.text.style.ForegroundColorSpan(badgeColor), 0, 1,
-                    android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                text = marker
+                tag = "compatibility-pixel-badge"
+                text = when (compatibility) { GameCompatibility.WORKING -> "OK"; GameCompatibility.NOT_WORKING -> "NO"; GameCompatibility.UNKNOWN -> "?" }
                 textSize = 11f
                 gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.create("sans-serif", 1)
-                setTextColor(badgeColor)
-                background = retroSurface(0xFF071326.toInt(), 0xFF263D5B.toInt(), 7)
+                setTextColor(0xFF071326.toInt())
+                background = retroSurface(badgeColor, 0xFF071326.toInt(), 0)
                 setOnClickListener {
                     showGameCompatibilityPicker(gameId, classic.title) { refreshLibrary() }
                 }
-            }, LinearLayout.LayoutParams(-1, dp(21)).apply { bottomMargin = dp(4) })
+            }, LinearLayout.LayoutParams(dp(38), dp(22)).apply { gravity = Gravity.CENTER; bottomMargin = dp(4) })
             val titleView = TextView(this).apply {
                 text = classic.title
                 textSize = 12f
@@ -3686,19 +3989,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             val badgeColor = retroCompatibilityAccent(compatibility)
             card.addView(TextView(this).apply {
-                val marker = android.text.SpannableString("● " + badgeLabel)
-                marker.setSpan(android.text.style.ForegroundColorSpan(badgeColor), 0, 1,
-                    android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                text = marker
+                tag = "compatibility-pixel-badge"
+                text = when (compatibility) { GameCompatibility.WORKING -> "OK"; GameCompatibility.NOT_WORKING -> "NO"; GameCompatibility.UNKNOWN -> "?" }
                 textSize = 11f
                 gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.create("sans-serif", 1)
-                setTextColor(badgeColor)
-                background = retroSurface(0xFF071326.toInt(), 0xFF263D5B.toInt(), 7)
+                setTextColor(0xFF071326.toInt())
+                background = retroSurface(badgeColor, 0xFF071326.toInt(), 0)
                 setOnClickListener {
                     showGameCompatibilityPicker(entry.id, entry.title) { refreshLibrary() }
                 }
-            }, LinearLayout.LayoutParams(-1, dp(21)).apply { bottomMargin = dp(4) })
+            }, LinearLayout.LayoutParams(dp(38), dp(22)).apply { gravity = Gravity.CENTER; bottomMargin = dp(4) })
             val titleView = TextView(this).apply {
                 text = entry.title.removeSuffix(entry.year?.let { " (" + it + ")" } ?: "")
                 textSize = 12f
@@ -4051,9 +4352,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         allowAutomaticCompatibilityFlag: Boolean
     ) {
         val unsupported = ExoDosFailureLog.isUnsupportedConfiguration(error)
-        val autoMarked = allowAutomaticCompatibilityFlag && unsupported
+        // A translator rejection is not evidence that the DOS game itself is incompatible.
+        // Keep the diagnostic, but never downgrade the catalogue rating for this class of failure.
+        val autoMarked = false
+        if (allowAutomaticCompatibilityFlag && unsupported) {
+            android.util.Log.i("Dos4AllDiagnostics", "Leaving compatibility unchanged after a translator limitation for $gameId")
+        }
         val classification = when {
-            autoMarked -> "unsupported-configuration"
             unsupported -> "unsupported-configuration-not-auto-marked"
             else -> "launch-or-download-failure"
         }
@@ -4305,7 +4610,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             archiveResults.addView(text(
                 "${page.totalResults} records · ${currentArchiveCollection ?: "all collections"} · " +
                     currentArchiveSort.label +
-                    (page.yearFilter?.let { " · years $it–$currentArchiveMaxYear" } ?: ""),
+                    (page.yearFilter?.let { " (years $it-" + (currentArchiveMaxYear ?: "Any") + ")" } ?: ""),
                 12f, 0xFF8F9AAA.toInt()
             ), margin(bottom = 8))
             if (page.entries.isEmpty()) {
@@ -5498,6 +5803,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun launchPendingInstalled(game: InstalledGame) {
         pendingInstalled = null
+        applyPlayerOverlayTheme()
         player.evaluateJavascript(
             "window.Dos4AllPlayer && window.Dos4AllPlayer.launch(" +
                 "${JSONObject.quote(stagedLocalUrl ?: "https://appassets.androidplatform.net/installed/${Uri.encode(game.fileName)}")}," +
@@ -5526,6 +5832,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun dispatchProviderSession(session: ProviderSession) {
         if (activeProviderSession !== session) return
+        applyPlayerOverlayTheme()
         player.evaluateJavascript(
             "window.Dos4AllPlayer && window.Dos4AllPlayer.launch(" +
                 "${JSONObject.quote("https://appassets.androidplatform.net/sessions/${Uri.encode(session.bundle.name)}")}," +
@@ -5560,6 +5867,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun launchPendingGame(game: LocalGame) {
         pendingGame = null
+        applyPlayerOverlayTheme()
         val encodedId = JSONObject.quote(game.id)
         val encodedUrl = JSONObject.quote(
             stagedLocalUrl ?: "https://appassets.androidplatform.net/bundles/${Uri.encode(game.fileName)}"
@@ -5969,6 +6277,40 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
     }
 
+    private fun updateDosCatalogueRowSelection(index: Int, selected: Boolean) {
+        val row = localGames.getChildAt(index) ?: return
+        if (dosGridView) {
+            row.background = GradientDrawable().apply {
+                setColor(if (selected) 0xFF102D50.toInt() else 0xFF111E32.toInt())
+                cornerRadius = dp(11).toFloat()
+                setStroke(
+                    dp(if (selected) 2 else 1),
+                    if (selected) 0xFF27B4FF.toInt() else 0xFF2B405F.toInt()
+                )
+            }
+            row.elevation = dp(if (selected) 6 else 1).toFloat()
+        } else {
+            row.setBackgroundColor(
+                if (selected) 0xFF142CC4.toInt() else android.graphics.Color.TRANSPARENT
+            )
+        }
+    }
+
+    private fun refreshDosSelectionDetails() {
+        val state = try {
+            activityState.snapshot()
+        } catch (error: Exception) {
+            showError("Could not read library activity", error)
+            return
+        }
+        val selected = visibleGames.firstOrNull { it.id == selectedLocalGameId }
+        val chosenClassic = classicGames.firstOrNull {
+            "classicdosgames:" + it.id == selectedClassicGameId
+        }
+        val chosenExo = exoIndex?.entries?.firstOrNull { it.id == selectedExoDosId }
+        refreshRetroDetails(selected, state, chosenClassic, chosenExo)
+    }
+
     private fun moveDosCatalogueSelection(delta: Int) {
         if (!usesDosGameLauncher() || dosAllGameIds.isEmpty()) return
         val currentId = when (dosCatalogSource) {
@@ -5984,7 +6326,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         Log.d("Dos4AllDOSNav", "move delta=$delta currentIndex=$currentIndex current=$currentTitle targetIndex=$targetIndex target=$targetTitle")
         if (targetIndex == currentIndex) return
 
-        if (dosCatalogSource == "EXODOS" && targetIndex >= retroExoShown) {
+        val needsMoreGames = dosCatalogSource == "EXODOS" && targetIndex >= retroExoShown
+        if (needsMoreGames) {
             retroExoShown = minOf(
                 ((targetIndex / 60) + 1) * 60,
                 dosAllGameIds.size
@@ -5999,7 +6342,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             "RGB" -> selectedClassicGameId = targetId
             else -> selectedLocalGameId = targetId
         }
-        refreshLibrary()
+        if (needsMoreGames) {
+            refreshLibrary()
+        } else {
+            updateDosCatalogueRowSelection(currentIndex, selected = false)
+            updateDosCatalogueRowSelection(targetIndex, selected = true)
+            refreshDosSelectionDetails()
+        }
         localGames.post {
             val row = localGames.getChildAt(targetIndex)
             if (row != null) {
@@ -6227,14 +6576,14 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 try {
                     ExoDosFailureLog.record(
                         filesDir, gameId, title, stage, error,
-                        autoMarkedNotWorking = confirmedStartupFailure || unsupported,
+                        autoMarkedNotWorking = confirmedStartupFailure,
                         classification = if (confirmedStartupFailure) "emulator-start-failure"
-                            else if (unsupported) "unsupported-configuration" else "player-launch-failure"
+                            else if (unsupported) "unsupported-configuration-not-auto-marked" else "player-launch-failure"
                     )
                 } catch (logError: Exception) {
                     android.util.Log.e("Dos4AllDiagnostics", "Could not record player failure for $gameId", logError)
                 }
-                if (confirmedStartupFailure || unsupported) {
+                if (confirmedStartupFailure) {
                     saveGameCompatibility(gameId, GameCompatibility.NOT_WORKING)
                 }
             }

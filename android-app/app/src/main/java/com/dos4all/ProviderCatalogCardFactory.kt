@@ -93,7 +93,9 @@ internal class ProviderCatalogCardFactory(
     private val margin: (Int, Int) -> LinearLayout.LayoutParams,
     private val makeButton: (String) -> Button,
     private val pendingThumbnail: (String) -> Any,
-    private val bindGridRightNavigation: (GridLayout, View, View, Int?) -> Unit
+    private val bindGridRightNavigation: (GridLayout, View, View, Int?) -> Unit,
+    private val compatibilityColor: (GameCompatibility) -> Int,
+    private val compatibilityBackground: () -> Int
 ) {
     fun exoDosCard(
         presentation: ProviderCatalogCardPresentation,
@@ -178,19 +180,26 @@ internal class ProviderCatalogCardFactory(
     }
 
     private fun bindCompatibilityBadge(view: TextView, status: GameCompatibility) {
+        val statusColor = compatibilityColor(status)
+        view.tag = "compatibility-pixel-badge"
         view.text = when (status) {
-            GameCompatibility.UNKNOWN -> "Unknown"
-            GameCompatibility.WORKING -> "Playable"
-            GameCompatibility.NOT_WORKING -> "Not working"
+            GameCompatibility.WORKING -> "OK"
+            GameCompatibility.NOT_WORKING -> "NO"
+            GameCompatibility.UNKNOWN -> "?"
         }
-        view.setTextColor(status.foregroundColor)
-        view.contentDescription = "Game compatibility: ${status.label}. Select to change the compatibility status."
+        view.textSize = 11f
+        view.typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+        view.gravity = Gravity.CENTER
+        view.minimumWidth = dp(38)
+        view.setPadding(dp(4), 0, dp(4), 0)
+        view.setTextColor(0xFF071326.toInt())
+        view.contentDescription = "Game compatibility: " + status.label + ". Select to change the compatibility status."
         view.background = GradientDrawable().apply {
-            cornerRadius = dp(5).toFloat()
-            setColor(status.backgroundColor)
+            cornerRadius = 0f
+            setColor(statusColor)
+            setStroke(dp(1), 0xFF071326.toInt())
         }
     }
-
     fun internetArchiveCard(
         presentation: ProviderCatalogCardPresentation,
         grid: GridLayout,

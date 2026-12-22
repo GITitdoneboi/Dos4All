@@ -1911,7 +1911,7 @@ class ExoDosProviderTest {
         val ambiguous = zip(
             "eXo/eXoDOS/!dos/GAME/Example (1993).bat" to "",
             "eXo/eXoDOS/!dos/GAME/dosbox.conf" to config,
-            "eXo/eXoDOS/!dos/GAME/dosboxC.conf" to config
+            "eXo/eXoDOS/!dos/GAME/dosboxC.conf" to config.replace("core=normal", "core=dynamic")
         )
         val game = zip("GAME/RUN.EXE" to "synthetic", "GAME/RUN.COM" to "synthetic")
         val simple = zip("GAME/RUN.EXE" to "synthetic")
@@ -1920,11 +1920,9 @@ class ExoDosProviderTest {
                 ExoDosProvider.findConfiguration(ambiguous, "missing")
             }
             assertTrue(ExoDosFailureLog.isUnsupportedConfiguration(missing))
-            val multiple = assertThrows(IOException::class.java) {
-                ExoDosProvider.findConfiguration(ambiguous, "Example (1993)")
-            }
-            assertTrue(multiple.message!!.contains("missing or multiple DOSBox configurations"))
-            assertTrue(ExoDosFailureLog.isUnsupportedConfiguration(multiple))
+            val preferred = ExoDosProvider.findConfiguration(ambiguous, "Example (1993)")
+            assertEquals("GAME", preferred.first)
+            assertEquals(config, preferred.second)
             ZipFile(game).use { input ->
                 assertThrows(IOException::class.java) { ExoDosProvider.translateConfig("GAME", config, input) }
             }

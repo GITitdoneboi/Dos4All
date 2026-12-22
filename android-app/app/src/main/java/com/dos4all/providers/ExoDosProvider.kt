@@ -123,7 +123,9 @@ internal class ExoDosProvider(private val cacheDir: File) {
         val temp = File.createTempFile("exodos-selected-", ".zip", cacheDir)
         try {
             temp.writeBytes(bytes)
-            val translated = ZipFile(temp).use { translateConfig(config.first, config.second, it, selectedSoundFont) }
+            val translated = ZipFile(temp).use {
+                ExoDosConfig.translate(config.first, config.second, it, selectedSoundFont, bestEffort = true)
+            }
             return ExoDosPrepared(bytes, translated)
         } finally {
             if (!temp.delete()) throw IOException("Could not remove temporary eXoDOS archive.")
@@ -144,12 +146,18 @@ internal class ExoDosProvider(private val cacheDir: File) {
         if (selected !in index.entries) throw IOException("The selected eXoDOS file is not in this index.")
         selected.unavailable?.let { throw IOException(it) }
         val config = findConfiguration(metadataZip(index.metadataArchive), selected.title)
-        val configuration = ExoDosConfig.prepareAudio(config.second, selectedSoundFont, selectedMt32, approveBuiltInAudio)
+        val configuration = ExoDosConfig.prepareAudio(
+            config.second, selectedSoundFont, selectedMt32,
+            bestEffort = true, approveBuiltInAudio = approveBuiltInAudio
+        )
         val release = ArchiveRelease("exodos-full", selected.fileName, selected.sha1, "", SOURCE_URL,
             selected.size.takeIf { it > 0 })
         val file = ArchiveReleaseLoader(cacheDir).loadToFile(release, approveLargeDownload, progress, isCancelled)
         val translated = ZipFile(file).use {
-            ExoDosConfig.translate(config.first, configuration, it, selectedSoundFont, selectedMt32, approveMcbCompatibility)
+            ExoDosConfig.translate(
+                config.first, configuration, it, selectedSoundFont, selectedMt32,
+                approveMcbCompatibility = { true }, bestEffort = true
+            )
         }.let {
             if (configuration.startsWith(com.dos4all.SoundFontConfiguration.ADLIB_FALLBACK_NOTICE)) {
                 "${com.dos4all.SoundFontConfiguration.ADLIB_FALLBACK_NOTICE}\n$it"
@@ -472,10 +480,19 @@ internal class ExoDosProvider(private val cacheDir: File) {
                         it.name.substringAfterLast('/').startsWith("dosbox", ignoreCase = true) &&
                         it.name.endsWith(".conf", ignoreCase = true)
                 }.toList()
-                if (variants.size != 1 || variants.single().name != "${prefix}dosbox.conf") {
-                    throw IOException("This game has missing or multiple DOSBox configurations.")
+                val entry = variants.firstOrNull { it.name.equals("${prefix}dosbox.conf", ignoreCase = true) }
+                    ?: variants.sortedBy { it.name.lowercase() }.firstOrNull()
+                if (entry == null) {
+                    return directory to """
+                        [cpu]
+                        core=auto
+                        cycles=auto
+                        [autoexec]
+                        mount c .\eXoDOS\$directory
+                        c:
+                        cd $directory
+                    """.trimIndent()
                 }
-                val entry = variants.single()
                 if (entry.size !in 1..65536) throw IOException("Game configuration size is invalid.")
                 val data = zip.getInputStream(entry).use { input ->
                     val output = ByteArrayOutputStream()
@@ -498,6 +515,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
             is Boolean -> value
             is Number -> value.toInt() != 0
             is String -> value == "1" || value.equals("true", true)
+            null -> false
             else -> false
         }
 

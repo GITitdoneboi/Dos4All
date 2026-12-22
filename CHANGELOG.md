@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1-rc.1 (2026-12-22)
+
+- Add catalogue sorting and filtering controls, with Random as the default order and filters for compatibility, favourites, release-year range and eXoDOS genres.
+- Split combined eXoDOS genre metadata into individual filterable tags.
+- Refine catalogue cards and game details with compact compatibility badges and clearer year, size and status presentation.
+- Improve eXoDOS DOSBox configuration selection, including deterministic preference for the canonical dosbox.conf when variant files are present.
+- Extend the stepped DOS visual treatment across the in-game Menu, Mouse and Joystick toolbar actions, with distinct pressed-state feedback.
+- Polish launcher and in-game controls, catalogue search/sort actions and compatibility presentation.
 ## 1.1.0 (2026-12-22)
 
 - Add selectable Original, Classic DOS Blue and Amber CRT launcher themes,

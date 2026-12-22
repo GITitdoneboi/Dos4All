@@ -918,6 +918,7 @@ async function stop(keepLoading = false) {
 function setPaused(value) {
   if (!dosPlayer) return;
   paused = Boolean(value);
+  document.body.classList.toggle("game-paused", paused);
   if (paused) {
     releaseAllKeys();
     hideDirectTouch();

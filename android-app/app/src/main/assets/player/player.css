@@ -721,3 +721,1094 @@ button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel 
 #speed-select, #game-compatibility-select, #gamepad-mappings select {
   background-color: #061027 !important;
 }
+/* Exact stepped double-rule frame used by the native DOS launcher panels.
+   Border geometry uses the same 3px corner steps and 2px/1px inset rules. */
+#pause-panel,
+#gamepad-panel,
+#loading-panel {
+  position: relative !important;
+  isolation: isolate;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: var(--dos-overlay-shadow) !important;
+  padding: 24px 26px !important;
+}
+#pause-panel::before,
+#gamepad-panel::before,
+#loading-panel::before,
+#pause-panel::after,
+#gamepad-panel::after,
+#loading-panel::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  clip-path: polygon(
+    9px 0,
+    calc(100% - 9px) 0,
+    calc(100% - 9px) 3px,
+    calc(100% - 6px) 3px,
+    calc(100% - 6px) 6px,
+    calc(100% - 3px) 6px,
+    calc(100% - 3px) calc(100% - 6px),
+    calc(100% - 6px) calc(100% - 6px),
+    calc(100% - 6px) calc(100% - 3px),
+    calc(100% - 9px) calc(100% - 3px),
+    calc(100% - 9px) 100%,
+    9px 100%,
+    9px calc(100% - 3px),
+    6px calc(100% - 3px),
+    6px calc(100% - 6px),
+    3px calc(100% - 6px),
+    3px 6px,
+    6px 6px,
+    6px 3px,
+    9px 3px
+  );
+}
+#pause-panel::before,
+#gamepad-panel::before,
+#loading-panel::before {
+  inset: 0;
+  z-index: 0;
+  background: var(--dos-border);
+}
+#pause-panel::after,
+#gamepad-panel::after,
+#loading-panel::after {
+  inset: 2px;
+  z-index: 0;
+  background: var(--dos-panel);
+  box-shadow:
+    inset 0 0 0 4px color-mix(in srgb, var(--dos-border) 62%, var(--dos-panel)),
+    inset 0 0 0 3px var(--dos-panel);
+}
+#pause-panel > *,
+#gamepad-panel > *,
+#loading-panel > * {
+  position: relative;
+  z-index: 1;
+}
+#loading-panel {
+  width: min(100%, 420px);
+  gap: 12px;
+  padding: 28px 30px !important;
+}
+#pause-panel,
+#gamepad-panel {
+  gap: 10px;
+}
+/* Launcher palette integration: native LauncherPalette values are injected at runtime. */
+:root {
+  --dos-overlay-radius: 2px;
+  --dos-overlay-shadow: 0 18px 52px rgb(0 0 0 / 58%);
+  --dos-overlay-glow: none;
+  --dos-overlay-scrim: rgb(0 0 0 / 82%);
+  --dos-primary-ink: #07112d;
+}
+body[data-dos-theme="original"] {
+  --dos-overlay-radius: 8px;
+  --dos-overlay-shadow: 0 14px 38px rgb(0 0 0 / 42%);
+  --dos-overlay-scrim: rgb(4 10 18 / 78%);
+}
+body[data-dos-theme="classic-dos-blue"] {
+  --dos-overlay-radius: 0px;
+  --dos-overlay-shadow: 0 0 0 2px rgb(36 75 255 / 16%), 0 18px 52px rgb(0 0 0 / 62%);
+  --dos-overlay-glow: 0 0 12px color-mix(in srgb, var(--dos-accent) 22%, transparent);
+  --dos-overlay-scrim: rgb(0 4 18 / 88%);
+}
+body[data-dos-theme="amber-crt"] {
+  --dos-overlay-radius: 0px;
+  --dos-overlay-shadow: 0 0 18px rgb(255 190 69 / 12%), 0 18px 52px rgb(0 0 0 / 70%);
+  --dos-overlay-glow: 0 0 10px rgb(255 190 69 / 18%);
+  --dos-overlay-scrim: rgb(12 7 1 / 90%);
+}
+body[data-dos-theme="dos-game-launcher"] {
+  --dos-overlay-radius: 2px;
+  --dos-overlay-shadow: 0 0 0 3px rgb(76 131 255 / 12%), 0 22px 56px rgb(0 0 0 / 62%);
+  --dos-overlay-glow: 0 0 12px rgb(16 221 232 / 12%);
+  --dos-overlay-scrim: rgb(2 7 21 / 92%);
+}
+
+html, body { background: var(--dos-background) !important; color: var(--dos-text) !important; }
+#player-toolbar {
+  background: var(--dos-panel) !important;
+  color: var(--dos-text) !important;
+  border-bottom: 2px solid var(--dos-accent) !important;
+  box-shadow: var(--dos-overlay-glow) !important;
+}
+#game-title { color: var(--dos-text) !important; }
+#pause-menu, #gamepad-menu { background: var(--dos-overlay-scrim) !important; }
+#pause-panel, #gamepad-panel, #loading-panel {
+  background: var(--dos-panel) !important;
+  color: var(--dos-text) !important;
+  border: 1px solid var(--dos-border) !important;
+  border-radius: var(--dos-overlay-radius) !important;
+  box-shadow: var(--dos-overlay-shadow) !important;
+  outline: 1px solid color-mix(in srgb, var(--dos-accent) 20%, transparent);
+}
+#pause-panel h1, #gamepad-title, #loading-panel h1 { color: var(--dos-text) !important; }
+#pause-panel p, #gamepad-description, #gamepad-evidence, #loading-detail { color: var(--dos-muted) !important; }
+.eyebrow, #loading-phase { color: var(--dos-accent) !important; }
+#player-toolbar button, #gamepad-actions button, #pause-panel button {
+  background: var(--dos-button) !important;
+  border: 1px solid var(--dos-border) !important;
+  border-radius: var(--dos-overlay-radius) !important;
+  color: var(--dos-text) !important;
+  box-shadow: var(--dos-overlay-glow);
+}
+#player-toolbar button:hover, #gamepad-actions button:hover, #pause-panel button:hover {
+  border-color: var(--dos-accent) !important;
+  filter: brightness(1.12);
+}
+#player-toolbar #pause-button, #pause-panel .primary {
+  background: var(--dos-accent) !important;
+  border-color: var(--dos-accent) !important;
+  color: var(--dos-primary-ink) !important;
+}
+#player-toolbar #joystick-button[aria-pressed="true"],
+#player-toolbar #pointer-button[aria-pressed="true"] {
+  background: var(--dos-selected) !important;
+  border-color: var(--dos-accent) !important;
+  color: var(--dos-text) !important;
+}
+#pause-panel button:disabled, #gamepad-actions button:disabled {
+  background: var(--dos-field) !important;
+  border-color: var(--dos-border) !important;
+  color: var(--dos-muted) !important;
+  box-shadow: none !important;
+}
+#favorite-button[aria-pressed="true"] {
+  background: var(--dos-selected) !important;
+  border-color: var(--dos-warning) !important;
+  color: var(--dos-warning) !important;
+}
+#pause-panel #close-game-button {
+  background: var(--dos-field) !important;
+  border-color: var(--dos-danger) !important;
+  color: var(--dos-danger) !important;
+}
+#game-compatibility {
+  background: var(--dos-field) !important;
+  border: 1px solid var(--dos-border) !important;
+  border-left: 3px solid var(--dos-accent) !important;
+  border-radius: var(--dos-overlay-radius) !important;
+}
+#game-compatibility .eyebrow { color: var(--dos-accent) !important; }
+#game-compatibility strong { color: var(--dos-warning) !important; }
+#game-compatibility-picker-label, #speed-label { color: var(--dos-muted) !important; }
+#speed-select, #game-compatibility-select, #gamepad-mappings select {
+  background: var(--dos-field) !important;
+  border: 1px solid var(--dos-border) !important;
+  border-radius: var(--dos-overlay-radius) !important;
+  color: var(--dos-text) !important;
+  color-scheme: dark;
+}
+#gamepad-mappings label { border-bottom-color: var(--dos-border) !important; }
+#speed-notice:not([hidden]), #touch-fallback {
+  background: var(--dos-panel) !important;
+  border: 1px solid var(--dos-border) !important;
+  border-radius: var(--dos-overlay-radius) !important;
+  color: var(--dos-text) !important;
+}
+#speed-notice button {
+  background: var(--dos-button) !important;
+  border-color: var(--dos-accent) !important;
+  color: var(--dos-accent) !important;
+}
+#dos4all-tap-shortcuts, #dos4all-tap-right {
+  background: var(--dos-panel) !important;
+  border-color: var(--dos-border) !important;
+  border-radius: var(--dos-overlay-radius) !important;
+}
+#dos4all-tap-shortcuts .touch-key, #dos4all-tap-right .touch-key, .touch-key {
+  background: var(--dos-button) !important;
+  border: 1px solid var(--dos-border) !important;
+  border-radius: var(--dos-overlay-radius) !important;
+  color: var(--dos-text) !important;
+}
+#dos4all-tap-shortcuts .touch-key:active, #dos4all-tap-right .touch-key:active, .touch-key:active {
+  background: var(--dos-selected) !important;
+  border-color: var(--dos-accent) !important;
+}
+#loading { background: var(--dos-background) !important; }
+#loading-bar { accent-color: var(--dos-accent) !important; }
+#player-error { background: var(--dos-field) !important; border: 1px solid var(--dos-danger); color: var(--dos-text) !important; }
+#player .sidebar #dos4all-cycle-control { color: var(--dos-text) !important; }
+#player .sidebar #dos4all-cycle-control button { background: var(--dos-button) !important; color: var(--dos-text) !important; border: 1px solid var(--dos-border) !important; }
+button:focus-visible, select:focus-visible, #pause-panel :focus, #gamepad-panel :focus {
+  outline: 2px solid var(--dos-accent) !important;
+  outline-offset: 2px;
+}
+
+/* js-dos sidebar and settings: keep its complete chrome inside the selected launcher theme. */
+#player .sidebar,
+#player .sidebar-thin {
+  background: var(--dos-panel) !important;
+  color: var(--dos-text) !important;
+  border-color: var(--dos-border) !important;
+  box-shadow: inset 0 0 0 1px var(--dos-border), var(--dos-overlay-glow) !important;
+}
+#player .sidebar *,
+#player .sidebar-thin * {
+  color: inherit;
+  border-color: var(--dos-border) !important;
+  accent-color: var(--dos-accent) !important;
+}
+#player .sidebar button,
+#player .sidebar [role="button"],
+#player .sidebar select,
+#player .sidebar input:not([type="range"]):not([type="checkbox"]),
+#player .sidebar textarea {
+  background: var(--dos-button) !important;
+  color: var(--dos-text) !important;
+  border: 1px solid var(--dos-border) !important;
+  border-radius: var(--dos-overlay-radius) !important;
+  box-shadow: none !important;
+}
+#player .sidebar button:hover,
+#player .sidebar [role="button"]:hover,
+#player .sidebar select:focus,
+#player .sidebar input:focus,
+#player .sidebar textarea:focus {
+  border-color: var(--dos-accent) !important;
+  outline: 1px solid var(--dos-accent) !important;
+  outline-offset: 1px;
+}
+#player .sidebar input[type="range"] {
+  accent-color: var(--dos-accent) !important;
+  background: var(--dos-field) !important;
+  border: 1px solid var(--dos-border) !important;
+  border-radius: var(--dos-overlay-radius) !important;
+}
+#player .sidebar input[type="checkbox"],
+#player .sidebar input[type="radio"] {
+  accent-color: var(--dos-accent) !important;
+  outline-color: var(--dos-border) !important;
+}
+#player .sidebar hr,
+#player .sidebar [class*="border"],
+#player .sidebar [class*="separator"],
+#player .sidebar [class*="divider"] {
+  border-color: var(--dos-border) !important;
+}
+#player .sidebar [class*="switch"],
+#player .sidebar [role="switch"] {
+  border: 1px solid var(--dos-border) !important;
+  background: var(--dos-field) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dos-border) 35%, transparent) !important;
+}
+#player .sidebar [aria-checked="true"],
+#player .sidebar input:checked {
+  accent-color: var(--dos-accent) !important;
+}
+
+/* Final overlay frame pass: remove the inherited rectangular panel/button borders
+   and redraw the native launcher stepped double-rule treatment at the top level. */
+#pause-panel,
+#gamepad-panel,
+#loading-panel {
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: var(--dos-overlay-shadow) !important;
+  position: relative !important;
+  isolation: isolate !important;
+}
+#pause-panel::before,
+#gamepad-panel::before,
+#loading-panel::before,
+#pause-panel::after,
+#gamepad-panel::after,
+#loading-panel::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  pointer-events: none !important;
+  clip-path: polygon(
+    12px 0,
+    calc(100% - 12px) 0,
+    calc(100% - 12px) 3px,
+    calc(100% - 6px) 3px,
+    calc(100% - 6px) 6px,
+    100% 6px,
+    100% calc(100% - 6px),
+    calc(100% - 6px) calc(100% - 6px),
+    calc(100% - 6px) calc(100% - 3px),
+    calc(100% - 12px) calc(100% - 3px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    12px calc(100% - 3px),
+    6px calc(100% - 3px),
+    6px calc(100% - 6px),
+    0 calc(100% - 6px),
+    0 6px,
+    6px 6px,
+    6px 3px,
+    12px 3px
+  ) !important;
+}
+#pause-panel::before,
+#gamepad-panel::before,
+#loading-panel::before {
+  inset: 0 !important;
+  z-index: -2 !important;
+  background: var(--dos-border) !important;
+}
+#pause-panel::after,
+#gamepad-panel::after,
+#loading-panel::after {
+  inset: 3px !important;
+  z-index: -1 !important;
+  background: var(--dos-panel) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dos-border) 72%, var(--dos-panel)) !important;
+}
+#pause-panel > *,
+#gamepad-panel > *,
+#loading-panel > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Overlay actions use the same stepped corners and double-rule inset as launcher
+   action cards instead of standard rounded HTML button borders. */
+#pause-panel button,
+#gamepad-panel button {
+  --dos-button-border: var(--dos-border);
+  --dos-button-fill: var(--dos-button);
+  position: relative !important;
+  isolation: isolate !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline-offset: 3px;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+#pause-panel button::before,
+#gamepad-panel button::before,
+#pause-panel button::after,
+#gamepad-panel button::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  pointer-events: none !important;
+  clip-path: polygon(
+    8px 0,
+    calc(100% - 8px) 0,
+    calc(100% - 8px) 2px,
+    calc(100% - 4px) 2px,
+    calc(100% - 4px) 4px,
+    100% 4px,
+    100% calc(100% - 4px),
+    calc(100% - 4px) calc(100% - 4px),
+    calc(100% - 4px) calc(100% - 2px),
+    calc(100% - 8px) calc(100% - 2px),
+    calc(100% - 8px) 100%,
+    8px 100%,
+    8px calc(100% - 2px),
+    4px calc(100% - 2px),
+    4px calc(100% - 4px),
+    0 calc(100% - 4px),
+    0 4px,
+    4px 4px,
+    4px 2px,
+    8px 2px
+  ) !important;
+}
+#pause-panel button::before,
+#gamepad-panel button::before {
+  inset: 0 !important;
+  z-index: -2 !important;
+  background: var(--dos-button-border) !important;
+}
+#pause-panel button::after,
+#gamepad-panel button::after {
+  inset: 3px !important;
+  z-index: -1 !important;
+  background: var(--dos-button-fill) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dos-button-border) 72%, var(--dos-button-fill)) !important;
+}
+#pause-panel #resume-button {
+  --dos-button-border: var(--dos-accent);
+  --dos-button-fill: var(--dos-accent);
+  color: var(--dos-primary-ink) !important;
+}
+#pause-panel #favorite-button[aria-pressed="true"] {
+  --dos-button-border: var(--dos-warning);
+  --dos-button-fill: var(--dos-selected);
+  color: var(--dos-warning) !important;
+}
+#pause-panel #close-game-button {
+  --dos-button-border: var(--dos-danger);
+  --dos-button-fill: var(--dos-field);
+  color: var(--dos-danger) !important;
+}
+#pause-panel button:disabled,
+#gamepad-panel button:disabled {
+  --dos-button-border: var(--dos-border);
+  --dos-button-fill: var(--dos-field);
+  color: var(--dos-muted) !important;
+  opacity: .72;
+}
+#pause-panel button:hover:not(:disabled),
+#gamepad-panel button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+#pause-panel button:focus-visible,
+#gamepad-panel button:focus-visible {
+  outline: 2px solid var(--dos-accent) !important;
+  outline-offset: 2px !important;
+}
+
+/* Do not add the old rectangular spread-ring around the stepped frame. */
+#pause-panel,
+#gamepad-panel,
+#loading-panel {
+  box-shadow: 0 18px 52px rgb(0 0 0 / 58%) !important;
+}
+/* Make the inset rule explicit: the launcher uses a visible double-line frame. */
+#pause-panel::after,
+#gamepad-panel::after,
+#loading-panel::after {
+  inset: 4px !important;
+  border: 1px solid color-mix(in srgb, var(--dos-border) 62%, var(--dos-text)) !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+}
+#pause-panel button::after,
+#gamepad-panel button::after {
+  inset: 3px !important;
+  border: 1px solid color-mix(in srgb, var(--dos-button-border) 62%, var(--dos-text)) !important;
+  box-shadow: none !important;
+  box-sizing: border-box !important;
+}
+
+/* Inset hairline sits within the coloured stepped stroke, matching the launcher double rule. */
+#pause-panel::before,
+#gamepad-panel::before,
+#loading-panel::before {
+  box-shadow: inset 0 0 0 1px color-mix(
+    in srgb, var(--dos-border) 54%, var(--dos-background)
+  ) !important;
+}
+#pause-panel button::before,
+#gamepad-panel button::before {
+  box-shadow: inset 0 0 0 1px color-mix(
+    in srgb, var(--dos-button-border) 54%, var(--dos-button-fill)
+  ) !important;
+}
+
+/* Strong, visible secondary rule: native launcher panels use a dark inset blue line. */
+#pause-panel::after,
+#gamepad-panel::after,
+#loading-panel::after {
+  border: 2px solid color-mix(
+    in srgb, var(--dos-border) 65%, var(--dos-background)
+  ) !important;
+  background: var(--dos-panel) !important;
+  box-shadow: none !important;
+}
+#pause-panel button::after,
+#gamepad-panel button::after {
+  border: 2px solid color-mix(
+    in srgb, var(--dos-button-border) 65%, var(--dos-button-fill)
+  ) !important;
+  background: var(--dos-button-fill) !important;
+  box-shadow: none !important;
+}
+
+/* Exact port of MainActivity.dosAnsiPanelDrawable():
+   outer path inset 2px / 3px steps / 2px stroke;
+   inner path inset 6px / 2px steps / 1px stroke / #1B2EAA. */
+#pause-panel,
+#gamepad-panel,
+#loading-panel {
+  position: relative !important;
+  isolation: isolate !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: var(--dos-panel) !important;
+  box-shadow: 0 18px 52px rgb(0 0 0 / 58%) !important;
+}
+#pause-panel::before,
+#gamepad-panel::before,
+#loading-panel::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
+  padding: 2px !important;
+  background: var(--dos-border) !important;
+  clip-path: polygon(
+    11px 2px,
+    calc(100% - 11px) 2px,
+    calc(100% - 11px) 5px,
+    calc(100% - 8px) 5px,
+    calc(100% - 8px) 8px,
+    calc(100% - 5px) 8px,
+    calc(100% - 5px) calc(100% - 8px),
+    calc(100% - 8px) calc(100% - 8px),
+    calc(100% - 8px) calc(100% - 5px),
+    calc(100% - 11px) calc(100% - 5px),
+    calc(100% - 11px) calc(100% - 2px),
+    11px calc(100% - 2px),
+    11px calc(100% - 5px),
+    8px calc(100% - 5px),
+    8px calc(100% - 8px),
+    5px calc(100% - 8px),
+    5px 8px,
+    8px 8px,
+    8px 5px,
+    11px 5px
+  ) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  mask-composite: exclude !important;
+}
+#pause-panel::after,
+#gamepad-panel::after,
+#loading-panel::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
+  padding: 1px !important;
+  background: #1B2EAA !important;
+  clip-path: polygon(
+    12px 6px,
+    calc(100% - 12px) 6px,
+    calc(100% - 12px) 8px,
+    calc(100% - 10px) 8px,
+    calc(100% - 10px) 10px,
+    calc(100% - 8px) 10px,
+    calc(100% - 8px) calc(100% - 10px),
+    calc(100% - 10px) calc(100% - 10px),
+    calc(100% - 10px) calc(100% - 8px),
+    calc(100% - 12px) calc(100% - 8px),
+    calc(100% - 12px) calc(100% - 6px),
+    12px calc(100% - 6px),
+    12px calc(100% - 8px),
+    10px calc(100% - 8px),
+    10px calc(100% - 10px),
+    8px calc(100% - 10px),
+    8px 10px,
+    10px 10px,
+    10px 8px,
+    12px 8px
+  ) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  mask-composite: exclude !important;
+}
+#pause-panel > *,
+#gamepad-panel > *,
+#loading-panel > * {
+  position: relative !important;
+  z-index: 1 !important;
+}
+
+/* Launcher action buttons use that same native drawable for both strokes. */
+#pause-panel button,
+#gamepad-panel button {
+  position: relative !important;
+  isolation: isolate !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline-offset: 3px !important;
+  background: var(--dos-button-fill, var(--dos-button)) !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+#pause-panel button::before,
+#gamepad-panel button::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
+  padding: 2px !important;
+  background: var(--dos-button-border, var(--dos-border)) !important;
+  clip-path: polygon(
+    11px 2px,
+    calc(100% - 11px) 2px,
+    calc(100% - 11px) 5px,
+    calc(100% - 8px) 5px,
+    calc(100% - 8px) 8px,
+    calc(100% - 5px) 8px,
+    calc(100% - 5px) calc(100% - 8px),
+    calc(100% - 8px) calc(100% - 8px),
+    calc(100% - 8px) calc(100% - 5px),
+    calc(100% - 11px) calc(100% - 5px),
+    calc(100% - 11px) calc(100% - 2px),
+    11px calc(100% - 2px),
+    11px calc(100% - 5px),
+    8px calc(100% - 5px),
+    8px calc(100% - 8px),
+    5px calc(100% - 8px),
+    5px 8px,
+    8px 8px,
+    8px 5px,
+    11px 5px
+  ) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  mask-composite: exclude !important;
+}
+#pause-panel button::after,
+#gamepad-panel button::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: -1 !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
+  padding: 1px !important;
+  background: #1B2EAA !important;
+  clip-path: polygon(
+    12px 6px,
+    calc(100% - 12px) 6px,
+    calc(100% - 12px) 8px,
+    calc(100% - 10px) 8px,
+    calc(100% - 10px) 10px,
+    calc(100% - 8px) 10px,
+    calc(100% - 8px) calc(100% - 10px),
+    calc(100% - 10px) calc(100% - 10px),
+    calc(100% - 10px) calc(100% - 8px),
+    calc(100% - 12px) calc(100% - 8px),
+    calc(100% - 12px) calc(100% - 6px),
+    12px calc(100% - 6px),
+    12px calc(100% - 8px),
+    10px calc(100% - 8px),
+    10px calc(100% - 10px),
+    8px calc(100% - 10px),
+    8px 10px,
+    10px 10px,
+    10px 8px,
+    12px 8px
+  ) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  mask-composite: exclude !important;
+}
+#pause-panel #resume-button {
+  --dos-button-border: var(--dos-accent);
+  --dos-button-fill: var(--dos-accent);
+  color: #071326 !important;
+}
+#pause-panel #favorite-button[aria-pressed="true"] {
+  --dos-button-border: var(--dos-warning);
+  --dos-button-fill: var(--dos-selected);
+  color: var(--dos-warning) !important;
+}
+#pause-panel #close-game-button {
+  --dos-button-border: var(--dos-danger);
+  --dos-button-fill: var(--dos-field);
+  color: var(--dos-danger) !important;
+}
+#pause-panel button:disabled,
+#gamepad-panel button:disabled {
+  --dos-button-border: var(--dos-border);
+  --dos-button-fill: var(--dos-field);
+  color: var(--dos-muted) !important;
+  opacity: .72;
+}
+
+/* Native drawable bridge: exact two-stroke artwork is rasterized from
+   dosAnsiPanelDrawable() and nine-sliced to preserve its stepped corners. */
+#pause-panel,
+#gamepad-panel,
+#loading-panel {
+  border: 2px solid transparent !important;
+  border-image-source: var(--dos-frame-border-image) !important;
+  border-image-slice: 16 fill !important;
+  border-image-width: 16px !important;
+  border-image-outset: 0 !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  background: var(--dos-panel) !important;
+  box-shadow: 0 18px 52px rgb(0 0 0 / 58%) !important;
+}
+#pause-panel::before,
+#pause-panel::after,
+#gamepad-panel::before,
+#gamepad-panel::after,
+#loading-panel::before,
+#loading-panel::after {
+  content: none !important;
+  display: none !important;
+}
+#pause-panel > *,
+#gamepad-panel > *,
+#loading-panel > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* The native launcher uses the same drawable for its outlined action buttons. */
+#pause-panel button,
+#gamepad-panel button {
+  border: 2px solid transparent !important;
+  border-image-source: var(--dos-button-frame-image, var(--dos-frame-border-image)) !important;
+  border-image-slice: 16 fill !important;
+  border-image-width: 16px !important;
+  border-image-outset: 0 !important;
+  border-image-repeat: stretch !important;
+  border-radius: 0 !important;
+  background: var(--dos-button-fill, var(--dos-button)) !important;
+  box-shadow: none !important;
+  position: relative !important;
+  overflow: visible !important;
+}
+#pause-panel button::before,
+#pause-panel button::after,
+#gamepad-panel button::before,
+#gamepad-panel button::after {
+  content: none !important;
+  display: none !important;
+}
+#pause-panel #resume-button {
+  --dos-button-frame-image: var(--dos-accent-frame-image);
+  --dos-button-fill: var(--dos-accent);
+  color: #071326 !important;
+}
+#pause-panel #favorite-button[aria-pressed="true"] {
+  --dos-button-frame-image: var(--dos-warning-frame-image);
+  --dos-button-fill: var(--dos-selected);
+  color: var(--dos-warning) !important;
+}
+#pause-panel #close-game-button {
+  --dos-button-frame-image: var(--dos-danger-frame-image);
+  --dos-button-fill: var(--dos-field);
+  color: var(--dos-danger) !important;
+}
+#pause-panel button:disabled,
+#gamepad-panel button:disabled {
+  --dos-button-frame-image: var(--dos-frame-border-image);
+  --dos-button-fill: var(--dos-field);
+  color: var(--dos-muted) !important;
+  opacity: .72;
+}
+
+/* Keep the native sliced frame above inner content so all four panel edges show. */
+#pause-panel,
+#gamepad-panel,
+#loading-panel {
+  border: 0 !important;
+  border-image: none !important;
+  position: relative !important;
+  isolation: isolate !important;
+}
+#pause-panel::before,
+#gamepad-panel::before,
+#loading-panel::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 100 !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
+  border: 16px solid transparent !important;
+  border-image-source: var(--dos-frame-border-image) !important;
+  border-image-slice: 16 fill !important;
+  border-image-width: 16px !important;
+  border-image-outset: 0 !important;
+  border-image-repeat: stretch !important;
+}
+#pause-panel::after,
+#gamepad-panel::after,
+#loading-panel::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Put the exact same native frame above the button fill, not beneath its label/content. */
+#pause-panel button,
+#gamepad-panel button {
+  border: 0 !important;
+  border-image: none !important;
+  position: relative !important;
+  isolation: isolate !important;
+}
+#pause-panel button::before,
+#gamepad-panel button::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 20 !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
+  border: 16px solid transparent !important;
+  border-image-source: var(--dos-button-frame-image, var(--dos-frame-border-image)) !important;
+  border-image-slice: 16 fill !important;
+  border-image-width: 16px !important;
+  border-image-outset: 0 !important;
+  border-image-repeat: stretch !important;
+}
+#pause-panel button::after,
+#gamepad-panel button::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Clear legacy pseudo fills/clips; the nine-slice image must be transparent between strokes. */
+#pause-panel::before,
+#gamepad-panel::before,
+#loading-panel::before,
+#pause-panel button::before,
+#gamepad-panel button::before {
+  background: transparent !important;
+  clip-path: none !important;
+  -webkit-mask: none !important;
+  mask: none !important;
+  filter: none !important;
+}
+
+/* Subtle DOS launcher-style colour fills for in-game pause actions.
+   Each action gets a dark tinted centre instead of a flat/full-strength fill. */
+#pause-panel #resume-button {
+  --dos-button-border: var(--dos-accent);
+  --dos-button-frame-image: var(--dos-accent-frame-image);
+  --dos-button-fill: color-mix(in srgb, var(--dos-accent) 13%, var(--dos-background));
+  color: var(--dos-accent) !important;
+}
+#pause-panel #save-button,
+#pause-panel #pause-settings-button {
+  --dos-button-border: var(--dos-border);
+  --dos-button-frame-image: var(--dos-frame-border-image);
+  --dos-button-fill: color-mix(in srgb, var(--dos-accent) 10%, var(--dos-background));
+  color: var(--dos-text) !important;
+}
+#pause-panel #favorite-button {
+  --dos-button-border: var(--dos-warning);
+  --dos-button-frame-image: var(--dos-warning-frame-image);
+  --dos-button-fill: color-mix(in srgb, var(--dos-warning) 13%, var(--dos-background));
+  color: var(--dos-warning) !important;
+}
+#pause-panel #favorite-button[aria-pressed="true"] {
+  --dos-button-fill: color-mix(in srgb, var(--dos-warning) 22%, var(--dos-background));
+  color: var(--dos-warning) !important;
+}
+#pause-panel #library-button {
+  --dos-button-border: var(--dos-border);
+  --dos-button-frame-image: var(--dos-frame-border-image);
+  --dos-button-fill: color-mix(in srgb, var(--dos-text) 9%, var(--dos-background));
+  color: var(--dos-text) !important;
+}
+#pause-panel #close-game-button {
+  --dos-button-border: var(--dos-danger);
+  --dos-button-frame-image: var(--dos-danger-frame-image);
+  --dos-button-fill: color-mix(in srgb, var(--dos-danger) 13%, var(--dos-background));
+  color: var(--dos-danger) !important;
+}
+
+/* Input-settings actions share the same restrained blue-tinted button surface. */
+#gamepad-panel button {
+  --dos-button-border: var(--dos-border);
+  --dos-button-frame-image: var(--dos-frame-border-image);
+  --dos-button-fill: color-mix(in srgb, var(--dos-accent) 9%, var(--dos-background));
+  color: var(--dos-text) !important;
+}
+#gamepad-panel button:disabled,
+#pause-panel button:disabled {
+  --dos-button-fill: color-mix(in srgb, var(--dos-muted) 5%, var(--dos-background));
+  color: var(--dos-muted) !important;
+}
+
+/* The toolbar Menu control becomes Resume while paused; tint it like pause actions. */
+body.game-paused #player-toolbar #pause-button {
+  background: color-mix(in srgb, var(--dos-accent) 13%, var(--dos-background)) !important;
+  color: var(--dos-accent) !important;
+  border-color: var(--dos-accent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dos-accent) 22%, transparent) !important;
+}
+
+/* Match the launcher action-button fill palette exactly: dark colour tints,
+   not the brighter generic player button background. The stepped border art
+   remains on its existing pseudo-element and is not changed here. */
+#pause-panel #resume-button {
+  background: #002126 !important;
+  background-color: #002126 !important;
+  color: var(--dos-accent) !important;
+}
+#pause-panel #save-button,
+#pause-panel #pause-settings-button {
+  background: #06143B !important;
+  background-color: #06143B !important;
+  color: var(--dos-text) !important;
+}
+#pause-panel #favorite-button {
+  background: #171303 !important;
+  background-color: #171303 !important;
+  color: var(--dos-warning) !important;
+}
+#pause-panel #favorite-button[aria-pressed="true"] {
+  background: #211A08 !important;
+  background-color: #211A08 !important;
+}
+#pause-panel #library-button {
+  background: #07112D !important;
+  background-color: #07112D !important;
+  color: var(--dos-text) !important;
+}
+#pause-panel #close-game-button {
+  background: #1C080B !important;
+  background-color: #1C080B !important;
+  color: var(--dos-danger) !important;
+}
+#gamepad-panel button {
+  background: #06143B !important;
+  background-color: #06143B !important;
+}
+body.game-paused #player-toolbar #pause-button {
+  background: #002126 !important;
+  background-color: #002126 !important;
+  color: var(--dos-accent) !important;
+}
+
+/* Favourite uses the same dark amber fill as the launcher's Compatibility action,
+   including its selected/Remove favorite state. */
+#pause-panel #favorite-button,
+#pause-panel #favorite-button[aria-pressed="true"] {
+  background: #161305 !important;
+  background-color: #161305 !important;
+}
+
+/* Clip button background to the same stepped silhouette as its frame.
+   This prevents the tinted fill from showing as a rectangular tile beyond the border. */
+#pause-panel button,
+#gamepad-panel button {
+  clip-path: polygon(
+    11px 0,
+    calc(100% - 11px) 0,
+    calc(100% - 11px) 3px,
+    calc(100% - 8px) 3px,
+    calc(100% - 8px) 6px,
+    calc(100% - 5px) 6px,
+    calc(100% - 5px) calc(100% - 6px),
+    calc(100% - 8px) calc(100% - 6px),
+    calc(100% - 8px) calc(100% - 3px),
+    calc(100% - 11px) calc(100% - 3px),
+    calc(100% - 11px) 100%,
+    11px 100%,
+    11px calc(100% - 3px),
+    8px calc(100% - 3px),
+    8px calc(100% - 6px),
+    5px calc(100% - 6px),
+    5px 6px,
+    8px 6px,
+    8px 3px,
+    11px 3px
+  ) !important;
+  background-clip: border-box !important;
+}
+
+/* Slightly widen the header/footer actions without increasing their height. */
+#pause-panel #resume-button {
+  min-width: 136px !important;
+}
+#pause-panel #close-game-button {
+  min-width: 184px !important;
+}
+
+/* Give the Menu, Mouse and Joystick toolbar actions the same native stepped
+   frame and clipped tinted centre as the in-game pause-menu actions. */
+#player-toolbar button {
+  border: 0 !important;
+  border-radius: 0 !important;
+  position: relative !important;
+  isolation: isolate !important;
+  overflow: visible !important;
+  box-shadow: none !important;
+  background: var(--dos-button-fill, var(--dos-button)) !important;
+  background-color: var(--dos-button-fill, var(--dos-button)) !important;
+  clip-path: polygon(
+    11px 0,
+    calc(100% - 11px) 0,
+    calc(100% - 11px) 3px,
+    calc(100% - 8px) 3px,
+    calc(100% - 8px) 6px,
+    calc(100% - 5px) 6px,
+    calc(100% - 5px) calc(100% - 6px),
+    calc(100% - 8px) calc(100% - 6px),
+    calc(100% - 8px) calc(100% - 3px),
+    calc(100% - 11px) calc(100% - 3px),
+    calc(100% - 11px) 100%,
+    11px 100%,
+    11px calc(100% - 3px),
+    8px calc(100% - 3px),
+    8px calc(100% - 6px),
+    5px calc(100% - 6px),
+    5px 6px,
+    8px 6px,
+    8px 3px,
+    11px 3px
+  ) !important;
+  background-clip: border-box !important;
+}
+#player-toolbar button::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 20 !important;
+  pointer-events: none !important;
+  box-sizing: border-box !important;
+  border: 16px solid transparent !important;
+  border-image-source: var(--dos-button-frame-image, var(--dos-frame-border-image)) !important;
+  border-image-slice: 16 fill !important;
+  border-image-width: 16px !important;
+  border-image-outset: 0 !important;
+  border-image-repeat: stretch !important;
+  background: transparent !important;
+  clip-path: none !important;
+}
+#player-toolbar button::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* Menu follows the same accent treatment as Resume. */
+#player-toolbar #pause-button {
+  --dos-button-frame-image: var(--dos-accent-frame-image);
+  --dos-button-fill: #002126;
+  background: #002126 !important;
+  background-color: #002126 !important;
+  color: var(--dos-accent) !important;
+}
+
+/* Mouse and Joystick use the standard blue action frame and dark blue fill. */
+#player-toolbar #pointer-button,
+#player-toolbar #joystick-button {
+  --dos-button-frame-image: var(--dos-frame-border-image);
+  --dos-button-fill: #06143B;
+  background: #06143B !important;
+  background-color: #06143B !important;
+  color: var(--dos-text) !important;
+}
+
+/* Preserve a visible selected state without reverting to a flat gold button. */
+#player-toolbar #pointer-button[aria-pressed="true"],
+#player-toolbar #joystick-button[aria-pressed="true"] {
+  --dos-button-frame-image: var(--dos-warning-frame-image);
+  --dos-button-fill: #161305;
+  background: #161305 !important;
+  background-color: #161305 !important;
+  color: var(--dos-warning) !important;
+}

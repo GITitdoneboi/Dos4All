@@ -48,14 +48,34 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 3
-        versionName = '1.1.0-rc.1'
+        versionName = '1.1.0'
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    signingConfigs {
+        release {
+            def releaseKeystorePath = System.getenv('DOS4ALL_RELEASE_KEYSTORE')
+            def releaseStorePassword = System.getenv('DOS4ALL_RELEASE_STORE_PASSWORD')
+            def releaseKeyPassword = System.getenv('DOS4ALL_RELEASE_KEY_PASSWORD') ?: releaseStorePassword
+            if (releaseKeystorePath && releaseStorePassword && releaseKeyPassword) {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseStorePassword
+                keyAlias System.getenv('DOS4ALL_RELEASE_KEY_ALIAS') ?: 'dos4all'
+                keyPassword releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
         debug {
             applicationIdSuffix '.retroidfix'
             versionNameSuffix '-retroid-fix'
+        }
+        release {
+            def releaseSigningConfigured = System.getenv('DOS4ALL_RELEASE_KEYSTORE') &&
+                System.getenv('DOS4ALL_RELEASE_STORE_PASSWORD')
+            if (releaseSigningConfigured) signingConfig signingConfigs.release
+            minifyEnabled false
         }
     }
     buildFeatures {

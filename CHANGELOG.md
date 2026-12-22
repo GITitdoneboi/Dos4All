@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0-rc.1 (pre-release)
+## 1.1.0 (2026-12-22)
 
 - Add selectable Original, Classic DOS Blue and Amber CRT launcher themes,
   a home-screen Theme shortcut, and System UI, Android Monospace and Spleen

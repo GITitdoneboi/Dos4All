@@ -35,5 +35,3 @@ internal class PriorityArtworkExecutor(threads: Int) : ThreadPoolExecutor(
         const val DEFAULT_PRIORITY = 2_000_000
     }
 }
-
-\n

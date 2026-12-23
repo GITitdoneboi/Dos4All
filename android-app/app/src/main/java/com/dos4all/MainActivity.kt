@@ -134,6 +134,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private var selectedExoDosId: String? = null
     @Volatile private var exoDetailsRequestGeneration = 0
     private var retroUserSelectedGame = false
+    private var initialDosCatalogueSelectionPending = true;
+    private var dosInitialGameFocusPending = true
     private var retroExoShown = 60
     private lateinit var retroShell: LinearLayout
     private lateinit var legacyHome: View
@@ -3802,6 +3804,26 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         localViewToggle.text = if (localListView) "L" else "G"
         localViewToggle.contentDescription = if (localListView) "List view" else "Grid view"
 
+        var focusInitialDosGame = false
+        if (initialDosCatalogueSelectionPending && usesDosGameLauncher()) {
+            val firstInitialId = when (dosCatalogSource) {
+                "EXODOS" -> allRetroExoGames.firstOrNull()?.id
+                "RGB" -> retroClassicGames.firstOrNull()?.let { "classicdosgames:" + it.id }
+                else -> orderedGames.firstOrNull()?.id
+            }
+            if (firstInitialId != null) {
+                selectedLocalGameId = null
+                selectedClassicGameId = null
+                selectedExoDosId = null
+                when (dosCatalogSource) {
+                    "EXODOS" -> selectedExoDosId = firstInitialId
+                    "RGB" -> selectedClassicGameId = firstInitialId
+                    else -> selectedLocalGameId = firstInitialId
+                }
+                initialDosCatalogueSelectionPending = false
+                focusInitialDosGame = true
+            }
+        }
         if (selectedExoDosId != null && allRetroExoGames.none { it.id == selectedExoDosId }) {
             selectedExoDosId = null
         }
@@ -4190,7 +4212,22 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 height = dp(48)
             })
         }
-        localGames.post { loadVisibleThumbnails() }
+        if (focusInitialDosGame) {
+            localGames.post {
+                localGames.getChildAt(0)?.requestFocus()
+                localGamesScroll.scrollTo(0, 0)
+            }
+        }        localGames.post { loadVisibleThumbnails() }
+        if (usesDosGameLauncher() && dosInitialGameFocusPending &&
+            (retroExoGames.isNotEmpty() || retroClassicGames.isNotEmpty() || orderedGames.isNotEmpty())) {
+            dosInitialGameFocusPending = false
+            localGames.post {
+                localGames.getChildAt(0)?.let { firstGame ->
+                    firstGame.requestFocus()
+                    localGamesScroll.smoothScrollTo(0, 0)
+                }
+            }
+        }
         if (::home.isInitialized) applyLauncherTheme(home)
     }
 
@@ -6450,6 +6487,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         val chosenExo = exoIndex?.entries?.firstOrNull { it.id == selectedExoDosId }
         refreshRetroDetails(selected, state, chosenClassic, chosenExo)
+        // Recreated details buttons are added after the catalogue refresh; reapply the DOS action-frame theme.
+        if (::home.isInitialized) applyLauncherTheme(home)
     }
 
     private fun moveDosCatalogueSelection(delta: Int) {

@@ -30,6 +30,10 @@
   DOS left-click and RB always holds DOS right-click simultaneously; the
   original Q/E shoulder mappings return when Mouse mode is off.
 
+- Add per-artwork loading indicators for queued, fetching, retrying and unavailable
+  artwork. Add artwork thumbnails to DOS list rows and feed visible rows through
+  the existing viewport-prioritized loader so selection is not required to fetch.
+
 - Add catalogue sorting and filtering controls, with Random as the default order and filters for compatibility, favourites, release-year range and eXoDOS genres.
 - Split combined eXoDOS genre metadata into individual filterable tags.
 - Refine catalogue cards and game details with compact compatibility badges and clearer year, size and status presentation.

@@ -78,22 +78,27 @@ flowchart LR
   after a process restart. Legacy OPFS bundles are left intact but ignored;
   IndexedDB save keys remain `game:{id}` without migration or deletion.
   Installed provider artwork is a bounded, atomic sidecar keyed by stable
-  game id. Visible cards backfill missing artwork from provider caches or the
-  provider. Expired or non-cacheable art is not retained offline; imported
-  bundles currently use a placeholder. Artwork errors do not block launch.
-  Removing a cached game must not delete its saves unless the user explicitly
-  chooses that action.
+  game id. Visible grid cards and DOS list rows backfill missing artwork from
+  provider caches or the provider. DOS list rows remain text-only and carry an
+  invisible image target used solely to prefetch artwork for visible and near-
+  visible rows; selected details consume the warmed memory/disk cache. Visible
+  rows outrank near-viewport prefetch. Artwork frames show a non-blocking
+  spinner/status while queued or loading, clear it on success, and retain a
+  retry/unavailable state on failure. Imported bundles are inspected for supported
+  image assets and fall back to a placeholder when none are found.
+  Expired or non-cacheable art is not retained offline. Artwork errors do not
+  block launch. Removing a cached game must not delete its saves unless the user
+  explicitly chooses that action.
 - The default control profile preserves bundle-defined js-dos layers and adds
   optional app-level keyboard and direct-touch mouse modes. Mouse movement is
-  also available from either Android analog stick in Pointer mode (20% radial
-  dead zone, time-based relative movement). L1/R1 hold left/right mouse buttons.
-  These inputs bypass keyboard mappings only in Pointer mode; other mappings
-  remain intact. Touch and controller mouse buttons share ownership so one
-  input cannot prematurely release another's drag.
-  Touchscreen pointer input is normalized against the letterboxed game viewport. Keyboard/pointer mode
-  choices persist per game. Android controller buttons and axes map to
-  configurable per-game keyboard keys; generic defaults are not validated
-  game-specific profiles. Paddle profiles remain future work.
+  also available from either Android analog stick in Mouse mode (20% radial dead
+  zone, time-based relative movement). LB and RB hold DOS left/right mouse
+  buttons simultaneously while Mouse mode is enabled; their configured keyboard
+  mappings are restored when it is off. Touchscreen pointer input is normalized
+  against the letterboxed game viewport. Keyboard/pointer mode choices persist
+  per game. Android controller buttons and axes map to configurable per-game
+  keyboard keys; generic defaults are not validated game-specific profiles.
+  Paddle profiles remain future work.
 - Online catalogue availability is not a grant to redistribute the game.
   The user audits game-content rights. The app still enforces provider access
   restrictions and does not label an item licensed.

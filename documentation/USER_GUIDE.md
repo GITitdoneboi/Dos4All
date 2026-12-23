@@ -117,7 +117,12 @@ configuration index and only the selected game, not the full collection.
 Title screenshots are looked up in the public eXoDOS metadata archive when
 an unambiguous match exists. A cached public ZIP member listing selects the
 actual JPG, PNG or GIF screenshot rather than guessing its filename. Online
-browsing does not require installing a game; missing artwork shows a placeholder. Some games
+browsing does not require installing a game; missing artwork shows a placeholder.
+DOS catalogue list rows remain text-only. Visible and near-visible rows quietly
+prefetch artwork in the background, so opening a game's details does not have to
+start the first artwork request. Artwork windows show a small loading spinner/status
+while artwork is queued or fetched, then clear it on success or show an
+unavailable/retry state when no image is returned. Some games
 require unsupported configurations, multiple drives or scripts and are
 reported as unsupported rather than converted silently.
 Public availability is not a license.

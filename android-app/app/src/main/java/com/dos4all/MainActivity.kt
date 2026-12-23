@@ -1428,6 +1428,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             overScrollMode = View.OVER_SCROLL_NEVER
             setBackgroundColor(0xFF00051D.toInt())
             addView(localGames, ViewGroup.LayoutParams(-1, -2))
+            setOnScrollChangeListener { _, _, _, _, _ -> loadVisibleThumbnails() }
         }
         val catalogueViewport = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1574,6 +1575,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 selectedLocalGameId = item.id
                 refreshLibrary()
             }
+            val artworkTag = when (item) {
+                is LibraryItem.Imported -> PendingImportedArtwork(item.game)
+                is LibraryItem.Installed -> PendingInstalledArtwork(item.game)
+            }
             val titleView = TextView(this@MainActivity).apply {
                 text = item.title
                 textSize = 15f
@@ -1616,6 +1621,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 contentDescription = "Change compatibility for ${item.title}: $statusDescription"
                 setOnClickListener { showGameCompatibilityPicker(item.id, item.title) { refreshLibrary() } }
             }, LinearLayout.LayoutParams(dp(36), dp(22)))
+            addView(dosArtworkPrefetchView(artworkTag), LinearLayout.LayoutParams(1, 1))
         }
     }
     private fun dosClassicCatalogueRow(
@@ -1635,7 +1641,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             size = "—",
             status = status,
             selected = selected,
-            isFavorite = id in state.favoriteIds
+            isFavorite = id in state.favoriteIds,
+            artworkTag = game.thumbnailUrl?.let { PendingThumbnail(it) }
         ) {
             selectedLocalGameId = null
             selectedExoDosId = null
@@ -1657,7 +1664,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             size = if (entry.size > 0) formatBytes(entry.size) else "—",
             status = gameCompatibility(entry),
             selected = selected,
-            isFavorite = entry.id in state.favoriteIds
+            isFavorite = entry.id in state.favoriteIds,
+            artworkTag = PendingThumbnail("exodos-art:" + entry.id)
         ) {
             selectedLocalGameId = null
             selectedClassicGameId = null
@@ -1673,6 +1681,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         status: GameCompatibility,
         selected: Boolean,
         isFavorite: Boolean,
+        artworkTag: Any? = null,
         onSelect: () -> Unit
     ): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -1733,6 +1742,72 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }, FrameLayout.LayoutParams(dp(36), dp(24), Gravity.CENTER))
         }
         addView(statusCell, LinearLayout.LayoutParams(dp(94), dp(36)))
+        addView(dosArtworkPrefetchView(artworkTag), LinearLayout.LayoutParams(1, 1))
+    }
+
+    private fun dosArtworkPrefetchView(artworkTag: Any?): ImageView =
+        ImageView(this).apply {
+            visibility = View.INVISIBLE
+            isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            contentDescription = null
+            tag = artworkTag
+        }
+
+    private fun updateArtworkStatus(target: ImageView, message: String?, loading: Boolean = false) {
+        val frame = target.parent as? FrameLayout ?: return
+        var indicator = frame.findViewWithTag<LinearLayout>("dos4all-artwork-status")
+        if (message == null) {
+            indicator?.visibility = View.GONE
+            return
+        }
+        if (indicator == null) {
+            val spinner = ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
+                isIndeterminate = true
+                indeterminateTintList = android.content.res.ColorStateList.valueOf(0xFF19DCE8.toInt())
+            }
+            val label = TextView(this).apply {
+                textSize = 9f
+                maxLines = 1
+                typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+                setTextColor(0xFFF0F6FF.toInt())
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            indicator = LinearLayout(this).apply {
+                tag = "dos4all-artwork-status"
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(1), dp(3), dp(1))
+                background = GradientDrawable().apply {
+                    setColor(0xD9081426.toInt())
+                    cornerRadius = dp(4).toFloat()
+                    setStroke(dp(1), 0xFF2A526D.toInt())
+                }
+                addView(spinner, LinearLayout.LayoutParams(dp(12), dp(12)))
+                addView(label, LinearLayout.LayoutParams(-2, -1).apply { leftMargin = dp(4) })
+            }
+            val compactFrame = (frame.width.takeIf { it > 0 } ?: frame.measuredWidth) <= dp(86)
+            val indicatorLayout = if (compactFrame) {
+                FrameLayout.LayoutParams(dp(18), dp(18), Gravity.TOP or Gravity.END).apply {
+                    topMargin = dp(2)
+                    rightMargin = dp(2)
+                }
+            } else {
+                FrameLayout.LayoutParams(-2, dp(20), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                    bottomMargin = dp(3)
+                }
+            }
+            frame.addView(indicator, indicatorLayout)
+        }
+        val statusView = indicator ?: return
+        val spinner = statusView.getChildAt(0)
+        val label = statusView.getChildAt(1) as TextView
+        val compact = (frame.width.takeIf { it > 0 } ?: frame.measuredWidth) <= dp(86)
+        spinner.visibility = if (loading) View.VISIBLE else View.GONE
+        label.text = if (compact && !loading) "!" else if (compact) "" else message
+        label.visibility = if (compact && loading) View.GONE else View.VISIBLE
+        statusView.contentDescription = message
+        statusView.visibility = View.VISIBLE
     }
 
     private fun styleDosArtworkFrame(frame: FrameLayout) {
@@ -5357,17 +5432,65 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
         }
         if (::localGames.isInitialized && localGames.isShown) {
-            for (i in 0 until localGames.childCount) {
-                val card = localGames.getChildAt(i) as? ViewGroup ?: continue
-                val artwork = card.getChildAt(0) as? FrameLayout ?: continue
-                val image = artwork.getChildAt(1) as? ImageView ?: continue
-                val pendingImported = image.tag as? PendingImportedArtwork
-                if (pendingImported != null) {
-                    card.getLocationOnScreen(location)
+            if (usesDosGameLauncher() && !dosGridView) {
+                for (i in 0 until localGames.childCount) {
+                    val row = localGames.getChildAt(i) as? ViewGroup ?: continue
+                    if (!row.isLaidOut || row.isLayoutRequested || row.childCount == 0) continue
+                    row.getLocationOnScreen(location)
                     val top = location[1]
-                    val nearViewport = top + card.height >= viewport.top - margin &&
+                    val nearViewport = top + row.height >= viewport.top - margin &&
                         top <= viewport.bottom + margin
-                    if (nearViewport) {
+                    if (!nearViewport) continue
+                    val image = row.getChildAt(row.childCount - 1) as? ImageView ?: continue
+                    val visible = top + row.height > viewport.top && top < viewport.bottom
+                    val distance = if (visible) 0 else 1
+                    val verticalDistance = when {
+                        top > viewport.bottom -> top - viewport.bottom
+                        top + row.height < viewport.top -> viewport.top - (top + row.height)
+                        else -> 0
+                    }
+                    val priority = distance * 1_000_000 + verticalDistance
+                    when (val pending = image.tag) {
+                        is PendingThumbnail -> prioritizedLoads += priority to {
+                            loadThumbnail(pending.url, image, priority = priority)
+                        }
+                        is PendingImportedArtwork -> prioritizedLoads += priority to {
+                            loadImportedArtwork(pending.game, image, null)
+                        }
+                        is PendingInstalledArtwork -> prioritizedLoads += priority to {
+                            loadInstalledArtwork(pending.game, image, null)
+                        }
+                    }
+                }
+            } else {
+                for (i in 0 until localGames.childCount) {
+                    val card = localGames.getChildAt(i) as? ViewGroup ?: continue
+                    val artwork = card.getChildAt(0) as? FrameLayout ?: continue
+                    val image = artwork.getChildAt(1) as? ImageView ?: continue
+                    val pendingImported = image.tag as? PendingImportedArtwork
+                    if (pendingImported != null) {
+                        card.getLocationOnScreen(location)
+                        val top = location[1]
+                        val nearViewport = top + card.height >= viewport.top - margin &&
+                            top <= viewport.bottom + margin
+                        if (nearViewport) {
+                            val visible = top + card.height > viewport.top && top < viewport.bottom
+                            val verticalDistance = when {
+                                top > viewport.bottom -> top - viewport.bottom
+                                top + card.height < viewport.top -> viewport.top - (top + card.height)
+                                else -> 0
+                            }
+                            val distance = if (visible) 0 else 1
+                            prioritizedLoads += (distance * 1_000_000 + verticalDistance) to {
+                                loadImportedArtwork(pendingImported.game, image, artwork.getChildAt(0))
+                            }
+                        }
+                        continue
+                    }
+                    val pendingClassic = image.tag as? PendingThumbnail
+                    if (pendingClassic != null) {
+                        card.getLocationOnScreen(location)
+                        val top = location[1]
                         val visible = top + card.height > viewport.top && top < viewport.bottom
                         val verticalDistance = when {
                             top > viewport.bottom -> top - viewport.bottom
@@ -5376,15 +5499,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         }
                         val distance = if (visible) 0 else 1
                         prioritizedLoads += (distance * 1_000_000 + verticalDistance) to {
-                            loadImportedArtwork(pendingImported.game, image, artwork.getChildAt(0))
+                            loadThumbnail(pendingClassic.url, image, artwork.getChildAt(0),
+                                pendingClassic.retriesRemaining, distance * 1_000_000 + verticalDistance)
                         }
+                        continue
                     }
-                    continue
-                }
-                val pendingClassic = image.tag as? PendingThumbnail
-                if (pendingClassic != null) {
+                    val pending = image.tag as? PendingInstalledArtwork ?: continue
                     card.getLocationOnScreen(location)
                     val top = location[1]
+                    if (top + card.height < viewport.top - margin || top > viewport.bottom + margin) continue
                     val visible = top + card.height > viewport.top && top < viewport.bottom
                     val verticalDistance = when {
                         top > viewport.bottom -> top - viewport.bottom
@@ -5393,24 +5516,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     }
                     val distance = if (visible) 0 else 1
                     prioritizedLoads += (distance * 1_000_000 + verticalDistance) to {
-                        loadThumbnail(pendingClassic.url, image, artwork.getChildAt(0),
-                            pendingClassic.retriesRemaining, distance * 1_000_000 + verticalDistance)
+                        loadInstalledArtwork(pending.game, image, artwork.getChildAt(0))
                     }
-                    continue
-                }
-                val pending = image.tag as? PendingInstalledArtwork ?: continue
-                card.getLocationOnScreen(location)
-                val top = location[1]
-                if (top + card.height < viewport.top - margin || top > viewport.bottom + margin) continue
-                val visible = top + card.height > viewport.top && top < viewport.bottom
-                val verticalDistance = when {
-                    top > viewport.bottom -> top - viewport.bottom
-                    top + card.height < viewport.top -> viewport.top - (top + card.height)
-                    else -> 0
-                }
-                val distance = if (visible) 0 else 1
-                prioritizedLoads += (distance * 1_000_000 + verticalDistance) to {
-                    loadInstalledArtwork(pending.game, image, artwork.getChildAt(0))
                 }
             }
         }
@@ -5428,21 +5535,26 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun launcherColumnCount(): Int = catalogColumnCount(resources.configuration.screenWidthDp)
 
-    private fun loadImportedArtwork(game: LocalGame, target: ImageView, fallback: View) {
+    private fun loadImportedArtwork(game: LocalGame, target: ImageView, fallback: View?) {
         if ((target.tag as? PendingImportedArtwork)?.game != game) return
         target.tag = game
+        updateArtworkStatus(target, "Loading artwork…", loading = true)
         val cacheKey = "local-bundle-art:" + game.id
         thumbnailCache.get(cacheKey)?.let { cached ->
             if (cached.expiresAt > System.currentTimeMillis()) {
                 target.setImageBitmap(cached.bitmap)
-                fallback.visibility = View.GONE
+                fallback?.visibility = View.GONE
+                updateArtworkStatus(target, null)
                 return
             }
             thumbnailCache.remove(cacheKey)
         }
         val archive = File(bundleDirectory, game.fileName)
-        if (!archive.isFile) return
-        val targetWidth = target.width.takeIf { it > 0 } ?: dp(220)
+        if (!archive.isFile) {
+            updateArtworkStatus(target, "Artwork unavailable")
+            return
+        }
+        val targetWidth = target.width.takeIf { it > dp(8) } ?: dp(220)
         try {
             artworkExecutor.execute {
                 val bitmap = try {
@@ -5491,20 +5603,27 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         ThumbnailMemoryEntry(bitmap, System.currentTimeMillis() + 24L * 60L * 60L * 1000L))
                 }
                 runOnUiThread {
-                    if (target.tag == game && target.isAttachedToWindow && bitmap != null) {
-                        target.setImageBitmap(bitmap)
-                        fallback.visibility = View.GONE
+                    if (target.tag == game && target.isAttachedToWindow) {
+                        if (bitmap != null) {
+                            target.setImageBitmap(bitmap)
+                            fallback?.visibility = View.GONE
+                            updateArtworkStatus(target, null)
+                        } else {
+                            updateArtworkStatus(target, "Artwork unavailable")
+                        }
                     }
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             target.tag = PendingImportedArtwork(game)
+            updateArtworkStatus(target, "Queued…", loading = true)
         }
     }
 
-    private fun loadInstalledArtwork(game: InstalledGame, target: ImageView, fallback: View) {
+    private fun loadInstalledArtwork(game: InstalledGame, target: ImageView, fallback: View?) {
         if ((target.tag as? PendingInstalledArtwork)?.game != game) return
         target.tag = game
+        updateArtworkStatus(target, "Loading artwork…", loading = true)
         val source = when {
             game.id.startsWith("internet-archive:") ->
                 "archive-screenshot:${game.id.removePrefix("internet-archive:")}"
@@ -5513,7 +5632,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             game.id.startsWith("exodos:") -> "exodos-art:${game.id}"
             else -> null
         }
-        val targetWidth = target.width.takeIf { it > 0 } ?: dp(220)
+        val targetWidth = target.width.takeIf { it > dp(8) } ?: dp(220)
         try {
             artworkExecutor.execute {
                 val bitmap = try {
@@ -5553,15 +5672,21 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     Log.w("Dos4All", "Could not load installed artwork for ${game.id}", error)
                     null
                 }
-                if (bitmap != null) runOnUiThread {
+                runOnUiThread {
                     if (target.tag == game && target.isAttachedToWindow) {
-                        target.setImageBitmap(bitmap)
-                        fallback.visibility = View.GONE
+                        if (bitmap != null) {
+                            target.setImageBitmap(bitmap)
+                            fallback?.visibility = View.GONE
+                            updateArtworkStatus(target, null)
+                        } else {
+                            updateArtworkStatus(target, "Artwork unavailable")
+                        }
                     }
                 }
             }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             target.tag = PendingInstalledArtwork(game)
+            updateArtworkStatus(target, "Queued…", loading = true)
         }
     }
 
@@ -5573,15 +5698,17 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         priority: Int = PriorityArtworkExecutor.DEFAULT_PRIORITY
     ) {
         target.tag = url
+        updateArtworkStatus(target, "Loading artwork…", loading = true)
         thumbnailCache.get(url)?.let { entry ->
             if (entry.expiresAt > System.currentTimeMillis()) {
                 target.setImageBitmap(entry.bitmap)
                 fallback?.visibility = View.GONE
+                updateArtworkStatus(target, null)
                 return
             }
             thumbnailCache.remove(url)
         }
-        val targetWidth = target.width.takeIf { it > 0 } ?: classicCardWidth
+        val targetWidth = target.width.takeIf { it > dp(8) } ?: classicCardWidth
         try {
             artworkExecutor.execute(Runnable {
                 val result = try {
@@ -5610,7 +5737,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                                 "Artwork unavailable"
                             }
                             runOnUiThread {
-                                if (target.tag == url) (fallback as? TextView)?.text = unavailable
+                                if (target.tag == url) { (fallback as? TextView)?.text = unavailable; updateArtworkStatus(target, unavailable) }
                             }
                             return@Runnable
                         }
@@ -5629,7 +5756,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 } catch (error: IOException) {
                     Log.w("Dos4All", "Could not load provider thumbnail for $url", error)
                     runOnUiThread {
-                        if (target.tag == url) (fallback as? TextView)?.text = "Artwork temporarily unavailable"
+                        if (target.tag == url) { (fallback as? TextView)?.text = "Artwork temporarily unavailable"; updateArtworkStatus(target, if (retriesRemaining > 0) "Retrying artwork…" else "Artwork unavailable", loading = retriesRemaining > 0) }
                     }
                     if (retriesRemaining > 0) target.postDelayed({
                         if (target.isAttachedToWindow && target.tag == url) {
@@ -5647,11 +5774,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     if (target.tag == url) {
                         target.setImageBitmap(bitmap)
                         fallback?.visibility = View.GONE
+                        updateArtworkStatus(target, null)
                     }
                 }
             }, priority)
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             target.tag = PendingThumbnail(url, retriesRemaining)
+            updateArtworkStatus(target, "Queued…", loading = true)
         }
     }
 

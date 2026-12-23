@@ -15,15 +15,15 @@ function section(start, end) {
   return source.slice(from, to);
 }
 
-test("DOS launcher gives initial focus to the first available game exactly once", () => {
+test("DOS launcher only gives initial focus to grid cards; table rows use explicit selection colour", () => {
   assert.match(source, /private var dosInitialGameFocusPending = true/);
-  const refresh = section("private fun refreshLibrary()", "private fun retroGridParams(");
+  const refresh = section("private fun refreshLibraryContent()", "private fun retroGridParams(");
   assert.match(refresh, /dosInitialGameFocusPending &&[\s\S]*?retroExoGames\.isNotEmpty\(\) \|\| retroClassicGames\.isNotEmpty\(\) \|\| orderedGames\.isNotEmpty\(\)/);
-  assert.match(refresh, /dosInitialGameFocusPending = false[\s\S]*?localGames\.getChildAt\(0\)\?\.let \{ firstGame ->\s*firstGame\.requestFocus\(\)/);
+  assert.match(refresh, /dosInitialGameFocusPending = false[\s\S]*?localGames\.getChildAt\(0\)\?\.let \{ firstGame ->\s*if \(dosGridView\) firstGame\.requestFocus\(\)/);
 });
 
 test("direct catalogue selection refresh reapplies the DOS game-panel action frames", () => {
   const refresh = section("private fun refreshDosSelectionDetails()", "private fun moveDosCatalogueSelection(");
-  assert.match(refresh, /refreshRetroDetails\(selected, state, chosenClassic, chosenExo\)\s*\/\/ Recreated details buttons are added after the catalogue refresh; reapply the DOS action-frame theme\.\s*if \(::home\.isInitialized\) applyLauncherTheme\(home\)/);
+  assert.match(refresh, /refreshRetroDetails\(selected, state, chosenClassic, chosenExo\)\s*\/\/ Recreated details buttons are added after the catalogue refresh; reapply the DOS action-frame theme\.\s*if \(::home\.isInitialized\) applyLauncherTheme\(localDetails\)/);
   assert.match(source, /private fun dosAnsiActionDrawable\(actionTag: String\)/);
 });

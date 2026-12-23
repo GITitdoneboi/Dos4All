@@ -82,6 +82,8 @@
 
 ## Launcher and player UI invariants
 
+- Read `documentation/UI_STYLE_GUIDE.md` before changing visible UI. Reuse its typography roles, semantic palette tokens, dimensions and frame treatments; do not invent one-off sizes or colours without documenting their role. Update the guide and `tests/ui-style-guide.test.mjs` whenever those values or the theme scaling rules change.
+
 - Choose the initial eXoDOS game from the already sorted and filtered visible
   catalogue, not from provider index order. Apply the initial selection and
   controller/keyboard focus once after the first usable catalogue list is

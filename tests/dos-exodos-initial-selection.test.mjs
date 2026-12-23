@@ -17,7 +17,7 @@ test('eXoDOS initial selection follows the visible sorted and filtered catalogue
   assert.match(load, /if \(!retroUserSelectedGame && loaded\.entries\.isNotEmpty\(\)\) \{\s*selectedLocalGameId = null\s*selectedClassicGameId = null\s*[\s\S]*?selectedExoDosId = null\s*\}/);
   assert.doesNotMatch(load, /selectedExoDosId\s*=\s*loaded\.entries\.first\(\)\.id/);
 
-  const refresh = section('private fun refreshLibrary()', 'private fun retroGridParams(');
+  const refresh = section('private fun refreshLibraryContent()', 'private fun retroGridParams(');
   const buildSortedList = refresh.indexOf('val allRetroExoGames =');
   const chooseInitialSelection = refresh.indexOf('selectedExoDosId = retroExoGames.first().id');
   assert.ok(buildSortedList >= 0, 'refreshLibrary must build the sorted eXoDOS list');
@@ -25,7 +25,7 @@ test('eXoDOS initial selection follows the visible sorted and filtered catalogue
 });
 test('DOS launcher selects the first sorted game once at startup and focuses its row', () => {
   assert.match(source, /private var initialDosCatalogueSelectionPending = true/);
-  const refresh = section('private fun refreshLibrary()', 'private fun retroGridParams(');
+  const refresh = section('private fun refreshLibraryContent()', 'private fun retroGridParams(');
   const sorted = refresh.indexOf('val allRetroExoGames =');
   const initial = refresh.indexOf('if (initialDosCatalogueSelectionPending && usesDosGameLauncher())');
   const chosenFirst = refresh.indexOf('selectedExoDosId = firstInitialId');

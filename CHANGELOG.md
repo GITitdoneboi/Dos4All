@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.1-rc.1 (2026-12-22)
+## 1.1.1 (2026-12-23)
 
 ### Follow-up (2026-12-23)
 
@@ -40,6 +40,8 @@
 - Improve eXoDOS DOSBox configuration selection, including deterministic preference for the canonical dosbox.conf when variant files are present.
 - Extend the stepped DOS visual treatment across the in-game Menu, Mouse and Joystick toolbar actions, with distinct pressed-state feedback.
 - Polish launcher and in-game controls, catalogue search/sort actions and compatibility presentation.
+- Bound artwork lookup to the near-viewport range in both catalogue layouts and append eXoDOS pages without rebuilding existing cards or rows.
+- Standardise the launcher typography, semantic palettes, spacing and panel treatments in `documentation/UI_STYLE_GUIDE.md`; correct the Local Installs save-retention helper hierarchy.
 ## 1.1.0 (2026-12-22)
 
 - Add selectable Original, Classic DOS Blue and Amber CRT launcher themes,
@@ -226,3 +228,27 @@
 - Verified ARM64 compilation, original unit tests, APK signing, and an
   x86_64 Android emulator launch at the DOS prompt.
 - Added the requested project skeleton and baseline documentation.
+### DOS visual consistency (2026-12-23)
+
+- Standardise native loading and download progress on the same recessed, segmented blue-to-green DOS meter. Indeterminate loading now animates the exposed length of that same fill instead of switching to a different spinner-like colour treatment.
+- Keep the native meter's custom gradient and segment texture intact when applying launcher themes.
+- Give shared dialog frames a directional bevel: brighter top/right edges, darker bottom/left edges, and a subtle offset shadow.
+- Extend the stepped framed surface to the eXoDOS full-page game details view, artwork hero and gameplay/trailer panel.
+- Add focused regression tests for shared progress styling, dialog bevels and detail-page framing.
+### View-switch responsiveness (2026-12-23)
+
+- Stop reapplying the launcher theme recursively to the entire home-screen hierarchy after each catalogue refresh, details update or online catalogue page append. Refreshes now style only the rebuilt library/details areas or newly added cards.
+- Add timing warnings for catalogue refreshes and theme traversals that exceed their UI-thread budgets, making future slow view switches diagnosable from logcat.
+- Move the full eXoDOS catalogue filter/sort across its 7,666-entry index to a serial background worker. Keep the current screen responsive while preparation runs, and discard stale results after a catalogue or filter change.
+- Add focused regression tests to prevent whole-home theme walks from returning to routine view-switch paths.
+
+### End-of-catalogue scroll responsiveness (2026-12-23)
+
+- Bound table and grid artwork scanning to the visible and near-viewport children using binary search over laid-out row bounds; a scroll frame no longer walks every loaded game or queues artwork for offscreen cards.
+- Make eXoDOS Load More append the next 60 rows/cards in place in both table and grid modes instead of destroying and rebuilding all previously displayed items. Preserve the current selection, scroll position and visible-ID list.
+- Add scan and incremental-append diagnostics plus regression tests for both end-of-list paths.
+
+### UI style reference and local-save typography (2026-12-23)
+
+- Added `documentation/UI_STYLE_GUIDE.md` as the UI reference for all launcher themes, player overlays, typography, effective theme scaling, colours, borders, spacing and save-related copy hierarchy. Added a maintenance rule to `AGENTS.md`.
+- Corrected the Local Installs save-retention helper from 14sp to 11sp. The DOS theme scales native non-button TextViews by 1.32, so the old helper rendered at 18.48sp while its 12sp section heading rendered at 15.84sp. The new helper renders at 14.52sp, below its heading.

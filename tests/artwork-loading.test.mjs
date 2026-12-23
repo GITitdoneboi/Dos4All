@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
@@ -23,11 +23,14 @@ test("DOS list mode prefetches visible rows and rescans as the list scrolls", ()
   const scannerEnd = activity.indexOf("private fun releaseOffscreenThumbnail", scannerStart);
   assert.ok(scannerStart >= 0 && scannerEnd > scannerStart);
   const scanner = activity.slice(scannerStart, scannerEnd);
-  assert.match(scanner, /if \(usesDosGameLauncher\(\) && !dosGridView\)/);
-  assert.match(scanner, /row\.getChildAt\(row\.childCount - 1\) as\? ImageView/);
-  assert.match(scanner, /loadThumbnail\(pending\.url, image, priority = priority\)/);
-  assert.match(scanner, /loadImportedArtwork\(pending\.game, image, null\)/);
-  assert.match(scanner, /loadInstalledArtwork\(pending\.game, image, null\)/);
+  assert.match(scanner, /val scanTop = \(localGamesScroll\.scrollY - margin - dp\(240\)\)/);
+  assert.match(scanner, /for \(i in first until endExclusive\)/);
+  assert.match(scanner, /if \(usesDosGameLauncher\(\) && !dosGridView\) \{[\s\S]*?image = child\.getChildAt\(child\.childCount - 1\) as\? ImageView/);
+  assert.match(scanner, /val artwork = child\.getChildAt\(0\) as\? FrameLayout/);
+  assert.match(scanner, /if \(!nearViewport\) \{\s*releaseOffscreenThumbnail/);
+  assert.match(scanner, /loadThumbnail\(pending\.url, image, fallback, pending\.retriesRemaining, priority\)/);
+  assert.match(scanner, /loadImportedArtwork\(pending\.game, image, fallback\)/);
+  assert.match(scanner, /loadInstalledArtwork\(pending\.game, image, fallback\)/);
   assert.match(activity, /setOnScrollChangeListener \{ _, _, _, _, _ -> loadVisibleThumbnails\(\) \}/);
 });
 

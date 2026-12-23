@@ -7,13 +7,19 @@ const source = await readFile(
   "utf8"
 );
 
-test("DOS catalogue status badges match the narrower, taller reference proportions", () => {
-  assert.match(source, /FrameLayout\.LayoutParams\(dp\(42\), dp\(30\), Gravity\.CENTER\)/);
+test("DOS catalogue status badges retain their pre-expansion dimensions and align to the scrollbar edge", () => {
+  assert.match(source, /FrameLayout\.LayoutParams\(dp\(36\), dp\(24\), Gravity\.RIGHT or Gravity\.CENTER_VERTICAL\)/);
   assert.match(source, /minWidth = 0/);
   assert.match(source, /minimumWidth = 0/);
   assert.match(source, /includeFontPadding = false/);
-  assert.match(source, /tableHeading\("Status", 94\)/);
-  assert.match(source, /addView\(statusCell, LinearLayout\.LayoutParams\(dp\(94\), dp\(36\)\)\)/);
+  assert.match(source, /tableHeading\("Status", 64\)/);
+  assert.match(source, /val tableHeader = LinearLayout\(this\)\.apply[\s\S]*?clipChildren = false\s+clipToPadding = false/);
+  assert.match(source, /if \(label == "Status"\) translationX = dp\(\(64 - 36\) \/ 2\)\.toFloat\(\)/);
+  assert.match(source, /clipChildren = false\s+clipToPadding = false/);
+  assert.match(source, /background = retroSurface\(0xFF000724\.toInt\(\), 0xFF304BFF\.toInt\(\), 0\)/);
+  assert.match(source, /tableHeaderViewport = LinearLayout\(this\)\.apply \{[\s\S]*?clipChildren = false\s+clipToPadding = false/);
+  assert.match(source, /tableHeaderViewport.addView\(View\(this\), LinearLayout\.LayoutParams\(dp\(33\), 1\)\)/);
+  assert.match(source, /addView\(statusCell, LinearLayout\.LayoutParams\(dp\(64\), dp\(36\)\)\)/);
 });
 
 test("DOS launcher lays behind system bars and removes top and bottom gaps", () => {
@@ -24,4 +30,9 @@ test("DOS launcher lays behind system bars and removes top and bottom gaps", () 
   assert.match(source, /View\.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN/);
   assert.match(source, /View\.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION/);
   assert.match(source, /if \(dosEdgeToEdge\)/);
+});
+
+
+test("DOS launcher command panel and footer have no outer top or bottom gap", () => {
+  assert.match(source, /val centre = LinearLayout\(this\)\.apply \{\s*orientation = LinearLayout\.VERTICAL\s*\/\/ Let the command panel and footer meet the workspace edges; retain side gutters only\.\s*setPadding\(dp\(7\), 0, dp\(4\), 0\)/);
 });

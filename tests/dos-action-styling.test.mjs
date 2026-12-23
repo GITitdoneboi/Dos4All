@@ -63,14 +63,15 @@ test('all native alert and catalogue menus use the shared DOS dialog theme', () 
   assert.match(source, /AlertDialog\.Builder\(this, R\.style\.DosDialogTheme\)/);
   assert.equal((source.match(/AlertDialog\.Builder\(this(?:@MainActivity)?\)/g) || []).length, 1, 'only the non-DOS branch of the shared factory may use the default builder');
   assert.match(source, /dosDialogContext\(\), android\.R\.layout\.simple_spinner_dropdown_item/);
-  assert.match(source, /ProgressDialog\(dosDialogContext\(\)\)/);
-  assert.doesNotMatch(source, /ProgressDialog\.show\(/);
+  assert.match(source, /val loadingBar = dosLoadingProgressBar\(\)\.apply \{ isIndeterminate = true \}/);
+  assert.match(source, /setTitle\("Loading genres"\)/);
+  assert.doesNotMatch(source, /android\.app\.ProgressDialog/);
   assert.match(styles, /name="DosDialogTheme"/);
   assert.match(styles, /#10DDE8/);
   assert.match(styles, /#000724/);
   assert.match(styles, /colorBackgroundFloating/);
   assert.match(styles, /@drawable\/dos_dialog_background/);
-  assert.match(dialogBackground, /#304BFF/);
+  assert.match(dialogBackground, /#617AFF/);
   assert.match(dialogBackground, /#1B2EAA/);
 });
 
@@ -79,7 +80,9 @@ test('catalogue and install progress bars share the player DOS loading meter pal
   assert.match(source, /BitmapDrawable\(resources, segmentBitmap\)/);
   assert.match(source, /tileModeX = android\.graphics\.Shader\.TileMode\.REPEAT/);
   assert.match(source, /rgba\(4,20,32,\.22\) 0 3px, transparent 3px 12px/);
-  assert.equal((source.match(/addFrame\(segmented\(/g) || []).length, 4, 'all indeterminate colour frames retain the repeating segment overlay');
+  assert.match(source, /addFrame\(layers\(level\), 90\)/);
+  assert.match(source, /listOf\(2200, 3600, 5200, 7000, 8800, 7000, 5200, 3600\)/);
+  assert.match(source, /segmented\(fillCopy\)/);
   assert.match(source, /intArrayOf\(0xFF1769B2\.toInt\(\), 0xFF248ED0\.toInt\(\), 0xFF36C9BD\.toInt\(\), 0xFF9BE8A4\.toInt\(\)\)/);
   assert.match(source, /classicProgress = dosLoadingProgressBar\(\)/);
   assert.match(source, /val progress = dosLoadingProgressBar\(\)/);

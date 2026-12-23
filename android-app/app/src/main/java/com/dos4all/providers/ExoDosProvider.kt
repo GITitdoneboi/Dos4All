@@ -126,7 +126,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
             val translated = ZipFile(temp).use {
                 ExoDosConfig.translate(config.first, config.second, it, selectedSoundFont, bestEffort = true)
             }
-            return ExoDosPrepared(bytes, translated)
+            return ExoDosPrepared(bytes, ExoDosMouseConfiguration.apply(selected.title, translated))
         } finally {
             if (!temp.delete()) throw IOException("Could not remove temporary eXoDOS archive.")
         }
@@ -163,7 +163,7 @@ internal class ExoDosProvider(private val cacheDir: File) {
                 "${com.dos4all.SoundFontConfiguration.ADLIB_FALLBACK_NOTICE}\n$it"
             } else it
         }
-        return ExoDosPreparedFile(file, translated)
+        return ExoDosPreparedFile(file, ExoDosMouseConfiguration.apply(selected.title, translated))
     }
 
     @Volatile private var cachedGameDetails: Map<String, ExoDosArtwork.GameDetails>? = null

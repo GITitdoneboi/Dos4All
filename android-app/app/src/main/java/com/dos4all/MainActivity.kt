@@ -332,7 +332,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         AlertDialog.Builder(this)
     }
 
-    /** Native progress bars mirror the player WebView's recessed DOS loading meter. */
+    /** Native progress bars mirror the player's recessed, segmented DOS loading meter. */
     private fun dosLoadingProgressBar(): ProgressBar {
         if (!usesDosGameLauncher()) {
             return ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
@@ -350,8 +350,33 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
             cornerRadius = 0f
         }
+
+        // Match player.css: repeating-linear-gradient(90deg,
+        // rgba(4,20,32,.22) 0 3px, transparent 3px 12px).
+        val segmentWidth = dp(12).coerceAtLeast(12)
+        val segmentHeight = dp(1).coerceAtLeast(1)
+        val segmentBitmap = android.graphics.Bitmap.createBitmap(
+            segmentWidth, segmentHeight, android.graphics.Bitmap.Config.ARGB_8888
+        ).apply {
+            android.graphics.Canvas(this).drawRect(
+                0f, 0f, dp(3).toFloat(), segmentHeight.toFloat(),
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = 0x38041420
+                }
+            )
+        }
+        fun segmented(drawable: android.graphics.drawable.Drawable): android.graphics.drawable.Drawable {
+            val stripes = android.graphics.drawable.BitmapDrawable(resources, segmentBitmap).apply {
+                tileModeX = android.graphics.Shader.TileMode.REPEAT
+                tileModeY = android.graphics.Shader.TileMode.CLAMP
+                gravity = android.view.Gravity.FILL
+                setTargetDensity(resources.displayMetrics)
+            }
+            return android.graphics.drawable.LayerDrawable(arrayOf(drawable, stripes))
+        }
+
         val clipped = android.graphics.drawable.ClipDrawable(
-            fill, android.view.Gravity.LEFT, android.graphics.drawable.ClipDrawable.HORIZONTAL
+            segmented(fill), android.view.Gravity.LEFT, android.graphics.drawable.ClipDrawable.HORIZONTAL
         )
         val layers = android.graphics.drawable.LayerDrawable(arrayOf(track, clipped)).apply {
             setId(0, android.R.id.background)
@@ -362,17 +387,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             progressDrawable = layers
             indeterminateDrawable = android.graphics.drawable.AnimationDrawable().apply {
                 isOneShot = false
-                addFrame(android.graphics.drawable.ColorDrawable(0xFF1769B2.toInt()), 180)
-                addFrame(android.graphics.drawable.ColorDrawable(0xFF248ED0.toInt()), 180)
-                addFrame(android.graphics.drawable.ColorDrawable(0xFF36C9BD.toInt()), 180)
-                addFrame(android.graphics.drawable.ColorDrawable(0xFF9BE8A4.toInt()), 180)
+                addFrame(segmented(android.graphics.drawable.ColorDrawable(0xFF1769B2.toInt())), 180)
+                addFrame(segmented(android.graphics.drawable.ColorDrawable(0xFF248ED0.toInt())), 180)
+                addFrame(segmented(android.graphics.drawable.ColorDrawable(0xFF36C9BD.toInt())), 180)
+                addFrame(segmented(android.graphics.drawable.ColorDrawable(0xFF9BE8A4.toInt())), 180)
             }
             indeterminateTintList = null
             progressTintList = null
             minimumHeight = dp(18)
         }
     }
-
     private fun rebuildLauncherHome() {
         if (!::root.isInitialized || !::player.isInitialized) return
         (home.parent as? ViewGroup)?.removeView(home)

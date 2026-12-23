@@ -1,4 +1,4 @@
-﻿import { readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -74,8 +74,12 @@ test('all native alert and catalogue menus use the shared DOS dialog theme', () 
   assert.match(dialogBackground, /#1B2EAA/);
 });
 
-test('catalogue and install progress bars share the player DOS loading meter palette', () => {
+test('catalogue and install progress bars share the player DOS loading meter palette and segmented pattern', () => {
   assert.match(source, /private fun dosLoadingProgressBar\(\): ProgressBar/);
+  assert.match(source, /BitmapDrawable\(resources, segmentBitmap\)/);
+  assert.match(source, /tileModeX = android\.graphics\.Shader\.TileMode\.REPEAT/);
+  assert.match(source, /rgba\(4,20,32,\.22\) 0 3px, transparent 3px 12px/);
+  assert.equal((source.match(/addFrame\(segmented\(/g) || []).length, 4, 'all indeterminate colour frames retain the repeating segment overlay');
   assert.match(source, /intArrayOf\(0xFF1769B2\.toInt\(\), 0xFF248ED0\.toInt\(\), 0xFF36C9BD\.toInt\(\), 0xFF9BE8A4\.toInt\(\)\)/);
   assert.match(source, /classicProgress = dosLoadingProgressBar\(\)/);
   assert.match(source, /val progress = dosLoadingProgressBar\(\)/);

@@ -840,29 +840,12 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                                 setStroke(dp(strokeWidth), stroke)
                             }
                         }
-                        val states = StateListDrawable().apply {
+                        val states = if (isDosPanelAction) dosAnsiActionDrawable(dosActionTag) else StateListDrawable().apply {
                             if (isDosCommand || isDosFooter) {
                                 addState(intArrayOf(android.R.attr.state_pressed), square(palette.selected))
                                 addState(intArrayOf(android.R.attr.state_focused), square(0xFF071A59.toInt()))
                                 addState(intArrayOf(android.R.attr.state_selected), square(0xFF071A59.toInt()))
                                 addState(intArrayOf(), android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-                            } else if (isDosPanelAction) {
-                                val (fill, stroke) = when (dosActionTag) {
-                                    "dos-action-play" -> 0xFF000B05.toInt() to 0xFF43F02B.toInt()
-                                    "dos-action-install" -> 0xFF06143B.toInt() to 0xFF4C83FF.toInt()
-                                    "dos-action-details" -> 0xFF07112D.toInt() to 0xFFB9C7F4.toInt()
-                                    else -> 0xFF171303.toInt() to 0xFFFFD21F.toInt()
-                                }
-                                val insetStroke = darkerFrameStroke(stroke)
-                                val normal = dosAnsiPanelDrawable(fill, stroke, insetStroke)
-                                addState(intArrayOf(android.R.attr.state_pressed),
-                                    dosAnsiPanelDrawable(
-                                        if (dosActionTag == "dos-action-play") 0xFF123A17.toInt() else 0xFF17265B.toInt(),
-                                        stroke
-                                    ))
-                                addState(intArrayOf(android.R.attr.state_focused), normal)
-                                addState(intArrayOf(android.R.attr.state_selected), normal)
-                                addState(intArrayOf(), normal)
                             } else if (isDosAction) {
                                 val normal = if (isDosPlay) {
                                     square(0xFF000724.toInt(), 0xFF43F02B.toInt(), 2)
@@ -2000,25 +1983,27 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         localDetails.addView(badge, LinearLayout.LayoutParams(-1, dp(32)).apply { bottomMargin = dp(5) })
         val play = Button(this).apply {
+            tag = "dos-action-play"
             text = "▶  PLAY"
             isAllCaps = false
-            textSize = 15f
+            textSize = 12f
             typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
-            setTextColor(0xFF03120A.toInt())
+            setTextColor(0xFFF4F6FF.toInt())
             background = retroSurface(0xFF55EB27.toInt(), 0xFFB5FF9A.toInt(), 2)
             setOnClickListener { playSelectedLocalGame() }
         }
         val configure = Button(this).apply {
+            tag = "dos-action-details"
             text = "⚙  CONFIGURE"
             isAllCaps = false
-            textSize = 13f
+            textSize = 12f
             typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
-            setTextColor(0xFFF2F5FF.toInt())
+            setTextColor(0xFFF4F6FF.toInt())
             background = retroSurface(0xFF061846.toInt(), 0xFF637DFF.toInt(), 2)
             setOnClickListener { showSelectedGameOptions() }
         }
-        localDetails.addView(play, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(7) })
-        localDetails.addView(configure, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(6) })
+        localDetails.addView(play, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(7) })
+        localDetails.addView(configure, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(6) })
     }
 
     private fun retroCompatibilityAccent(status: GameCompatibility): Int = if (usesDosGameLauncher()) {
@@ -2395,32 +2380,35 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             }, LinearLayout.LayoutParams(-1, dp(42)).apply { bottomMargin = dp(8) })
             localDetails.addView(Button(this).apply {
-                text = "▶  Play"
+                text = "\u25b6  PLAY"
+                if (usesDosGameLauncher()) tag = "dos-action-play"
                 isAllCaps = false
-                textSize = 17f
-                typeface = android.graphics.Typeface.create("sans-serif", 1)
+                textSize = if (usesDosGameLauncher()) 12f else 17f
+                typeface = if (usesDosGameLauncher()) android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD) else android.graphics.Typeface.create("sans-serif", 1)
                 setTextColor(0xFFFFFFFF.toInt())
                 background = retroSurface(0xFF0879E9.toInt(), 0xFF54BCFF.toInt(), 9)
                 setOnClickListener { confirmClassicLaunch(classic) }
-            }, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(6) })
+            }, LinearLayout.LayoutParams(-1, dp(if (usesDosGameLauncher()) 36 else 48)).apply { bottomMargin = dp(6) })
             localDetails.addView(Button(this).apply {
-                text = "＋  Install to Device"
+                text = "\uff0b  INSTALL"
+                if (usesDosGameLauncher()) tag = "dos-action-install"
                 isAllCaps = false
-                textSize = 13f
-                typeface = android.graphics.Typeface.create("sans-serif", 1)
+                textSize = if (usesDosGameLauncher()) 12f else 13f
+                typeface = if (usesDosGameLauncher()) android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD) else android.graphics.Typeface.create("sans-serif", 1)
                 setTextColor(0xFFEAF1FB.toInt())
                 background = retroSurface(0xFF1B2B43.toInt(), 0xFF425B7B.toInt(), 8)
                 setOnClickListener { installClassicGame(classic) }
-            }, LinearLayout.LayoutParams(-1, dp(44)).apply { bottomMargin = dp(6) })
+            }, LinearLayout.LayoutParams(-1, dp(if (usesDosGameLauncher()) 36 else 44)).apply { bottomMargin = dp(6) })
             localDetails.addView(Button(this).apply {
                 text = "⚙  Game Settings"
+                if (usesDosGameLauncher()) tag = "dos-action-details"
                 isAllCaps = false
-                textSize = 13f
-                typeface = android.graphics.Typeface.create("sans-serif", 1)
+                textSize = if (usesDosGameLauncher()) 12f else 13f
+                typeface = if (usesDosGameLauncher()) android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD) else android.graphics.Typeface.create("sans-serif", 1)
                 setTextColor(0xFFEAF1FB.toInt())
                 background = retroSurface(0xFF1B2B43.toInt(), 0xFF425B7B.toInt(), 8)
                 setOnClickListener { soundFontSettings(classicId, classic.title) }
-            }, LinearLayout.LayoutParams(-1, dp(44)))
+            }, LinearLayout.LayoutParams(-1, dp(if (usesDosGameLauncher()) 36 else 44)))
             return
         }
         if (exo != null) {
@@ -2726,20 +2714,28 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             actions.addView(Button(this).apply {
                 text = label
                 contentDescription = description
+                val actionTag = when {
+                    primary -> "dos-action-play"
+                    description.contains("favourite", ignoreCase = true) -> "dos-action-compatibility"
+                    else -> "dos-action-details"
+                }
+                if (usesDosGameLauncher()) tag = actionTag
                 isAllCaps = false
                 textSize = 12f
                 minWidth = 0
                 minimumWidth = 0
                 setPadding(dp(3), 0, dp(3), 0)
-                typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-                setTextColor(if (primary) 0xFF04130B.toInt() else 0xFFEAF1FB.toInt())
+                typeface = if (usesDosGameLauncher())
+                    android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+                else android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                setTextColor(if (usesDosGameLauncher()) 0xFFF4F6FF.toInt() else if (primary) 0xFF04130B.toInt() else 0xFFEAF1FB.toInt())
                 background = if (primary) {
                     retroSurface(0xFF55DE49.toInt(), 0xFF9AFF86.toInt(), 8)
                 } else {
                     retroSurface(0xFF1B2B43.toInt(), 0xFF425B7B.toInt(), 8)
                 }
                 setOnClickListener { action() }
-            }, LinearLayout.LayoutParams(dp(width), dp(42)).apply {
+            }, LinearLayout.LayoutParams(dp(width), dp(if (usesDosGameLauncher()) 36 else 42)).apply {
                 if (actions.childCount > 0) leftMargin = dp(4)
             })
         }
@@ -3449,6 +3445,72 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         fun channel(shift: Int): Int = (((color ushr shift) and 0xFF) * 0.48f).toInt().coerceIn(0, 255)
         return android.graphics.Color.rgb(channel(16), channel(8), channel(0))
     }
+    /** Shared pixel-stepped button treatment used by eXoDOS, Local Installs, RGB and dialogs. */
+    private fun dosAnsiActionDrawable(actionTag: String): android.graphics.drawable.StateListDrawable {
+        val (fill, stroke, pressedFill) = when (actionTag) {
+            "dos-action-play" -> Triple(0xFF000B05.toInt(), 0xFF43F02B.toInt(), 0xFF123A17.toInt())
+            "dos-action-install" -> Triple(0xFF06143B.toInt(), 0xFF4C83FF.toInt(), 0xFF17265B.toInt())
+            "dos-action-details" -> Triple(0xFF07112D.toInt(), 0xFFB9C7F4.toInt(), 0xFF17265B.toInt())
+            else -> Triple(0xFF171303.toInt(), 0xFFFFD21F.toInt(), 0xFF17265B.toInt())
+        }
+        fun panel(color: Int) = dosAnsiPanelDrawable(color, stroke, darkerFrameStroke(stroke))
+        val normal = panel(fill)
+        return android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), panel(pressedFill))
+            addState(intArrayOf(android.R.attr.state_focused), normal)
+            addState(intArrayOf(android.R.attr.state_selected), normal)
+            addState(intArrayOf(), normal)
+        }
+    }
+
+    private fun styleDosAnsiActionButton(button: Button, actionTag: String) {
+        button.tag = actionTag
+        val label = button.text?.toString()?.uppercase().orEmpty()
+        button.text = when (actionTag) {
+            "dos-action-play" -> "\u25b6  " + label
+            "dos-action-install" -> "\uff0b  " + label
+            else -> label
+        }
+        button.isAllCaps = false
+        button.textSize = 12f
+        button.typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+        button.setTextColor(0xFFF4F6FF.toInt())
+        button.backgroundTintList = null
+        button.background = dosAnsiActionDrawable(actionTag)
+        button.minWidth = 0
+        button.minimumWidth = 0
+        button.minimumHeight = dp(40)
+        button.setPadding(dp(6), 0, dp(6), 0)
+    }
+
+    /** Apply eXoDOS ANSI action frames to modal controls, including Save to device. */
+    private fun styleDosAnsiDialogButtons(
+        dialog: AlertDialog,
+        positiveAction: String? = "dos-action-play",
+        neutralAction: String? = "dos-action-install",
+        negativeAction: String? = "dos-action-details"
+    ) {
+        if (!usesDosGameLauncher()) return
+        val border = 0xFF304BFF.toInt()
+        dialog.window?.setBackgroundDrawable(
+            android.graphics.drawable.InsetDrawable(
+                dosAnsiPanelDrawable(0xFF000724.toInt(), border, darkerFrameStroke(border)), dp(3)
+            )
+        )
+        val titleViewId = resources.getIdentifier("alertTitle", "id", "android")
+        if (titleViewId != 0) dialog.findViewById<TextView>(titleViewId)?.apply {
+            setTextColor(0xFF10DDE8.toInt())
+            typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
+        }
+        dialog.findViewById<TextView>(android.R.id.message)?.apply {
+            setTextColor(0xFFF4F6FF.toInt())
+            typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.NORMAL)
+        }
+        positiveAction?.let { styleDosAnsiActionButton(dialog.getButton(AlertDialog.BUTTON_POSITIVE), it) }
+        neutralAction?.let { styleDosAnsiActionButton(dialog.getButton(AlertDialog.BUTTON_NEUTRAL), it) }
+        negativeAction?.let { styleDosAnsiActionButton(dialog.getButton(AlertDialog.BUTTON_NEGATIVE), it) }
+    }
+
     private fun applyPlayerOverlayTheme() {
         val fontFamily = when (selectedLauncherFont()) {
             LauncherFont.SYSTEM -> "sans-serif"
@@ -4711,13 +4773,15 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     resolve(false)
                     return@runOnUiThread
                 }
-                dialog.set(AlertDialog.Builder(this)
+                val approvalDialog = AlertDialog.Builder(this)
                     .setTitle(title)
                     .setMessage(message)
                     .setPositiveButton(positiveLabel) { _, _ -> resolve(true) }
                     .setNegativeButton("Cancel") { _, _ -> resolve(false) }
                     .setOnDismissListener { resolve(false) }
-                    .show())
+                    .show()
+                styleDosAnsiDialogButtons(approvalDialog, positiveAction = "dos-action-install", neutralAction = null, negativeAction = "dos-action-details")
+                dialog.set(approvalDialog)
             }
         }, {
             abandoned.set(true)
@@ -5518,6 +5582,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun AlertDialog.Builder.showGameLaunchDialog() {
         val dialog = create()
         dialog.setOnShowListener {
+            styleDosAnsiDialogButtons(dialog)
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
                 isFocusableInTouchMode = true
                 requestFocus()
@@ -5658,7 +5723,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         if (soundFontImportBusy()) return
         if (savingGameId != null) {
             AlertDialog.Builder(this).setMessage("A game is already being saved.")
-                .setPositiveButton("OK", null).show()
+                .setPositiveButton("OK", null).show().also { styleDosAnsiDialogButtons(it, "dos-action-details", null, null) }
             return
         }
         try {
@@ -5666,7 +5731,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             if (existing != null && installedInstaller.isComplete(existing)) {
                 updatePlayerLibraryState()
                 AlertDialog.Builder(this).setMessage("$title is already in your library.")
-                    .setPositiveButton("OK", null).show()
+                    .setPositiveButton("OK", null).show().also { styleDosAnsiDialogButtons(it, "dos-action-details", null, null) }
                 return
             }
         } catch (error: Exception) {
@@ -5679,6 +5744,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val status = text("Preparing download…", 15f, 0xFFD4DAE3.toInt())
         val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
+            if (usesDosGameLauncher()) {
+                val accent = android.content.res.ColorStateList.valueOf(0xFF10DDE8.toInt())
+                indeterminateTintList = accent
+                progressTintList = accent
+            }
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -5697,6 +5767,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             .setCancelable(false)
             .create()
         dialog.show()
+        styleDosAnsiDialogButtons(dialog, positiveAction = null, neutralAction = null, negativeAction = "dos-action-details")
         Thread({
             try {
                 var lastUpdate = 0L

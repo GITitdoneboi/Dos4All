@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const source = await readFile(new URL('../android-app/app/src/main/java/com/dos4all/MainActivity.kt', import.meta.url), 'utf8');
+const styles = await readFile(new URL('../android-app/app/src/main/res/values/styles.xml', import.meta.url), 'utf8');
+const playerCss = await readFile(new URL('../android-app/app/src/main/assets/player/player.css', import.meta.url), 'utf8');
+const dialogBackground = await readFile(new URL('../android-app/app/src/main/res/drawable/dos_dialog_background.xml', import.meta.url), 'utf8');
 function section(start, end) {
   const from = source.indexOf(start);
   assert.notEqual(from, -1, `missing source marker: ${start}`);
@@ -52,4 +55,29 @@ test('install progress and install-time approval popups use the same framed ANSI
   assert.match(install, /styleDosAnsiDialogButtons\(it, "dos-action-details", null, null\)/);
   const approval = section('private fun approveWorkerAction(', 'private fun showOrDeferDownloadError(');
   assert.match(approval, /styleDosAnsiDialogButtons\(approvalDialog, positiveAction = "dos-action-install", neutralAction = null, negativeAction = "dos-action-details"\)/);
+});
+
+
+test('all native alert and catalogue menus use the shared DOS dialog theme', () => {
+  assert.match(source, /private fun dosDialogContext\(\)/);
+  assert.match(source, /AlertDialog\.Builder\(this, R\.style\.DosDialogTheme\)/);
+  assert.equal((source.match(/AlertDialog\.Builder\(this(?:@MainActivity)?\)/g) || []).length, 1, 'only the non-DOS branch of the shared factory may use the default builder');
+  assert.match(source, /dosDialogContext\(\), android\.R\.layout\.simple_spinner_dropdown_item/);
+  assert.match(source, /ProgressDialog\(dosDialogContext\(\)\)/);
+  assert.doesNotMatch(source, /ProgressDialog\.show\(/);
+  assert.match(styles, /name="DosDialogTheme"/);
+  assert.match(styles, /#10DDE8/);
+  assert.match(styles, /#000724/);
+  assert.match(styles, /colorBackgroundFloating/);
+  assert.match(styles, /@drawable\/dos_dialog_background/);
+  assert.match(dialogBackground, /#304BFF/);
+  assert.match(dialogBackground, /#1B2EAA/);
+});
+
+test('catalogue and install progress bars share the player DOS loading meter palette', () => {
+  assert.match(source, /private fun dosLoadingProgressBar\(\): ProgressBar/);
+  assert.match(source, /intArrayOf\(0xFF1769B2\.toInt\(\), 0xFF248ED0\.toInt\(\), 0xFF36C9BD\.toInt\(\), 0xFF9BE8A4\.toInt\(\)\)/);
+  assert.match(source, /classicProgress = dosLoadingProgressBar\(\)/);
+  assert.match(source, /val progress = dosLoadingProgressBar\(\)/);
+  assert.match(playerCss, /#1769b2 0%, #248ed0 32%, #36c9bd 72%, #9be8a4 100%/i);
 });

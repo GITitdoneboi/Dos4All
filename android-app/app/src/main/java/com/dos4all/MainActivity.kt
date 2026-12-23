@@ -301,7 +301,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun showLauncherThemePicker() {
         val themes = LauncherTheme.entries.toTypedArray()
         val selected = selectedLauncherTheme()
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("Launcher Theme")
             .setSingleChoiceItems(themes.map { it.label }.toTypedArray(), themes.indexOf(selected)) { dialog, which ->
                 val chosen = themes[which]
@@ -320,6 +320,58 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun usesDosGameLauncher(): Boolean =
         selectedLauncherTheme() == LauncherTheme.DOS_GAME_LAUNCHER
+
+    /** All catalogue, settings and confirmation menus share one DOS dialog theme. */
+    private fun dosDialogContext(): android.content.Context = if (usesDosGameLauncher()) {
+        android.view.ContextThemeWrapper(this, R.style.DosDialogTheme)
+    } else this
+
+    private fun dosAlertDialogBuilder(): AlertDialog.Builder = if (usesDosGameLauncher()) {
+        AlertDialog.Builder(this, R.style.DosDialogTheme)
+    } else {
+        AlertDialog.Builder(this)
+    }
+
+    /** Native progress bars mirror the player WebView's recessed DOS loading meter. */
+    private fun dosLoadingProgressBar(): ProgressBar {
+        if (!usesDosGameLauncher()) {
+            return ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        }
+        val track = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            setColor(0xFF080F1B.toInt())
+            setStroke(dp(2), 0xFF3D586F.toInt())
+            cornerRadius = 0f
+        }
+        val fill = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0xFF1769B2.toInt(), 0xFF248ED0.toInt(), 0xFF36C9BD.toInt(), 0xFF9BE8A4.toInt())
+        ).apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 0f
+        }
+        val clipped = android.graphics.drawable.ClipDrawable(
+            fill, android.view.Gravity.LEFT, android.graphics.drawable.ClipDrawable.HORIZONTAL
+        )
+        val layers = android.graphics.drawable.LayerDrawable(arrayOf(track, clipped)).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+            setLayerInset(1, dp(4), dp(4), dp(4), dp(4))
+        }
+        return ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            progressDrawable = layers
+            indeterminateDrawable = android.graphics.drawable.AnimationDrawable().apply {
+                isOneShot = false
+                addFrame(android.graphics.drawable.ColorDrawable(0xFF1769B2.toInt()), 180)
+                addFrame(android.graphics.drawable.ColorDrawable(0xFF248ED0.toInt()), 180)
+                addFrame(android.graphics.drawable.ColorDrawable(0xFF36C9BD.toInt()), 180)
+                addFrame(android.graphics.drawable.ColorDrawable(0xFF9BE8A4.toInt()), 180)
+            }
+            indeterminateTintList = null
+            progressTintList = null
+            minimumHeight = dp(18)
+        }
+    }
 
     private fun rebuildLauncherHome() {
         if (!::root.isInitialized || !::player.isInitialized) return
@@ -344,7 +396,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             background = retroSurface(0xFF020719.toInt(), 0xFF4258FF.toInt(), 2)
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = dosAlertDialogBuilder()
             .setTitle("Search Game Catalogue")
             .setView(field)
             .setPositiveButton("Search") { _, _ ->
@@ -367,7 +419,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun showDosHelp() {
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("DOS Game Launcher")
             .setMessage(
                 "Select a game from the catalogue to view its artwork and details. " +
@@ -381,13 +433,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun showDosSortPicker() {
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("Sort & Filter Catalogue")
             .setItems(arrayOf("Sort by: " + dosCatalogueSort.label, "Filter games" +
                 filterSummary())) { _, action ->
                 if (action == 0) {
                     val options = arrayOf("Random", "Name (A-Z)", "Size (Largest first)", "Year (Newest first)")
-                    AlertDialog.Builder(this)
+                    dosAlertDialogBuilder()
                         .setTitle("Sort games")
                         .setSingleChoiceItems(options, dosCatalogueSort.ordinal) { dialog, which ->
                             dosCatalogueSort = DosCatalogueSort.entries[which]
@@ -423,9 +475,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 return
             }
             exoGenreIndexLoading = true
-            val progress = android.app.ProgressDialog.show(
-                this, "Loading genres", "Reading eXoDOS game metadata...", true, false
-            )
+            val progress = android.app.ProgressDialog(dosDialogContext()).apply {
+                setTitle("Loading genres")
+                setMessage("Reading eXoDOS game metadata...")
+                isIndeterminate = true
+                setCancelable(false)
+                show()
+            }
             artworkExecutor.execute {
                 var loaded: Map<String, String> = emptyMap()
                 var failure: String? = null
@@ -480,7 +536,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         fun makeSpinner(values: List<String>, selected: Int, enabled: Boolean = true): android.widget.Spinner {
             return android.widget.Spinner(this).apply {
                 adapter = android.widget.ArrayAdapter(
-                    this@MainActivity, android.R.layout.simple_spinner_dropdown_item, values
+                    dosDialogContext(), android.R.layout.simple_spinner_dropdown_item, values
                 )
                 setSelection(selected.coerceIn(0, values.lastIndex))
                 isEnabled = enabled
@@ -526,7 +582,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         content.addView(compatibilitySpinner, LinearLayout.LayoutParams(-1, dp(44)))
 
         val scroll = ScrollView(this).apply { addView(content) }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = dosAlertDialogBuilder()
             .setTitle("Filter Catalogue")
             .setView(scroll)
             .setPositiveButton("Apply", null)
@@ -644,7 +700,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             "RGB Classic Games" + if (dosCatalogSource == "RGB") "  ✓" else "",
             "Local Installs" + if (dosCatalogSource == "LOCAL") "  ✓" else ""
         )
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("Select Catalogue")
             .setItems(options) { _, which ->
                 when (which) {
@@ -674,7 +730,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     private fun showLauncherFontPicker() {
         val fonts = LauncherFont.entries.toTypedArray()
         val selected = selectedLauncherFont()
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("Launcher Font")
             .setSingleChoiceItems(fonts.map { it.label }.toTypedArray(), fonts.indexOf(selected)) { dialog, which ->
                 val chosen = fonts[which]
@@ -1237,7 +1293,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             setTextColor(0xFFEAF1FB.toInt())
             background = retroSurface(0xFF18283F.toInt(), 0xFF3B5272.toInt(), 8)
             setOnClickListener {
-                AlertDialog.Builder(this@MainActivity)
+                dosAlertDialogBuilder()
                     .setTitle("Filter Games")
                     .setItems(arrayOf("All Games", "Favourites", "Recent")) { _, which ->
                         libraryFilter = when (which) {
@@ -2122,7 +2178,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 val scroll = ScrollView(this).apply {
                     addView(editor, ViewGroup.LayoutParams(-1, -2))
                 }
-                AlertDialog.Builder(this)
+                dosAlertDialogBuilder()
                     .setTitle("Edit Configuration · " + game.title)
                     .setView(scroll)
                     .setNegativeButton("Cancel", null)
@@ -2269,7 +2325,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         selectedExoDosId?.let { id ->
             val entry = exoIndex?.entries?.firstOrNull { it.id == id } ?: return
             val index = exoIndex
-            AlertDialog.Builder(this).setTitle(entry.title)
+            dosAlertDialogBuilder().setTitle(entry.title)
                 .setItems(arrayOf("Play", "Install to device", "Game information", "Compatibility result")) { _, which ->
                     when (which) {
                         0 -> if (index != null && entry.unavailable == null) playExoDos(entry, index)
@@ -2282,7 +2338,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }
         selectedClassicGameId?.let { id ->
             val classic = classicGames.firstOrNull { "classicdosgames:" + it.id == id } ?: return
-            AlertDialog.Builder(this).setTitle(classic.title)
+            dosAlertDialogBuilder().setTitle(classic.title)
                 .setItems(arrayOf("Play", "Install to device", "Game settings", "Compatibility result")) { _, which ->
                     when (which) {
                         0 -> confirmClassicLaunch(classic)
@@ -2294,13 +2350,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             return
         }
         val item = visibleGames.firstOrNull { it.id == selectedLocalGameId } ?: return
-        AlertDialog.Builder(this).setTitle(item.title)
+        dosAlertDialogBuilder().setTitle(item.title)
             .setItems(arrayOf("Play", "Game settings", "Compatibility result", "Remove from device")) { _, which ->
                 when (which) {
                     0 -> playSelectedLocalGame()
                     1 -> soundFontSettings(item.id, item.title)
                     2 -> showGameCompatibilityPicker(item.id, item.title) { refreshLibrary() }
-                    3 -> AlertDialog.Builder(this).setTitle("Remove " + item.title + "?")
+                    3 -> dosAlertDialogBuilder().setTitle("Remove " + item.title + "?")
                         .setMessage("The local copy will be removed. Saved game files will be kept.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Remove") { _, _ ->
@@ -2947,7 +3003,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         }, margin(bottom = 8))
         classicStatus = text("Loading online games…", 13f, 0xFF8F9AAA.toInt())
         classicSection.addView(classicStatus, margin(bottom = 4))
-        classicProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        classicProgress = dosLoadingProgressBar().apply {
             isIndeterminate = true
         }
         classicSection.addView(classicProgress, margin(bottom = 8))
@@ -3061,7 +3117,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 }
             }
             (yearControls.parent as? ViewGroup)?.removeView(yearControls)
-            AlertDialog.Builder(this)
+            dosAlertDialogBuilder()
                 .setTitle("$provider: minimum and maximum year")
                 .setView(ScrollView(this).apply { addView(yearControls) })
                 .setNeutralButton("Any year") { _, _ ->
@@ -3209,7 +3265,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val randomButton = button("Random")
         randomButton.setOnClickListener {
             if (visibleGames.isEmpty()) {
-                AlertDialog.Builder(this)
+                dosAlertDialogBuilder()
                     .setMessage("No games match the current library filters.")
                     .setPositiveButton("OK", null)
                     .show()
@@ -3291,7 +3347,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             val titles = library.all().associate { it.id to it.title } +
                 installedGames.all().associate { it.id to it.title }
             val games = activityState.history()
-            AlertDialog.Builder(this)
+            dosAlertDialogBuilder()
                 .setTitle("History · last 10 games")
                 .apply {
                     if (games.isEmpty()) setMessage("Recently played games will appear here.")
@@ -3605,7 +3661,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             options += "Import Game Bundle" to { openBundlePicker() }
         }
         options += "Export eXoDOS failure log (${ExoDosFailureLog.count(filesDir)})" to { exportExoDosFailureLog() }
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle(if (forPlayer) "Game settings" else "Settings")
             .setItems(options.map { it.first }.toTypedArray()) { _, which -> options[which].second() }
             .setNegativeButton("Cancel", null)
@@ -3621,7 +3677,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             soundFontSettings(SoundFontStore.DEFAULT_ID, "MIDI games")
         }
         options += "MT-32 ROMs" to { mt32Settings() }
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("Audio / MIDI settings")
             .setItems(options.map { it.first }.toTypedArray()) { _, which -> options[which].second() }
             .setNegativeButton("Back", null)
@@ -4374,7 +4430,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         onSelected: (GameCompatibility) -> Unit
     ) {
         val choices = GameCompatibility.entries.toTypedArray()
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("Set compatibility · $title")
             .setItems(choices.map { it.label }.toTypedArray()) { _, which ->
                 val selected = choices[which]
@@ -4438,7 +4494,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         val file = File(filesDir, ExoDosFailureLog.FILE_NAME)
         val records = ExoDosFailureLog.count(filesDir)
         if (records == 0 || !file.isFile) {
-            AlertDialog.Builder(this)
+            dosAlertDialogBuilder()
                 .setMessage("No eXoDOS launch failures have been recorded yet.")
                 .setPositiveButton("OK", null)
                 .show()
@@ -4462,13 +4518,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 entry.id, entry.title, "catalogue-availability", IOException(reason),
                 allowAutomaticCompatibilityFlag = false
             )
-            AlertDialog.Builder(this).setTitle(entry.title).setMessage(reason)
+            dosAlertDialogBuilder().setTitle(entry.title).setMessage(reason)
                 .setPositiveButton("OK", null)
                 .setNeutralButton("Source") { _, _ -> openProviderPage(ExoDosProvider.SOURCE_URL, "Internet Archive") }
                 .show()
             return
         }
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle(entry.title)
             .setMessage(
                 "Source: eXoDOS Full on Internet Archive\nArchive: ${entry.fileName.substringAfterLast('/')}\n\n" +
@@ -4773,7 +4829,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     resolve(false)
                     return@runOnUiThread
                 }
-                val approvalDialog = AlertDialog.Builder(this)
+                val approvalDialog = dosAlertDialogBuilder()
                     .setTitle(title)
                     .setMessage(message)
                     .setPositiveButton(positiveLabel) { _, _ -> resolve(true) }
@@ -4805,7 +4861,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     check.alpha = 1f
                     when (result) {
                         is ArchiveCompatibility.ChooseZip -> showArchiveZipChoice(entry, result)
-                        is ArchiveCompatibility.Unavailable -> AlertDialog.Builder(this)
+                        is ArchiveCompatibility.Unavailable -> dosAlertDialogBuilder()
                             .setTitle("${entry.title}: local play unavailable")
                             .setMessage(result.reason)
                             .setPositiveButton("OK", null)
@@ -4840,7 +4896,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             14f,
             0xFFD4DAE3.toInt()
         ))
-        val dialog = AlertDialog.Builder(this)
+        val dialog = dosAlertDialogBuilder()
             .setTitle("Choose a ZIP for ${entry.title}")
             .setView(ScrollView(this).apply { addView(column) })
             .setNegativeButton("Cancel", null)
@@ -4860,7 +4916,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun confirmArchiveRelease(entry: CatalogEntry, release: ArchiveRelease) {
         val file = release.fileName.substringAfterLast('/')
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("Play ${entry.title}")
             .setMessage(
                 "Source: Internet Archive\nArchive: $file\n\n" +
@@ -5560,7 +5616,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun confirmClassicLaunch(game: ClassicDosGame) {
         val preferences = getSharedPreferences(PREFERENCES, MODE_PRIVATE)
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("Online play")
             .setMessage(
                 "Dos4All loads this game's archive and startup settings from RGB Classic Games into the local player. " +
@@ -5662,7 +5718,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                             pendingDownloadError = "${game.title} can't start in Dos4All" to e
                             return@runOnUiThread
                         }
-                        AlertDialog.Builder(this)
+                        dosAlertDialogBuilder()
                             .setTitle("${game.title} can't start in Dos4All")
                             .setMessage(e.message ?: e.javaClass.simpleName)
                             .setNegativeButton("Close", null)
@@ -5722,7 +5778,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     ) {
         if (soundFontImportBusy()) return
         if (savingGameId != null) {
-            AlertDialog.Builder(this).setMessage("A game is already being saved.")
+            dosAlertDialogBuilder().setMessage("A game is already being saved.")
                 .setPositiveButton("OK", null).show().also { styleDosAnsiDialogButtons(it, "dos-action-details", null, null) }
             return
         }
@@ -5730,7 +5786,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             val existing = installedGames.find(id)
             if (existing != null && installedInstaller.isComplete(existing)) {
                 updatePlayerLibraryState()
-                AlertDialog.Builder(this).setMessage("$title is already in your library.")
+                dosAlertDialogBuilder().setMessage("$title is already in your library.")
                     .setPositiveButton("OK", null).show().also { styleDosAnsiDialogButtons(it, "dos-action-details", null, null) }
                 return
             }
@@ -5742,13 +5798,8 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         savingGameId = id
         updatePlayerLibraryState()
         val status = text("Preparing download…", 15f, 0xFFD4DAE3.toInt())
-        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        val progress = dosLoadingProgressBar().apply {
             isIndeterminate = true
-            if (usesDosGameLauncher()) {
-                val accent = android.content.res.ColorStateList.valueOf(0xFF10DDE8.toInt())
-                indeterminateTintList = accent
-                progressTintList = accent
-            }
         }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -5756,7 +5807,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             addView(status)
             addView(progress, margin(top = 12))
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = dosAlertDialogBuilder()
             .setTitle("Save $title")
             .setView(column)
             .setNegativeButton("Cancel") { _, _ ->
@@ -5988,7 +6039,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
         if (hasControl) options += "Remove control ROM" to 2
         if (hasPcm) options += "Remove PCM ROM" to 3
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("MT-32 ROMs")
             .setItems(options.map { it.first }.toTypedArray()) { _, index ->
                 when (options[index].second) {
@@ -6006,7 +6057,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             }
             .setPositiveButton("Choose both ROMs") { _, _ -> startMt32PairSetup() }
             .setNeutralButton("Info") { _, _ ->
-                AlertDialog.Builder(this).setMessage(
+                dosAlertDialogBuilder().setMessage(
                     "Experimental: choose your own compatible full MT-32 or CM-32L control and PCM ROMs. " +
                         "Do not mix the two families: MT-32 needs its 512 KiB PCM ROM; CM-32L needs its 1 MiB PCM ROM. " +
                         "No ROMs are included. Changes apply on the next launch of a game requesting MT-32. If either ROM is missing, the game may fail during startup or report a kernel panic. " +
@@ -6038,7 +6089,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun confirmRemoveMt32Rom(kind: Mt32RomStore.Kind) {
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle("Remove " + kind.name + " ROM?")
             .setMessage("The saved " + kind.name.lowercase() + " ROM will be removed from this device.")
             .setNegativeButton("Cancel", null)
@@ -6061,7 +6112,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             showError("Could not read SoundFont", error)
             return
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = dosAlertDialogBuilder()
             .setTitle("SoundFont for $title")
             .setMessage(
                 "Selected: ${bank?.name ?: if (id == SoundFontStore.DEFAULT_ID) "TimGM6mb · General MIDI (Sound Canvas-style)" else "Use default"}\n\n" +
@@ -6148,7 +6199,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                                     ?: throw IOException("Both MT-32 ROMs must be selected.")
                                 pair.validate()
                                 mt32PairSetupInProgress = false
-                                AlertDialog.Builder(this)
+                                dosAlertDialogBuilder()
                                     .setTitle("MT-32 setup complete")
                                     .setMessage(
                                         "Both ROMs are selected and identified as a matching pair.\n\n" +
@@ -6172,7 +6223,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                             pair.validate()
                             "The selected control and PCM ROMs are a matching pair."
                         }
-                        AlertDialog.Builder(this).setMessage(message)
+                        dosAlertDialogBuilder().setMessage(message)
                             .setPositiveButton("OK", null).show()
                     }
                 } catch (error: Exception) {
@@ -6200,7 +6251,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                         runOnUiThread {
                             soundFontImportInProgress = false
                             if (!isFinishing && !isDestroyed) {
-                                AlertDialog.Builder(this).setMessage("Selected SoundFont: $name")
+                                dosAlertDialogBuilder().setMessage("Selected SoundFont: $name")
                                     .setPositiveButton("OK", null).show()
                             }
                         }
@@ -6222,7 +6273,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     contentResolver.openOutputStream(uri)?.use { output ->
                         source.inputStream().use { input -> input.copyTo(output) }
                     } ?: throw IOException("Could not open the selected export destination.")
-                    AlertDialog.Builder(this)
+                    dosAlertDialogBuilder()
                         .setMessage("Exported ${ExoDosFailureLog.count(filesDir)} eXoDOS failure records.")
                         .setPositiveButton("OK", null)
                         .show()
@@ -6239,7 +6290,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun soundFontImportBusy(): Boolean {
         if (!soundFontImportInProgress) return false
-        AlertDialog.Builder(this).setMessage("The selected MIDI file is still being copied. Please wait.")
+        dosAlertDialogBuilder().setMessage("The selected MIDI file is still being copied. Please wait.")
             .setPositiveButton("OK", null).show()
         return true
     }
@@ -6279,7 +6330,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
     }
 
     private fun showError(title: String, error: Exception) {
-        AlertDialog.Builder(this)
+        dosAlertDialogBuilder()
             .setTitle(title)
             .setMessage(error.message ?: error.javaClass.simpleName)
             .setPositiveButton("OK", null)

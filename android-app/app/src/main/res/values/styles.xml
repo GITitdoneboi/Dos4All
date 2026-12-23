@@ -7,4 +7,16 @@
         <item name="android:navigationBarColor">#11151C</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+    <style name="DosDialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#10DDE8</item>
+        <item name="android:colorControlActivated">#10DDE8</item>
+        <item name="android:colorControlHighlight">#304BFF</item>
+        <item name="android:colorBackground">#000724</item>
+        <item name="android:colorBackgroundFloating">#000724</item>
+        <item name="android:windowBackground">@drawable/dos_dialog_background</item>
+        <item name="android:textColorPrimary">#F4F6FF</item>
+        <item name="android:textColorSecondary">#CBD3E8</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:windowNoTitle">false</item>
+    </style>
 </resources>

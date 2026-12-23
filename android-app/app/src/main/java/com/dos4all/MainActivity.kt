@@ -3803,8 +3803,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         dosCatalogueArrows?.visibility = if (usesDosGameLauncher() && !dosGridView) View.VISIBLE else View.GONE
         localViewToggle.text = if (localListView) "L" else "G"
         localViewToggle.contentDescription = if (localListView) "List view" else "Grid view"
-
-        var focusInitialDosGame = false
         if (initialDosCatalogueSelectionPending && usesDosGameLauncher()) {
             val firstInitialId = when (dosCatalogSource) {
                 "EXODOS" -> allRetroExoGames.firstOrNull()?.id
@@ -3821,7 +3819,6 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     else -> selectedLocalGameId = firstInitialId
                 }
                 initialDosCatalogueSelectionPending = false
-                focusInitialDosGame = true
             }
         }
         if (selectedExoDosId != null && allRetroExoGames.none { it.id == selectedExoDosId }) {
@@ -4212,12 +4209,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 height = dp(48)
             })
         }
-        if (focusInitialDosGame) {
-            localGames.post {
-                localGames.getChildAt(0)?.requestFocus()
-                localGamesScroll.scrollTo(0, 0)
-            }
-        }        localGames.post { loadVisibleThumbnails() }
+        localGames.post { loadVisibleThumbnails() }
         if (usesDosGameLauncher() && dosInitialGameFocusPending &&
             (retroExoGames.isNotEmpty() || retroClassicGames.isNotEmpty() || orderedGames.isNotEmpty())) {
             dosInitialGameFocusPending = false

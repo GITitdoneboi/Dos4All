@@ -23,3 +23,15 @@ test('eXoDOS initial selection follows the visible sorted and filtered catalogue
   assert.ok(buildSortedList >= 0, 'refreshLibrary must build the sorted eXoDOS list');
   assert.ok(chooseInitialSelection > buildSortedList, 'initial selection must come from the already sorted visible list');
 });
+test('DOS launcher selects the first sorted game once at startup and focuses its row', () => {
+  assert.match(source, /private var initialDosCatalogueSelectionPending = true/);
+  const refresh = section('private fun refreshLibrary()', 'private fun retroGridParams(');
+  const sorted = refresh.indexOf('val allRetroExoGames =');
+  const initial = refresh.indexOf('if (initialDosCatalogueSelectionPending && usesDosGameLauncher())');
+  const chosenFirst = refresh.indexOf('selectedExoDosId = firstInitialId');
+  assert.ok(initial > sorted, 'initial selection waits until the active sorted list is available');
+  assert.ok(chosenFirst > initial, 'first visible eXoDOS title becomes the selected title');
+  assert.match(refresh, /"EXODOS" -> allRetroExoGames\.firstOrNull\(\)\?\.id/);
+  assert.match(refresh, /initialDosCatalogueSelectionPending = false/);
+  assert.match(refresh, /dosInitialGameFocusPending[\s\S]*?firstGame\.requestFocus\(\)/);
+});

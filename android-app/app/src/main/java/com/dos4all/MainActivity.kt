@@ -1117,7 +1117,11 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
             val safe = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            // The DOS shell is edge-to-edge and owns its full-height frame; keep
+            // horizontal cutout protection but do not leave blank status/nav bands.
+            val topInset = if (usesDosGameLauncher()) 0 else safe.top
+            val bottomInset = if (usesDosGameLauncher()) 0 else safe.bottom
+            view.setPadding(safe.left, topInset, safe.right, bottomInset)
             insets
         }
         home = if (usesDosGameLauncher()) buildHome() else buildLegacyHome()
@@ -1739,7 +1743,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 isClickable = true
                 contentDescription = "Change compatibility for " + title + ": " + status.name.lowercase().replace("_", " ")
                 setOnClickListener { showGameCompatibilityPicker(gameId, title) { refreshLibrary() } }
-            }, FrameLayout.LayoutParams(dp(36), dp(24), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(dp(52), dp(28), Gravity.CENTER))
         }
         addView(statusCell, LinearLayout.LayoutParams(dp(94), dp(36)))
         addView(dosArtworkPrefetchView(artworkTag), LinearLayout.LayoutParams(1, 1))
@@ -6195,7 +6199,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         activeHostedGame = false
         home.visibility = View.VISIBLE
         refreshLibrary()
-        applyImmersiveMode(false)
+        applyImmersiveMode(usesDosGameLauncher())
     }
 
     private fun openBundlePicker() {

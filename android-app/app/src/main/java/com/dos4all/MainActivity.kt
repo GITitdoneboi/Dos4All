@@ -1617,6 +1617,10 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                     GameCompatibility.UNKNOWN -> "?"
                 }
                 textSize = 11f
+                minWidth = 0
+                minimumWidth = 0
+                includeFontPadding = false
+                setPadding(0, 0, 0, 0)
                 typeface = android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD)
                 gravity = Gravity.CENTER
                 setTextColor(0xFF071326.toInt())
@@ -1743,7 +1747,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 isClickable = true
                 contentDescription = "Change compatibility for " + title + ": " + status.name.lowercase().replace("_", " ")
                 setOnClickListener { showGameCompatibilityPicker(gameId, title) { refreshLibrary() } }
-            }, FrameLayout.LayoutParams(dp(52), dp(28), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(dp(42), dp(30), Gravity.CENTER))
         }
         addView(statusCell, LinearLayout.LayoutParams(dp(94), dp(36)))
         addView(dosArtworkPrefetchView(artworkTag), LinearLayout.LayoutParams(1, 1))
@@ -6532,10 +6536,13 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         )
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = if (enabled) {
+            val dosEdgeToEdge = usesDosGameLauncher()
             View.SYSTEM_UI_FLAG_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                (if (dosEdgeToEdge) View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION else 0)
         } else {
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         }

@@ -25,6 +25,7 @@ let loadingStartedAt = 0;
 let loadingBytes = "";
 let loadingTimer = null;
 let initializationTimer = null;
+let startupFallbackTimer = null;
 let timingOrigin = 0;
 
 function renderLoadingDetail() {
@@ -61,6 +62,11 @@ function markTiming(phase) {
   console.info(`Dos4All timing: ${phase} +${Math.round(performance.now() - timingOrigin)}ms`);
 }
 
+function stopStartupFallback() {
+  if (startupFallbackTimer !== null) clearTimeout(startupFallbackTimer);
+  startupFallbackTimer = null;
+}
+
 function stopInitializationMonitor() {
   if (initializationTimer !== null) clearInterval(initializationTimer);
   initializationTimer = null;
@@ -85,6 +91,7 @@ function monitorInitialization(player, generation) {
     const state = player.editor.state();
     if (state.step !== "emu-error" && state.step !== "bnd-error") return;
     stopInitializationMonitor();
+    stopStartupFallback();
     hideLoading();
     const message = state.error || "The DOS emulator could not be started.";
     reportExoDosLaunchFailure("emulator-init", message);
@@ -96,6 +103,15 @@ function monitorInitialization(player, generation) {
 
 function monitorStartup(ci, generation) {
   let firstPicture = false;
+  stopStartupFallback();
+  startupFallbackTimer = setTimeout(() => {
+    startupFallbackTimer = null;
+    if (generation !== launchGeneration || firstPicture) return;
+    markTiming("first-picture-fallback");
+    // The emulator is already running. Never leave a blocking loading panel
+    // over gameplay just because the renderer's first-frame callback was missed.
+    hideLoading();
+  }, 12000);
   let frames = 0;
   let windowStart = performance.now();
   const events = ci.events();
@@ -113,6 +129,7 @@ function monitorStartup(ci, generation) {
     }
     if (!firstPicture && (frameHasContent(rgb, 3) || frameHasContent(rgba, 4))) {
       firstPicture = true;
+      stopStartupFallback();
       markTiming("first-picture");
       hideLoading();
       firstPictureVisible = true;
@@ -875,6 +892,7 @@ async function flushSaves() {
 async function stop(keepLoading = false) {
   const generation = ++launchGeneration;
   stopInitializationMonitor();
+  stopStartupFallback();
   firstPictureVisible = false;
   updateOverlayVisibility();
   if (!keepLoading) hideLoading();

@@ -26,6 +26,10 @@
   restores left-click. Add live js-dos pointer-event coverage at four
   landscape viewport sizes.
 
+- Change controller Mouse mode to a simple ON/OFF toggle. LB now always holds
+  DOS left-click and RB always holds DOS right-click simultaneously; the
+  original Q/E shoulder mappings return when Mouse mode is off.
+
 - Add catalogue sorting and filtering controls, with Random as the default order and filters for compatibility, favourites, release-year range and eXoDOS genres.
 - Split combined eXoDOS genre metadata into individual filterable tags.
 - Refine catalogue cards and game details with compact compatibility badges and clearer year, size and status presentation.

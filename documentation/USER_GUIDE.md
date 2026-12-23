@@ -179,10 +179,12 @@ and gestures have focused automated tests, but their effect in a game and save
 persistence with changed files remain unverified. A keyboard/pointer mode
 choice is saved per local game; automated persistence tests pass, and the
 emulator restored pointer mode after relaunching the same synthetic bundle.
-In **Pointer** mode either analog stick moves the DOS mouse, L1 holds the left
-button and R1 holds the right button for clicking or dragging. Stick dead zone
-is 20%; those controls return to their saved keyboard mappings outside Pointer
-mode. Touchscreen pointer input remains available alongside the controller.
+When **Mouse** mode is enabled, either analog stick moves the DOS mouse, LB
+holds the left button and RB holds the right button for clicking or dragging.
+Both shoulder buttons work at the same time; they no longer send their normal
+Q/E keyboard mappings in Mouse mode. Turning Mouse off restores the saved
+keyboard mappings. Touchscreen pointer input remains available alongside the
+controller, with its own Click: Left/Right selector.
 In Pointer mode, touchscreen taps and drags default to **left-click**.
 The **Click: Left / Right** toolbar control switches them to right-click and
 back. Left-click mode still supports long-press right click;

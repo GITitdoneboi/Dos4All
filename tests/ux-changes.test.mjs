@@ -12,22 +12,17 @@ test("catalogue exposes a floating top control after scrolling", async () => {
   assert.match(activity, /topButton\.visibility = if \(y > dp\(300\)\) View\.VISIBLE else View\.GONE/);
 });
 
-test("mouse toolbar cycles ON and assigns left click to LB or RB before OFF", async () => {
+test("mouse toolbar toggles ON/OFF and assigns both controller mouse buttons", async () => {
   const html = await source("android-app/app/src/main/assets/player/player.html");
   const js = await source("android-app/app/src/main/assets/player/player.js");
   const mouse = await source("android-app/app/src/main/assets/player/gamepad-mouse.js");
-  assert.match(html, /id="pointer-button"[^>]*cycleMouseMode\(\)">Mouse OFF<\/button>/);
+  assert.match(html, /aria-label="Toggle mouse mode\. LB is left-click and RB is right-click when enabled\."/);
   assert.match(html, /id="mouse-click-button"[^>]*toggleMouseClick\(\)[^>]*hidden>Click: Left<\/button>/);
-  assert.doesNotMatch(html, /id="controls-button"|mouse-left-button|mouse-right-button/);
-  assert.match(js, /let touchMouseButton = 0/);
-  assert.match(js, /mouseClickButton\.hidden = false/);
-  assert.match(js, /function toggleMouseClick\(\)/);
-  assert.match(js, /touchMouseButton === 0 \? 1 : 0/);
-  assert.match(js, /off: "Mouse OFF", on: "Mouse ON", lb: "Mouse LB", rb: "Mouse RB"/);
-  assert.match(js, /mouseMode === "lb" \? 102 : mouseMode === "rb" \? 103 : null/);
-  assert.match(js, /mouseMode = "lb"/);
-  assert.match(js, /mouseMode = "rb"/);
-  assert.match(mouse, /keyCode !== getLeftClickKey\(\)/);
+  assert.match(js, /pointerButton\.textContent = mouseMode === "on" \? "Mouse ON" : "Mouse OFF"/);
+  assert.match(js, /Mouse is on\. Controller LB is left-click and RB is right-click/);
+  assert.match(js, /hideDirectTouch\(\);\s+saveControlMode\(null\);/);
+  assert.doesNotMatch(js, /mouseMode = "lb"|mouseMode = "rb"|getLeftClickKey/);
+  assert.match(mouse, /keyCode === 102 \? 0 : 1/);
   assert.match(js, /gamepadMouse\.button\(deviceId, Number\(id\.slice\(4\)\), down\)/);
   assert.match(js, /touchMouseController\?\.setTouchButton\(button\)/);
 });

@@ -496,8 +496,7 @@ const gamepadMouse = createGamepadMouse(
   () => commandInterface,
   () => Boolean(commandInterface) && !directTouch.hidden && !paused &&
     document.getElementById("gamepad-menu").hidden,
-  mouseButton,
-  { getLeftClickKey: () => mouseMode === "lb" ? 102 : mouseMode === "rb" ? 103 : null }
+  mouseButton
 );
 
 function physicalInput(deviceId, id, down) {
@@ -719,16 +718,11 @@ function refreshGamepadMapping() {
     ? "Settings: suggested gamepad profile active" : "Game settings";
 }
 function renderMouseMode() {
-  const labels = { off: "Mouse OFF", on: "Mouse ON", lb: "Mouse LB", rb: "Mouse RB" };
-  pointerButton.textContent = labels[mouseMode];
-  pointerButton.setAttribute("aria-pressed", String(mouseMode !== "off"));
-  pointerButton.title = mouseMode === "lb"
-    ? "Controller LB is assigned to left click. Tap to switch the left-click assignment to RB."
-    : mouseMode === "rb"
-      ? "Controller RB is assigned to left click. Tap to turn mouse off."
-      : mouseMode === "on"
-        ? "Mouse is on. Tap to assign left click to controller LB."
-        : "Mouse is off. Tap to enable mouse mode.";
+  pointerButton.textContent = mouseMode === "on" ? "Mouse ON" : "Mouse OFF";
+  pointerButton.setAttribute("aria-pressed", String(mouseMode === "on"));
+  pointerButton.title = mouseMode === "on"
+    ? "Mouse is on. Controller LB is left-click and RB is right-click. Tap to turn mouse off."
+    : "Mouse is off. Tap to enable touchscreen and controller mouse input.";
 }
 
 function hideDirectTouch() {
@@ -763,18 +757,8 @@ async function cycleMouseMode() {
     await toggleDirectTouch();
     return;
   }
-  if (mouseMode === "on") {
-    releaseGamepad();
-    mouseMode = "lb";
-  } else if (mouseMode === "lb") {
-    releaseGamepad();
-    mouseMode = "rb";
-  } else {
-    hideDirectTouch();
-    saveControlMode(null);
-    return;
-  }
-  renderMouseMode();
+  hideDirectTouch();
+  saveControlMode(null);
 }
 
 function saveControlMode(mode) {

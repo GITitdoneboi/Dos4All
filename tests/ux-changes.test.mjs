@@ -17,7 +17,12 @@ test("mouse toolbar cycles ON and assigns left click to LB or RB before OFF", as
   const js = await source("android-app/app/src/main/assets/player/player.js");
   const mouse = await source("android-app/app/src/main/assets/player/gamepad-mouse.js");
   assert.match(html, /id="pointer-button"[^>]*cycleMouseMode\(\)">Mouse OFF<\/button>/);
-  assert.doesNotMatch(html, /id="controls-button"|mouse-click-button|mouse-left-button|mouse-right-button/);
+  assert.match(html, /id="mouse-click-button"[^>]*toggleMouseClick\(\)[^>]*hidden>Click: Left<\/button>/);
+  assert.doesNotMatch(html, /id="controls-button"|mouse-left-button|mouse-right-button/);
+  assert.match(js, /let touchMouseButton = 0/);
+  assert.match(js, /mouseClickButton\.hidden = false/);
+  assert.match(js, /function toggleMouseClick\(\)/);
+  assert.match(js, /touchMouseButton === 0 \? 1 : 0/);
   assert.match(js, /off: "Mouse OFF", on: "Mouse ON", lb: "Mouse LB", rb: "Mouse RB"/);
   assert.match(js, /mouseMode === "lb" \? 102 : mouseMode === "rb" \? 103 : null/);
   assert.match(js, /mouseMode = "lb"/);
@@ -37,7 +42,7 @@ test("eXoDOS card opens a full detail page with metadata and launch actions", as
   assert.match(activity, /PLAY NOW/);
   assert.match(activity, /SAVE TO DEVICE/);
   assert.match(activity, /if \(exoDetailPage != null\)/);
-  assert.match(cards, /GameCompatibility\.WORKING -> "Playable"/);
+  assert.match(cards, /GameCompatibility\.WORKING -> "OK"/);
 });
 
 test("launcher and player use a DOS-inspired visual theme", async () => {

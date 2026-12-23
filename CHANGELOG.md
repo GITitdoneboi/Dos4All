@@ -20,6 +20,11 @@
   into the next game.
 - Add focused regression coverage for initial catalogue focus, action-button
   styling, and per-launch close-state reset.
+- Restore the touchscreen mouse-button selector alongside the controller
+  LB/RB assignment modes. Touch input defaults to left-click; switching to
+  right-click updates the active pointer controller and switching back
+  restores left-click. Add live js-dos pointer-event coverage at four
+  landscape viewport sizes.
 
 - Add catalogue sorting and filtering controls, with Random as the default order and filters for compatibility, favourites, release-year range and eXoDOS genres.
 - Split combined eXoDOS genre metadata into individual filterable tags.

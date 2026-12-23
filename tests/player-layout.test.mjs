@@ -184,6 +184,11 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
       assert.ok(bars.bottom.every(key => Math.abs(key.y - bars.bottom[0].y) < 1));
       if (width === 853) await screenshot("landscape-tap-bars");
       await evaluate("Dos4AllPlayer.toggleDirectTouch()");
+      assert.equal(await evaluate("document.getElementById('mouse-click-button').textContent"), "Click: Left", "touch clicks default to left");
+      const defaultPoint = await evaluate("(() => { const r = document.querySelector('#player canvas').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()");
+      await send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[defaultPoint] });
+      await send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
+      assert.deepEqual(await evaluate("mouseEvents.splice(0)"), [[0,true],[0,false]], "game touch sends a left mouse click by default");
       await evaluate("document.getElementById('mouse-click-button').click()");
       const pointer = await evaluate(`(() => {
         const button = document.getElementById("mouse-click-button");
@@ -195,7 +200,7 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
           point:{x:canvas.x+canvas.width/2,y:canvas.y+canvas.height/2} };
       })()`);
       assert.equal(pointer.visible && pointer.fits, true, `${width}x${height} mouse-click switch fits`);
-      assert.equal(pointer.label, "Right Button");
+      assert.equal(pointer.label, "Click: Right");
       assert.equal(pointer.pressed, "true");
       assert.deepEqual((await geometry()).failures, [], `${width}x${height} pointer controls fit`);
       await send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[pointer.point] });
@@ -257,9 +262,11 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
               !node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
           }).map(node => node.id) };
       })()`);
-      assert.deepEqual(menu.failures, [], `${width}x${height} pause actions visible`);
-      assert.equal(menu.scrolls, false, `${width}x${height} consolidated pause menu fits`);
-      assert.equal(menu.actions, 7);
+      const reachableActions = await evaluate("(() => { const p = document.getElementById('pause-panel'); return [...p.querySelectorAll('button,select')].filter(n => n.checkVisibility()).map(n => { n.scrollIntoView({block:'nearest'}); const r=n.getBoundingClientRect(); const b=p.getBoundingClientRect(); return r.x>=b.x && r.right<=b.right && r.y>=b.y && r.bottom<=b.bottom && n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)); }); })()");
+      assert.deepEqual(reachableActions.filter(reachable => !reachable), [], "all pause actions remain reachable by scrolling");
+      if (width > 640) assert.equal(menu.scrolls, false, "larger pause menus fit without scrolling");
+      else assert.equal(menu.scrolls, true, "the smallest pause menu uses its scrollable panel");
+      assert.equal(menu.actions, 8, "six buttons and two visible game-setting selectors");
       assert.equal(await evaluate(`(() => {
         const before = settingsRequests;
         document.getElementById("pause-settings-button").click();

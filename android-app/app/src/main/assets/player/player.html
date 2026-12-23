@@ -12,6 +12,7 @@
   <header id="player-toolbar">
     <span id="game-title">Dos4All</span>
     <button id="pointer-button" type="button" aria-label="Cycle mouse mode: on, assign left click to LB, assign left click to RB, off" aria-pressed="false" onclick="window.Dos4AllPlayer.cycleMouseMode()">Mouse OFF</button>
+    <button id="mouse-click-button" type="button" aria-label="Touch mouse button: Left. Switch to right button" aria-pressed="false" onclick="window.Dos4AllPlayer.toggleMouseClick()" hidden>Click: Left</button>
     <button id="joystick-button" type="button" aria-label="Toggle DOS joystick mode" aria-pressed="false" onclick="window.Dos4AllPlayer.toggleDosJoystick()">Joystick</button>
     <button id="pause-button" type="button" aria-label="Game menu and settings" onclick="window.Dos4AllPlayer.togglePause()">Menu</button>
   </header>

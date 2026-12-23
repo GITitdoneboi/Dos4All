@@ -170,8 +170,9 @@ const titleNode = document.getElementById("game-title");
 const touchFallback = document.getElementById("touch-fallback");
 const directTouch = document.getElementById("direct-touch");
 const pointerButton = document.getElementById("pointer-button");
+const mouseClickButton = document.getElementById("mouse-click-button");
 const joystickButton = document.getElementById("joystick-button");
-let touchMouseButton = 1;
+let touchMouseButton = 0;
 let mouseMode = "off";
 const database = "dos4all-player";
 const storeName = "game-saves";
@@ -736,6 +737,7 @@ function hideDirectTouch() {
   touchMouseController?.releaseAll();
   touchMouseController = null;
   directTouch.hidden = true;
+  mouseClickButton.hidden = true;
   mouseMode = "off";
   renderMouseMode();
   syncDosJoystickMode();
@@ -744,6 +746,15 @@ function hideDirectTouch() {
 function setTouchMouseButton(button) {
   touchMouseController?.setTouchButton(button);
   touchMouseButton = button;
+  const right = button === 1;
+  mouseClickButton.textContent = "Click: " + (right ? "Right" : "Left");
+  mouseClickButton.setAttribute("aria-pressed", String(right));
+  mouseClickButton.setAttribute("aria-label", "Touch mouse button: " +
+    (right ? "Right. Switch to left button" : "Left. Switch to right button"));
+}
+
+function toggleMouseClick() {
+  if (touchMouseController && !paused) setTouchMouseButton(touchMouseButton === 0 ? 1 : 0);
 }
 
 async function cycleMouseMode() {
@@ -898,7 +909,7 @@ async function stop(keepLoading = false) {
   if (!keepLoading) hideLoading();
   releaseAllKeys();
   hideDirectTouch();
-  setTouchMouseButton(1);
+  setTouchMouseButton(0);
   const current = dosPlayer;
   dosJoystick.setEnabled(false);
   gamepadJoystickEnabled = false;
@@ -1036,6 +1047,7 @@ async function toggleDirectTouch() {
     );
     setTouchMouseButton(touchMouseButton);
     directTouch.hidden = false;
+    mouseClickButton.hidden = false;
     mouseMode = "on";
     renderMouseMode();
     saveControlMode("pointer");
@@ -1233,6 +1245,9 @@ window.Dos4AllPlayer = {
   },
   cycleMouseMode() {
     return cycleMouseMode();
+  },
+  toggleMouseClick() {
+    toggleMouseClick();
   },
   toggleDosJoystick() {
     toggleDosJoystick();

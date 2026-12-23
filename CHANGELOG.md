@@ -2,6 +2,25 @@
 
 ## 1.1.1-rc.1 (2026-12-22)
 
+### Follow-up (2026-12-23)
+
+- Align the initial eXoDOS selection with the already sorted and filtered
+  catalogue, then focus the first visible game once the initial catalogue
+  load completes. Later refreshes do not steal selection or focus.
+- Reapply the DOS action-button theme when the selected game's details
+  panel is refreshed, preventing Play, Install and related actions from
+  reverting to square native Android buttons.
+- Add a generation-guarded loading fallback for sessions where js-dos
+  reports readiness but the first rendered frame is not observed. The
+  fallback clears the loading screen without enabling touch controls before
+  a real frame is visible.
+- Reset the pause-menu Close game button and its in-progress closing flag
+  after the previous player session has stopped and before a new session
+  launches. Reusing the WebView no longer carries a stale Closing state
+  into the next game.
+- Add focused regression coverage for initial catalogue focus, action-button
+  styling, and per-launch close-state reset.
+
 - Add catalogue sorting and filtering controls, with Random as the default order and filters for compatibility, favourites, release-year range and eXoDOS genres.
 - Split combined eXoDOS genre metadata into individual filterable tags.
 - Refine catalogue cards and game details with compact compatibility badges and clearer year, size and status presentation.

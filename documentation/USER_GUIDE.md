@@ -29,9 +29,14 @@ bundle without downloading it again. One compact panel contains progress,
 library actions and CPU speed. Its **Settings** entry contains gamepad mappings,
 this-game/default MIDI SoundFonts and MT-32 ROM options. MIDI changes take effect
 on the next game launch; they do not change a game's requested audio device.
-**Close game** saves pending DOS-file changes before returning to the library;
-a save failure keeps the
-game open. This does not save the emulator's running state.
+**Close game** returns to the library and the player shutdown path attempts
+to persist pending DOS-file changes before stopping js-dos. The save and
+shutdown steps use bounded waits; failures are reported by the app and do
+not keep the catalogue hidden. The pause-menu button briefly shows
+**Closing…** while the close request is handed to Android. Its transient
+state is reset before each new game starts, so a previous session cannot
+leave the next game's close button disabled. This does not save the
+emulator's running state.
 Touch reveals a full-width number/function-key strip and an aligned Y/N/A-G
 column with matching spacing and squarer key corners, reserving game-display
 space for both. **Controls** and the emulator keyboard

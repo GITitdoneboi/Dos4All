@@ -118,6 +118,23 @@ backend-specific; js-dos documents DOSBox-X quick states, not a universal state
 format. The configuration-only online test explicitly disables saves until a
 supported persistent change-set path is implemented.
 
+### Player session lifecycle
+
+The Android activity reuses one player WebView across game sessions. The
+native return-to-library action hides the player and invokes its JavaScript
+`stop()` path. That path releases input, asks the save coordinator to settle
+pending save work and attempt a bounded final DOS-file save, then stops the
+js-dos runtime and clears the active session references. Save or shutdown
+failures are reported; returning to the catalogue does not wait indefinitely
+for the player.
+
+Transient pause-menu state belongs to a player launch, not to the lifetime
+of the WebView. In particular, `closingGame`, the Close game button's disabled
+property, and its **Closing…** label must be reset after the previous session
+has stopped successfully and before a new game is exposed. Keep this reset in
+the launch lifecycle so one session cannot leak a stale close state into the
+next. The close action does not create an emulator save state.
+
 ## Optional native backend
 
 WhereQ-DOSBox remains preserved as a tested native baseline, not the current

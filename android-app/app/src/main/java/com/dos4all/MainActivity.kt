@@ -4227,7 +4227,9 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
                 if (!retroUserSelectedGame && loaded.entries.isNotEmpty()) {
                     selectedLocalGameId = null
                     selectedClassicGameId = null
-                    selectedExoDosId = loaded.entries.first().id
+                    // Let refreshLibrary select the first entry in the active sorted/filtered view.
+                    // The raw provider index order can differ from the visible catalogue order.
+                    selectedExoDosId = null
                 }
                 if (::localGames.isInitialized && ::retroShell.isInitialized && retroShell.visibility == View.VISIBLE) {
                     refreshLibrary()

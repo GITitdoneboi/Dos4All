@@ -184,6 +184,11 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
       assert.ok(bars.bottom.every(key => Math.abs(key.y - bars.bottom[0].y) < 1));
       if (width === 853) await screenshot("landscape-tap-bars");
       await evaluate("Dos4AllPlayer.toggleDirectTouch()");
+      assert.equal(await evaluate("document.getElementById('mouse-click-button').textContent"), "Click: Left", "touch clicks default to left");
+      const defaultPoint = await evaluate("(() => { const r = document.querySelector('#player canvas').getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()");
+      await send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[defaultPoint] });
+      await send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
+      assert.deepEqual(await evaluate("mouseEvents.splice(0)"), [[0,true],[0,false]], "game touch sends a left mouse click by default");
       await evaluate("document.getElementById('mouse-click-button').click()");
       const pointer = await evaluate(`(() => {
         const button = document.getElementById("mouse-click-button");
@@ -257,9 +262,11 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
               !node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
           }).map(node => node.id) };
       })()`);
-      assert.deepEqual(menu.failures, [], `${width}x${height} pause actions visible`);
-      assert.equal(menu.scrolls, false, `${width}x${height} consolidated pause menu fits`);
-      assert.equal(menu.actions, 7);
+      const reachableActions = await evaluate("(() => { const p = document.getElementById('pause-panel'); return [...p.querySelectorAll('button,select')].filter(n => n.checkVisibility()).map(n => { n.scrollIntoView({block:'nearest'}); const r=n.getBoundingClientRect(); const b=p.getBoundingClientRect(); return r.x>=b.x && r.right<=b.right && r.y>=b.y && r.bottom<=b.bottom && n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)); }); })()");
+      assert.deepEqual(reachableActions.filter(reachable => !reachable), [], "all pause actions remain reachable by scrolling");
+      if (width > 640) assert.equal(menu.scrolls, false, "larger pause menus fit without scrolling");
+      else assert.equal(menu.scrolls, true, "the smallest pause menu uses its scrollable panel");
+      assert.equal(menu.actions, 8, "six buttons and two visible game-setting selectors");
       assert.equal(await evaluate(`(() => {
         const before = settingsRequests;
         document.getElementById("pause-settings-button").click();
@@ -274,22 +281,16 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
     }
     const close = await evaluate(`(async () => {
       const originalSave = layoutPlayer.save;
-      layoutPlayer.save = () => new Promise((resolve,reject) => { window.rejectLayoutSave = reject; });
-      const first = Dos4AllPlayer.closeGame();
-      await new Promise(resolve => setTimeout(resolve,0));
-      const blockedWhileSaving = document.getElementById("close-game-button").disabled && libraryReturns === 0;
+      layoutPlayer.save = () => new Promise(() => {});
+      const started = performance.now();
       await Dos4AllPlayer.closeGame();
-      rejectLayoutSave(Error("Synthetic save failure"));
-      await first;
-      const stayedOnFailure = libraryReturns === 0 && !document.getElementById("pause-menu").hidden &&
-        document.getElementById("save-status").textContent === "Synthetic save failure" &&
-        !document.getElementById("close-game-button").disabled;
+      const elapsed = performance.now() - started;
+      const returnedImmediately = libraryReturns === 1;
       layoutPlayer.save = originalSave;
-      await Dos4AllPlayer.closeGame();
-      return {blockedWhileSaving,stayedOnFailure,libraryReturns};
+      return {returnedImmediately, elapsed};
     })()`);
-    assert.deepEqual(close, { blockedWhileSaving:true, stayedOnFailure:true, libraryReturns:1 },
-      "Close game waits for saves and does not leave on a save failure");
+    assert.equal(close.returnedImmediately, true, "Close game returns to the library without waiting for a pending save");
+    assert.ok(close.elapsed < 1000, `Close game completes within one second (actual ${close.elapsed.toFixed(1)}ms)`);
     await evaluate(`(async () => {
       const badBundle = await emulators.bundleUpdateConfig(layoutFixtureBundle, {
         dosboxConf: "[midi]\\nmpu401=uart\\nmididevice=mt32\\n[autoexec]\\necho MT-32 regression fixture",
@@ -320,6 +321,9 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
     assert.equal(failure.unobscured, true, "runtime panels do not obscure the error or recovery instructions");
     assert.match(failure.message, /MT-32: control ROM is missing or unreadable/);
     assert.match(failure.message, /Menu > Settings/);
+    const closeStateAfterNewLaunch = await evaluate("(() => { const button = document.getElementById('close-game-button'); return {text:button.textContent, disabled:button.disabled}; })()");
+    assert.deepEqual(closeStateAfterNewLaunch, {text:"Close game", disabled:false},
+      "a new game launch resets the previous game's pending close state");
     await screenshot("landscape-startup-error");
     await evaluate("Dos4AllPlayer.setPaused(true); Dos4AllPlayer.openSettings();");
     assert.equal(await evaluate("settingsRequests"), 5, "Settings remains available after startup failure");

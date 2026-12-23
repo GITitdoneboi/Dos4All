@@ -8,13 +8,25 @@ import org.junit.Test
 
 class CatalogOrderTest {
     @Test
-    fun firstHundredArtworkItemsPreloadAndLaterItemsLoadNearViewport() {
+    fun retroidPortraitWidthUsesThreeColumns() {
+        assertEquals(3, catalogColumnCount(468))
+        assertEquals(2, catalogColumnCount(360))
+        assertEquals(4, catalogColumnCount(600))
+    }
+
+    @Test
+    fun classicAndArchivePreloadFirstHundredAndLaterArtworkNearViewport() {
         assertTrue((0 until 100).all { shouldLoadCatalogArtwork(it, false) })
         assertFalse(shouldLoadCatalogArtwork(100, false))
         assertTrue(shouldLoadCatalogArtwork(100, true))
         assertFalse(shouldLoadCatalogArtwork(199, false))
     }
 
+    @Test
+    fun exodosArtworkLoadsOnlyNearTheViewport() {
+        assertFalse(shouldLoadExoArtwork(false))
+        assertTrue(shouldLoadExoArtwork(true))
+    }
     @Test
     fun randomOrderIsStableAndPagesCoverEveryEntryOnce() {
         val entries = (1..251).map { "Game $it" }

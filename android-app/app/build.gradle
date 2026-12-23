@@ -6,9 +6,13 @@ def runtimeDir = rootProject.file('../build/dos4all-runtime')
 def requiredRuntimeAssets = [
     'js-dos.js', 'js-dos.css',
     'emulators/emulators.js', 'emulators/wdosbox.js', 'emulators/wdosbox.wasm',
+    'emulators/wdosbox-x.js', 'emulators/wdosbox-x.wasm', 'emulators/wdosbox-x-jspi.js', 'emulators/wdosbox-x-jspi.wasm',
     'emulators/wlibzip.js', 'emulators/wlibzip.wasm',
     'licenses/emulators-GPL-2.0.txt', 'licenses/emulators-audio-SOURCE.txt',
-    'licenses/emulators-aspect.patch', 'licenses/jsdos-local-bundle-cache-SOURCE.txt',
+    'licenses/emulators-aspect.patch', 'licenses/emulators-joystick.patch',
+    'licenses/emulators-sockdrive-cache.patch', 'licenses/emulators-sockdrive-cache-SOURCE.txt',
+    'licenses/emulators-large-files.patch', 'licenses/emulators-large-files-SOURCE.txt',
+    'licenses/emulators-joystick-SOURCE.txt', 'licenses/jsdos-local-bundle-cache-SOURCE.txt',
     'licenses/jsdos-local-bundle-cache.patch', 'licenses/libzip-LICENSE.txt',
     'licenses/FluidSynth-LGPL-2.1.txt', 'licenses/GCEM-Apache-2.0.txt',
     'licenses/emulators-fluidsynth-SOURCE.txt', 'licenses/emulators-fluidsynth.patch',
@@ -46,11 +50,37 @@ android {
         applicationId = 'com.dos4all.library'
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = '1.0.0'
+        versionCode = 5
+        versionName = '1.1.2'
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
     }
 
+    signingConfigs {
+        release {
+            def releaseKeystorePath = System.getenv('DOS4ALL_RELEASE_KEYSTORE')
+            def releaseStorePassword = System.getenv('DOS4ALL_RELEASE_STORE_PASSWORD')
+            def releaseKeyPassword = System.getenv('DOS4ALL_RELEASE_KEY_PASSWORD') ?: releaseStorePassword
+            if (releaseKeystorePath && releaseStorePassword && releaseKeyPassword) {
+                storeFile file(releaseKeystorePath)
+                storePassword releaseStorePassword
+                keyAlias System.getenv('DOS4ALL_RELEASE_KEY_ALIAS') ?: 'dos4all'
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.retroidfix'
+            versionNameSuffix '-retroid-fix'
+        }
+        release {
+            def releaseSigningConfigured = System.getenv('DOS4ALL_RELEASE_KEYSTORE') &&
+                System.getenv('DOS4ALL_RELEASE_STORE_PASSWORD')
+            if (releaseSigningConfigured) signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
     buildFeatures {
         buildConfig = true
     }

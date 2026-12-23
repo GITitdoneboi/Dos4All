@@ -1,6 +1,14 @@
-export function createSaveCoordinator(reportFailure) {
+﻿export function createSaveCoordinator(reportFailure) {
   let pending = Promise.resolve();
-
+  const saveWaitMs = 750;
+  const stopWaitMs = 1500;
+  function bounded(operation, timeoutMs, label) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label + " timed out after " + timeoutMs + " ms")), timeoutMs);
+    });
+    return Promise.race([Promise.resolve().then(operation), timeout]).finally(() => clearTimeout(timer));
+  }
   return {
     save(player) {
       const result = pending.then(() => player.save());
@@ -9,21 +17,18 @@ export function createSaveCoordinator(reportFailure) {
     },
     stop(player, persist) {
       if (player) {
-        pending = pending.then(async () => {
-          if (persist) {
-            try {
-              await player.save();
-            } catch (error) {
-              reportFailure(error);
-            }
+        const previous = pending;
+        const stopping = (async () => {
+          let previousSettled = false;
+          await Promise.race([previous.then(() => { previousSettled = true; }), new Promise(resolve => setTimeout(resolve, saveWaitMs))]);
+          if (persist && previousSettled) {
+            try { await bounded(() => player.save(), saveWaitMs, "Final game-file save"); }
+            catch (error) { reportFailure(error); }
           }
-          try {
-            await player.stop();
-          } catch (error) {
-            reportFailure(new Error(`Could not stop the previous game: ${error?.message || error}`));
-            throw error;
-          }
-        });
+          try { await bounded(() => player.stop(), stopWaitMs, "Emulator shutdown"); }
+          catch (error) { reportFailure(new Error("Could not stop the previous game: " + (error?.message || error))); }
+        })();
+        pending = stopping.catch(error => { reportFailure(error); });
       }
       return pending;
     }

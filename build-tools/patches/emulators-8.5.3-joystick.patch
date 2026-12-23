@@ -1,0 +1,113 @@
+diff --git a/src/dos/dosbox/cpp/worker-protocol.cpp b/src/dos/dosbox/cpp/worker-protocol.cpp
+index d9519b8..27d956f 100644
+--- a/src/dos/dosbox/cpp/worker-protocol.cpp
++++ b/src/dos/dosbox/cpp/worker-protocol.cpp
+@@ -3,0 +4,2 @@
++#include <dosbox.h>
++#include <joystick.h>
+@@ -128,0 +131,9 @@ EM_JS(void, ws_init_runtime, (const char* sessionId), {
++            case "dos4all-joystick": {
++              if (typeof message.enabled !== "boolean" ||
++                  !Number.isFinite(message.x) || !Number.isFinite(message.y) ||
++                  !Number.isInteger(message.buttons) || message.buttons < 0 || message.buttons > 3) {
++                Module.err("Invalid DOS joystick input");
++                break;
++              }
++              Module._dos4allJoystick(message.enabled ? 1 : 0, message.x, message.y, message.buttons);
++            } break;
+@@ -163,13 +174,16 @@ EM_JS(void, ws_init_runtime, (const char* sessionId), {
+-          if (data.props.mcpServerPort !== undefined) {
+-            const port = data.props.mcpServerPort;
+-            if (!Number.isInteger(port) || port < 0 || port > 65535) {
+-              Module.err("Invalid MCP server port: " + port);
+-            } else {
+-              const configPath = "/home/web_user/.jsdos/dosbox.conf";
+-              try {
+-                const config = Module.FS.readFile(configPath, { encoding: "utf8" });
+-                const separator = config.endsWith("\n") ? "" : "\n";
+-                Module.FS.writeFile(configPath,
+-                  config + separator + "[dosbox]\nmcp_server=" + port + "\n");
+-              } catch (error) {
+-                Module.err("Unable to set MCP server port: " + error);
++
++          const runRuntime = () => {
++            if (data.props.mcpServerPort !== undefined) {
++              const port = data.props.mcpServerPort;
++              if (!Number.isInteger(port) || port < 0 || port > 65535) {
++                Module.err("Invalid MCP server port: " + port);
++              } else {
++                const configPath = "/home/web_user/.jsdos/dosbox.conf";
++                try {
++                  const config = Module.FS.readFile(configPath, { encoding: "utf8" });
++                  const separator = config.endsWith("\n") ? "" : "\n";
++                  Module.FS.writeFile(configPath,
++                    config + separator + "[dosbox]\nmcp_server=" + port + "\n");
++                } catch (error) {
++                  Module.err("Unable to set MCP server port: " + error);
++                }
+@@ -177,0 +192,49 @@ EM_JS(void, ws_init_runtime, (const char* sessionId), {
++            Module._runRuntime();
++            sendMessage("ws-server-ready");
++          };
++
++          const largeFiles = Array.isArray(data.props.largeFiles) ? data.props.largeFiles : [];
++          if (largeFiles.length === 0) {
++            runRuntime();
++          } else {
++            (async () => {
++              for (let index = 0; index < largeFiles.length; index++) {
++                const entry = largeFiles[index];
++                if (!entry || typeof entry.path !== "string" ||
++                    entry.path.startsWith("/") || entry.path.split("/").some((part) =>
++                      part.length === 0 || part === "." || part === ".." || part.indexOf(String.fromCharCode(92)) !== -1)) {
++                  throw new Error("Invalid file-backed bundle path");
++                }
++                const fileUrl = new URL(entry.url, self.location.href);
++                if (fileUrl.origin !== self.location.origin || !fileUrl.pathname.startsWith("/sessions/")) {
++                  throw new Error("File-backed bundle URL is outside the local session directory");
++                }
++                const response = await fetch(fileUrl.toString(), { cache: "no-store" });
++                if (!response.ok) {
++                  throw new Error("Unable to read " + entry.path + " (HTTP " + response.status + ")");
++                }
++                const blob = await response.blob();
++                if (Number.isSafeInteger(entry.size) && blob.size !== entry.size) {
++                  throw new Error("File size mismatch for " + entry.path + ": " + blob.size + " !== " + entry.size);
++                }
++                const parts = entry.path.split("/");
++                const name = parts.pop();
++                if (!name) throw new Error("Invalid file-backed bundle filename");
++                const mountPath = "/home/web_user/.dos4all-large/" + index;
++                Module.FS_createPath("/home/web_user", ".dos4all-large/" + index, true, true);
++                Module.FS.mount(WORKERFS, { blobs: [{ name, data: blob }] }, mountPath);
++                const targetPath = "/home/web_user/" + entry.path;
++                const parentPath = targetPath.substring(0, targetPath.lastIndexOf("/"));
++                let relativeParent = parentPath.substring("/home/web_user".length);
++                while (relativeParent.charAt(0) === "/") relativeParent = relativeParent.substring(1);
++                if (relativeParent.length > 0) {
++                  Module.FS_createPath("/home/web_user", relativeParent, true, true);
++                }
++                try { Module.FS.unlink(targetPath); } catch (_) { /* no existing entry */ }
++                Module.FS.symlink(mountPath + "/" + name, targetPath);
++                console.log("Dos4All: mounted file-backed bundle entry", entry.path, blob.size);
++              }
++            })().then(runRuntime).catch((error) => {
++              Module.err("Unable to mount file-backed bundle entries: " +
++                (error && error.message ? error.message : String(error)));
++            });
+@@ -179,2 +241,0 @@ EM_JS(void, ws_init_runtime, (const char* sessionId), {
+-          Module._runRuntime();
+-          sendMessage("ws-server-ready");
+@@ -1149,0 +1211,12 @@ extern "C" void EMSCRIPTEN_KEEPALIVE mouseSync(uint64_t syncMs) {
++extern "C" void EMSCRIPTEN_KEEPALIVE dos4allJoystick(int enabled, float x, float y, int buttons) {
++  if (x < -1.0f) x = -1.0f;
++  if (x > 1.0f) x = 1.0f;
++  if (y < -1.0f) y = -1.0f;
++  if (y > 1.0f) y = 1.0f;
++  JOYSTICK_Enable(0, enabled != 0);
++  JOYSTICK_Move_X(0, x);
++  JOYSTICK_Move_Y(0, y);
++  JOYSTICK_Button(0, 0, (buttons & 1) != 0);
++  JOYSTICK_Button(0, 1, (buttons & 2) != 0);
++}
++

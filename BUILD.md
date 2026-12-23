@@ -125,19 +125,41 @@ node --test tests\audio-runtime.test.mjs
 ```
 
 For distribution, `.\gradlew.bat :app:assembleRelease` builds an **unsigned**
-release APK. Align and sign it with the Android SDK build tools and the
-release owner's securely backed-up signing key; then verify the signature
-before distribution. Never commit signing keys or passwords. A build signed
-with a new release key cannot update an existing debug-key installation:
-uninstalling that installation also removes its app data and saves.
+release APK unless release-signing environment variables are configured.
+The Gradle signing config reads `DOS4ALL_RELEASE_KEYSTORE`,
+`DOS4ALL_RELEASE_KEY_ALIAS`, `DOS4ALL_RELEASE_STORE_PASSWORD`, and the
+optional `DOS4ALL_RELEASE_KEY_PASSWORD`. Never put passwords in the project,
+command-line arguments, or committed Gradle properties.
+
+An alternative is to sign the Gradle output with Android SDK `apksigner`,
+which prompts for both passwords via standard input:
+
+```powershell
+$apksigner = "$env:ANDROID_HOME\build-tools\37.0.0\apksigner.bat"
+& $apksigner sign --ks "E:\path\to\dos4all-release.p12" --ks-key-alias dos4all --ks-pass stdin --key-pass stdin --out "Dos4All.apk" "app\build\outputs\apk\release\app-release-unsigned.apk"
+& $apksigner verify --verbose --print-certs "Dos4All.apk"
+```
+
+Before publishing an update, compare the signing certificate SHA-256 with the
+previous production APK, confirm the application ID is still
+`com.dos4all.library`, and increment `versionCode`. Never commit signing keys
+or passwords. A build signed with a different release key cannot update an
+existing installation; uninstalling that installation also removes its app
+data and saves.
 
 The runtime source is checked out at
 `f9ab5b3afc2f8bb748a8cd688d8d3603df270351`; generated runtime assets are kept
 in ignored `build\dos4all-runtime`. The build also checks out js-dos emulators
 8.5.3 at `e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5`, initializes its pinned
-submodules, and applies `build-tools\patches\emulators-8.5.3-audio.patch`
-and `build-tools\patches\emulators-8.5.3-aspect.patch`, followed by
-`build-tools\patches\emulators-8.5.3-fluidsynth.patch`.
+submodules, and applies `build-tools\patches\emulators-8.5.3-audio.patch`,
+`build-tools\patches\emulators-8.5.3-aspect.patch`,
+`build-tools\patches\emulators-8.5.3-fluidsynth.patch`, and
+`build-tools\patches\emulators-8.5.3-joystick.patch`.
+The joystick patch routes the saved in-game Joystick toggle through js-dos's
+backend-event channel into DOSBox's existing joystick axes and two button
+interfaces. It enables a true guest-visible DOS joystick rather than translating
+the left stick to arrow keys. The patch and source notice are packaged with
+the runtime.
 `Build-EmulatorsAudio.ps1` builds the DOSBox worker with Emscripten 5.0.2 and
 the upstream worker bootstrap, and rebuilds the JavaScript worklet from that
 same patched source. It refuses unexpected source changes. The upstream

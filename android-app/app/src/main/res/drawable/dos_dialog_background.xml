@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Dark base bevel; the inner panel is recessed by two dp. -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#14236F" />
+        </shape>
+    </item>
+    <!-- Light catches the top and right edges. -->
+    <item android:height="2dp" android:gravity="top">
+        <shape android:shape="rectangle">
+            <solid android:color="#617AFF" />
+        </shape>
+    </item>
+    <item android:width="2dp" android:gravity="right">
+        <shape android:shape="rectangle">
+            <solid android:color="#526DFF" />
+        </shape>
+    </item>
+    <!-- Bottom and left edges fall into shadow. -->
+    <item android:height="2dp" android:gravity="bottom">
+        <shape android:shape="rectangle">
+            <solid android:color="#0B164D" />
+        </shape>
+    </item>
+    <item android:width="2dp" android:gravity="left">
+        <shape android:shape="rectangle">
+            <solid android:color="#111D63" />
+        </shape>
+    </item>
+    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#000724" />
+            <stroke android:width="1dp" android:color="#1B2EAA" />
+        </shape>
+    </item>
+</layer-list>

@@ -27,12 +27,18 @@ internal class Mt32RomStore(private val directory: File) {
 
     @Synchronized fun has(kind: Kind): Boolean = File(directory, kind.fileName).isFile
 
+    @Synchronized fun displayName(kind: Kind): String {
+        val metadata = File(directory, kind.fileName + ".name")
+        return metadata.takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() } ?: kind.fileName
+    }
+
     @Synchronized fun remove(kind: Kind) {
         val file = File(directory, kind.fileName)
         if (file.exists() && !file.delete()) throw IOException("Could not remove the selected MT-32 ROM.")
+        File(directory, kind.fileName + ".name").delete()
     }
 
-    @Synchronized fun select(kind: Kind, input: InputStream) {
+    @Synchronized fun select(kind: Kind, input: InputStream, originalName: String = kind.fileName) {
         if (!directory.exists() && !directory.mkdirs()) throw IOException("Could not create MT-32 ROM storage.")
         val target = File(directory, kind.fileName)
         val partial = File(directory, "${kind.fileName}.partial")
@@ -58,6 +64,7 @@ internal class Mt32RomStore(private val directory: File) {
                 if (kind == Kind.CONTROL) Pair(partial, other).validate() else Pair(other, partial).validate()
             }
             moveIntoPlace(partial, target)
+            File(directory, kind.fileName + ".name").writeText(originalName.substringAfterLast('/').take(255))
         } finally {
             partial.delete()
         }
@@ -141,7 +148,7 @@ internal object Mt32Configuration {
 
     fun apply(configuration: String, selected: Boolean): String {
         if (!requests(configuration)) return configuration
-        if (!selected) throw IOException("MT-32 requires a user-supplied matching control and PCM ROM pair. Select both under Settings > MT-32 ROMs.")
+        if (!selected) throw IOException("MT-32 ROMs are missing or not configured. The kernel panic may be caused by missing MT-32 ROM files. Open Settings > MT-32 ROM settings and select both the Control ROM and PCM ROM before launching this game again.")
         var section = ""
         var midiSections = 0
         var mt32Sections = 0

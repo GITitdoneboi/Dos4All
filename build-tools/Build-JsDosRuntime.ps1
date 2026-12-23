@@ -78,7 +78,13 @@ try {
     New-Item -ItemType Directory -Force -Path $publicEmulators | Out-Null
     Copy-Item -Path (Join-Path $emulatorDistribution '*') -Destination $publicEmulators -Recurse -Force
     & (Join-Path $PSScriptRoot 'Build-EmulatorsAudio.ps1') -SourceDirectory $EmulatorsSourceDirectory
-    foreach ($asset in @('emulators.js', 'emulators.js.map', 'wdosbox.js', 'wdosbox.js.symbols', 'wdosbox.wasm')) {
+    foreach ($asset in @(
+        'emulators.js', 'emulators.js.map',
+        'wdosbox.js', 'wdosbox.js.symbols', 'wdosbox.wasm',
+        'wdosbox-x.js', 'wdosbox-x.js.symbols', 'wdosbox-x.wasm',
+        'wdosbox-x-jspi.js', 'wdosbox-x-jspi.js.symbols', 'wdosbox-x-jspi.wasm',
+        'wlibzip.js', 'wlibzip.wasm'
+    )) {
         Copy-Item (Join-Path $patchedEmulators $asset) $publicEmulators -Force
     }
 
@@ -100,7 +106,13 @@ try {
     $runtimeEmulators = Join-Path $runtimeRoot 'emulators'
     New-Item -ItemType Directory -Force -Path $runtimeEmulators | Out-Null
     Copy-Item -Path (Join-Path $emulatorDistribution '*') -Destination $runtimeEmulators -Recurse -Force
-    foreach ($asset in @('emulators.js', 'emulators.js.map', 'wdosbox.js', 'wdosbox.js.symbols', 'wdosbox.wasm')) {
+    foreach ($asset in @(
+        'emulators.js', 'emulators.js.map',
+        'wdosbox.js', 'wdosbox.js.symbols', 'wdosbox.wasm',
+        'wdosbox-x.js', 'wdosbox-x.js.symbols', 'wdosbox-x.wasm',
+        'wdosbox-x-jspi.js', 'wdosbox-x-jspi.js.symbols', 'wdosbox-x-jspi.wasm',
+        'wlibzip.js', 'wlibzip.wasm'
+    )) {
         Copy-Item (Join-Path $patchedEmulators $asset) $runtimeEmulators -Force
     }
 
@@ -114,6 +126,13 @@ try {
         (Join-Path $licenses 'emulators-audio-SOURCE.txt') -Force
     Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-aspect.patch') `
         (Join-Path $licenses 'emulators-aspect.patch') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-joystick.patch') `
+        (Join-Path $licenses 'emulators-joystick.patch') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-joystick-SOURCE.txt') (Join-Path $licenses 'emulators-joystick-SOURCE.txt') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-sockdrive-cache-SOURCE.txt') (Join-Path $licenses 'emulators-sockdrive-cache-SOURCE.txt') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-sockdrive-cache.patch') (Join-Path $licenses 'emulators-sockdrive-cache.patch') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-large-files.patch') (Join-Path $licenses 'emulators-large-files.patch') -Force
+    Copy-Item (Join-Path $PSScriptRoot 'patches\emulators-8.5.3-large-files-SOURCE.txt') (Join-Path $licenses 'emulators-large-files-SOURCE.txt') -Force
     Copy-Item (Join-Path $PSScriptRoot 'patches\jsdos-8.5.4-local-bundle-cache-SOURCE.txt') `
         (Join-Path $licenses 'jsdos-local-bundle-cache-SOURCE.txt') -Force
     Copy-Item $cachePatch (Join-Path $licenses 'jsdos-local-bundle-cache.patch') -Force
@@ -148,9 +167,23 @@ foreach ($required in @(
     'emulators\wdosbox.js',
     'emulators\wdosbox.js.symbols',
     'emulators\wdosbox.wasm',
+    'emulators\wdosbox-x.js',
+    'emulators\wdosbox-x.js.symbols',
+    'emulators\wdosbox-x.wasm',
+    'emulators\wdosbox-x-jspi.js',
+    'emulators\wdosbox-x-jspi.js.symbols',
+    'emulators\wdosbox-x-jspi.wasm',
+    'emulators\wlibzip.js',
+    'emulators\wlibzip.wasm',
     'licenses\emulators-GPL-2.0.txt',
     'licenses\emulators-audio-SOURCE.txt',
     'licenses\emulators-aspect.patch',
+    'licenses\emulators-joystick.patch',
+    'licenses\emulators-joystick-SOURCE.txt',
+    'licenses\emulators-sockdrive-cache-SOURCE.txt',
+    'licenses\emulators-sockdrive-cache.patch',
+    'licenses\emulators-large-files.patch',
+    'licenses\emulators-large-files-SOURCE.txt',
     'licenses\jsdos-local-bundle-cache-SOURCE.txt',
     'licenses\jsdos-local-bundle-cache.patch',
     'licenses\libzip-LICENSE.txt',

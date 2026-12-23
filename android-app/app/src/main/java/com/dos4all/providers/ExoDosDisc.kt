@@ -13,6 +13,8 @@ internal data class ExoDosDisc(
     val batches: Map<String, String>
 ) {
     companion object {
+        private const val MAX_CD_IMAGE_BYTES = 1024L * 1024L * 1024L
+
         fun inspect(zip: ZipFile, requested: String): ExoDosDisc {
             fun unsupported(reason: String): Nothing =
                 throw IOException("Unsupported eXoDOS image mount: $reason")
@@ -38,18 +40,61 @@ internal data class ExoDosDisc(
                     if (bytes.size.toLong() != source.size) unsupported("CUE size mismatch")
                     bytes.toString(Charsets.ISO_8859_1)
                 }
-                val cue = Regex(
-                    """\s*FILE "([A-Za-z0-9_+$~ .-]{1,251}\.(?:img|bin|iso))" BINARY\s+TRACK 0?1 MODE1/(2048|2352)\s+INDEX 0?1 00:00:00\s*""",
-                    RegexOption.IGNORE_CASE
-                ).matchEntire(text) ?: unsupported("only a single MODE1 data track is supported")
-                image = member(listOf(source.name.substringBeforeLast('/', ""), cue.groupValues[1])
+                data class CueTrack(val number: Int, val mode: String, var index01: String? = null)
+                val filePattern = Regex("""^FILE\s+"([A-Za-z0-9_+$~ .-]{1,251}\.(?:img|bin|iso))"\s+BINARY$""", RegexOption.IGNORE_CASE)
+                val trackPattern = Regex("""^TRACK\s+(\d{1,2})\s+([A-Za-z0-9/]+)$""", RegexOption.IGNORE_CASE)
+                val indexPattern = Regex("""^INDEX\s+0?1\s+(\d{2}:\d{2}:\d{2})$""", RegexOption.IGNORE_CASE)
+                var imageName: String? = null
+                val tracks = mutableListOf<CueTrack>()
+                var currentTrack: CueTrack? = null
+                for (rawLine in text.lineSequence()) {
+                    val line = rawLine.trim()
+                    if (line.isEmpty()) continue
+                    val fileMatch = filePattern.matchEntire(line)
+                    val trackMatch = trackPattern.matchEntire(line)
+                    val indexMatch = indexPattern.matchEntire(line)
+                    when {
+                        line.startsWith("FILE ", true) -> {
+                            if (fileMatch == null || imageName != null) unsupported("unsupported or multiple CUE files")
+                            imageName = fileMatch.groupValues[1]
+                        }
+                        line.startsWith("TRACK ", true) -> {
+                            if (trackMatch == null) unsupported("invalid CUE track declaration")
+                            val track = CueTrack(trackMatch.groupValues[1].toInt(), trackMatch.groupValues[2].uppercase())
+                            if (track.number != tracks.size + 1) unsupported("non-sequential CUE tracks")
+                            tracks += track
+                            currentTrack = track
+                        }
+                        indexMatch != null -> {
+                            if (currentTrack == null || currentTrack.index01 != null) {
+                                unsupported("invalid CUE track index")
+                            }
+                            currentTrack.index01 = indexMatch.groupValues[1]
+                        }
+                        line.startsWith("INDEX ", true) || line.startsWith("REM ", true) ||
+                            line.startsWith("TITLE ", true) || line.startsWith("PERFORMER ", true) ||
+                            line.startsWith("SONGWRITER ", true) || line.startsWith("CATALOG ", true) ||
+                            line.startsWith("ISRC ", true) || line.startsWith("FLAGS ", true) ||
+                            line.startsWith("PREGAP ", true) || line.startsWith("POSTGAP ", true) ||
+                            line.startsWith("CDTEXTFILE ", true) -> Unit
+                        else -> unsupported("unsupported CUE command")
+                    }
+                }
+                val referencedImage = imageName ?: unsupported("CUE has no image file")
+                if (tracks.isEmpty() || tracks.first().number != 1 ||
+                    tracks.first().mode !in setOf("MODE1/2048", "MODE1/2352") ||
+                    tracks.first().index01 != "00:00:00" ||
+                    tracks.drop(1).any { it.mode != "AUDIO" || it.index01 == null }) {
+                    unsupported("CUE must start with a MODE1 data track followed by supported audio tracks")
+                }
+                image = member(listOf(source.name.substringBeforeLast('/', ""), referencedImage)
                     .filter(String::isNotEmpty).joinToString("/"))
-                stride = cue.groupValues[2].toInt()
+                stride = if (tracks.first().mode == "MODE1/2352") 2352 else 2048
                 offset = if (stride == 2352) 16 else 0
             } else if (!source.name.endsWith(".iso", true)) {
                 unsupported("expected a CUE or ISO image")
             }
-            if (image.size !in 1..JsdosBundleValidator.MAX_EXPANDED_BYTES) unsupported("image exceeds the expanded-data limit")
+            if (image.size !in 1L..MAX_CD_IMAGE_BYTES) unsupported("CD image exceeds the CD-image size limit")
             val temporary = File.createTempFile("dos4all-disc-", ".img")
             try {
                 zip.getInputStream(image).use { input ->

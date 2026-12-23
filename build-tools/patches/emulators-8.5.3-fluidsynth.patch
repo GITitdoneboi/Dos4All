@@ -1,5 +1,5 @@
 diff --git a/src/protocol/protocol.ts b/src/protocol/protocol.ts
-index 32d6347..6752014 100644
+index 32d6347..0ec7472 100644
 --- a/src/protocol/protocol.ts
 +++ b/src/protocol/protocol.ts
 @@ -147,0 +148,2 @@ export interface FsNode {
@@ -12,38 +12,40 @@ index 32d6347..6752014 100644
 +    private persistReject?: (error: Error) => void;
 @@ -203,0 +207 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +    private persistSockdrivesReject: ((error: Error) => void) | null = null;
-@@ -323,0 +328 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -311,0 +316 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
++                            largeFiles: (this.options as any).largeFiles ?? [],
+@@ -323,0 +329 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +                if (!this.ready) break;
-@@ -332 +337 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -332 +338 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 -                delete (this as any).ready;
 +                delete this.ready;
-@@ -500,0 +506 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -500,0 +507 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +                this.persistSockdrivesReject = null;
-@@ -568,0 +575,5 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -568,0 +576,5 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +            if (this.ready) {
 +                this.ready(new Error(JSON.stringify(this.panicMessages)));
 +                delete this.ready;
 +                this.transport.exit?.();
 +            }
-@@ -659,0 +671,3 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -659,0 +672,3 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +        if (this.exited) {
 +            throw new Error(endedSaveMessage);
 +        }
-@@ -665,0 +680,6 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -665,0 +681,6 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +        if (this.exited) {
 +            throw new Error(endedSaveMessage);
 +        }
 +        if (this.persistPromise !== undefined) {
 +            return this.persistPromise;
 +        }
-@@ -670 +690 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -670 +691 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 -        const persistPromise = new Promise<Uint8Array | null>((resolve) => {
 +        const persistPromise = new Promise<Uint8Array | null>((resolve, reject) => {
-@@ -671,0 +692 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -671,0 +693 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +            this.persistReject = reject;
-@@ -685,0 +707 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -685,0 +708 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +            delete this.persistReject;
-@@ -728,0 +751,9 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -728,0 +752,9 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +            const error = new Error(endedSaveMessage);
 +            this.persistReject?.(error);
 +            this.persistSockdrivesReject?.(error);
@@ -53,10 +55,10 @@ index 32d6347..6752014 100644
 +            this.persistSockdrivesPromise = null;
 +            this.persistSockdrivesResolve = () => {/**/};
 +            this.persistSockdrivesReject = null;
-@@ -871 +902 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -871 +903 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 -            this.persistSockdrivesPromise = new Promise<Uint8Array | null>((resolve) => {
 +            this.persistSockdrivesPromise = new Promise<Uint8Array | null>((resolve, reject) => {
-@@ -872,0 +904 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
+@@ -872,0 +905 @@ export class CommandInterfaceOverTransportLayer implements CommandInterface {
 +                this.persistSockdrivesReject = reject;
 diff --git a/targets/dosbox.cmake b/targets/dosbox.cmake
 index a8cd836..4d151d3 100644

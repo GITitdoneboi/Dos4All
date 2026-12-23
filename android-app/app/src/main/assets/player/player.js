@@ -4,12 +4,14 @@ import {
   axisDirections, gamepadInputs, hasGamepadMapping, isGameProfileEnabled, keyChoices,
   loadControlCatalogue, readDefaultGamepadMapping, setGameProfileEnabled,
   readGamepadMapping, resetDefaultGamepadMapping, resetGamepadMapping,
+  readJoystickEnabled, resetJoystickEnabled, writeJoystickEnabled,
   writeDefaultGamepadMapping, writeGamepadMapping
 } from "./gamepad.js";
 import { byteProgress, frameHasContent } from "./loading-progress.js";
 import { readSpeedPreference, speedEvents, speedModes, writeSpeedMode } from "./speed-preferences.js";
 import { createOverlayVisibility } from "./overlay-visibility.js";
 import { createGamepadMouse, createMouseButtons } from "./gamepad-mouse.js";
+import { createDosJoystick } from "./gamepad-joystick.js";
 import { createMenuNavigation } from "./menu-navigation.js";
 import { createSaveCoordinator } from "./save-coordinator.js";
 import { appendKey, functionKeys, renderKeyboard } from "./touch-keyboard.js";
@@ -23,6 +25,7 @@ let loadingStartedAt = 0;
 let loadingBytes = "";
 let loadingTimer = null;
 let initializationTimer = null;
+let startupFallbackTimer = null;
 let timingOrigin = 0;
 
 function renderLoadingDetail() {
@@ -59,9 +62,26 @@ function markTiming(phase) {
   console.info(`Dos4All timing: ${phase} +${Math.round(performance.now() - timingOrigin)}ms`);
 }
 
+function stopStartupFallback() {
+  if (startupFallbackTimer !== null) clearTimeout(startupFallbackTimer);
+  startupFallbackTimer = null;
+}
+
 function stopInitializationMonitor() {
   if (initializationTimer !== null) clearInterval(initializationTimer);
   initializationTimer = null;
+}
+
+function reportExoDosLaunchFailure(stage, message) {
+  if (!activeGameId?.startsWith("exodos:") || failureReportedGeneration === launchGeneration) return;
+  failureReportedGeneration = launchGeneration;
+  try {
+    window.Dos4All?.reportExoDosFailure?.(
+      activeGameId, titleNode.textContent, stage, String(message || "The emulator could not start this game.")
+    );
+  } catch (error) {
+    console.error("Dos4All could not report the eXoDOS launch failure", error);
+  }
 }
 
 function monitorInitialization(player, generation) {
@@ -71,8 +91,10 @@ function monitorInitialization(player, generation) {
     const state = player.editor.state();
     if (state.step !== "emu-error" && state.step !== "bnd-error") return;
     stopInitializationMonitor();
+    stopStartupFallback();
     hideLoading();
     const message = state.error || "The DOS emulator could not be started.";
+    reportExoDosLaunchFailure("emulator-init", message);
     errorNode.textContent = `${message} Use Menu > Settings to check audio options, or Close game to return to the library.`;
     errorNode.hidden = false;
     console.error("Dos4All emulator initialization failed", message);
@@ -81,6 +103,15 @@ function monitorInitialization(player, generation) {
 
 function monitorStartup(ci, generation) {
   let firstPicture = false;
+  stopStartupFallback();
+  startupFallbackTimer = setTimeout(() => {
+    startupFallbackTimer = null;
+    if (generation !== launchGeneration || firstPicture) return;
+    markTiming("first-picture-fallback");
+    // The emulator is already running. Never leave a blocking loading panel
+    // over gameplay just because the renderer's first-frame callback was missed.
+    hideLoading();
+  }, 12000);
   let frames = 0;
   let windowStart = performance.now();
   const events = ci.events();
@@ -98,6 +129,7 @@ function monitorStartup(ci, generation) {
     }
     if (!firstPicture && (frameHasContent(rgb, 3) || frameHasContent(rgba, 4))) {
       firstPicture = true;
+      stopStartupFallback();
       markTiming("first-picture");
       hideLoading();
       firstPictureVisible = true;
@@ -137,10 +169,11 @@ const errorNode = document.getElementById("player-error");
 const titleNode = document.getElementById("game-title");
 const touchFallback = document.getElementById("touch-fallback");
 const directTouch = document.getElementById("direct-touch");
-const controlsButton = document.getElementById("controls-button");
 const pointerButton = document.getElementById("pointer-button");
 const mouseClickButton = document.getElementById("mouse-click-button");
+const joystickButton = document.getElementById("joystick-button");
 let touchMouseButton = 0;
+let mouseMode = "off";
 const database = "dos4all-player";
 const storeName = "game-saves";
 let dosPlayer = null;
@@ -149,8 +182,8 @@ let paused = false;
 let touchProfile = null;
 let touchMouseController = null;
 let activeGameId = null;
-let hostedSession = false;
 let gamepadMapping = null;
+let gamepadJoystickEnabled = false;
 let gameControlProfile = null;
 let gameControlError = "";
 let cataloguePromise = null;
@@ -158,6 +191,7 @@ let archiveCataloguePromise = null;
 let gamepadSettingsMode = "game";
 let gamepadSettingsFromLibrary = false;
 let launchGeneration = 0;
+let failureReportedGeneration = -1;
 const saveCoordinator = createSaveCoordinator((error) => {
   window.Dos4All?.reportSaveFailure?.(error?.message || "Could not save game files.");
   console.error("Dos4All save failed", error);
@@ -201,10 +235,38 @@ function updateOverlayVisibility() {
 const speedSelect = document.getElementById("speed-select");
 const speedStatus = document.getElementById("speed-status");
 const speedNotice = document.getElementById("speed-notice");
+const gameCompatibilityPanel = document.getElementById("game-compatibility");
+const gameCompatibilityStatus = document.getElementById("game-compatibility-status");
+const gameCompatibilitySelect = document.getElementById("game-compatibility-select");
 for (const [mode, { label }] of Object.entries(speedModes)) {
   speedSelect.append(new Option(label, mode));
 }
 
+const CYCLE_STEP = 1000;
+const MIN_CYCLES = 1000;
+const MAX_CYCLES = 100000;
+let selectedCycles = null;
+
+// Install only after js-dos is ready. Do not observe or rewrite its live DOM.
+function installCycleControls() {
+  const sidebar = document.querySelector("#player .sidebar");
+  if (!sidebar || sidebar.querySelector("#dos4all-cycle-control")) return;
+  const controls = document.createElement("div");
+  controls.id = "dos4all-cycle-control";
+  controls.innerHTML = '<button type="button" data-cycle="-1" aria-label="Decrease CPU cycles">−</button><output aria-live="polite">CPU</output><button type="button" data-cycle="1" aria-label="Increase CPU cycles">+</button>';
+  controls.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-cycle]");
+    if (!button || !commandInterface) return;
+    const baseline = Number.isFinite(selectedCycles) ? selectedCycles : (originalCycles || 8000);
+    selectedCycles = Math.max(MIN_CYCLES, Math.min(MAX_CYCLES, baseline + Number(button.dataset.cycle) * CYCLE_STEP));
+    sendBackendEvents(["auto_adjust:0", `cycles:${selectedCycles}`]);
+    controls.querySelector("output").textContent = selectedCycles.toLocaleString();
+    if (activeGameId) localStorage.setItem(`dos4all-cpu-cycles:${encodeURIComponent(activeGameId)}`, String(selectedCycles));
+  });
+  const insertionPoint = sidebar.querySelector(".cycles, .settings-button");
+  sidebar.insertBefore(controls, insertionPoint || null);
+  controls.querySelector("output").textContent = Number.isFinite(selectedCycles) ? selectedCycles.toLocaleString() : "CPU";
+}
 function sendBackendEvents(events) {
   if (!commandInterface) return false;
   for (const event of events) {
@@ -231,6 +293,14 @@ async function applySavedSpeed(ci, generation) {
     ? "The previous Max setting is disabled because it can stall games. The game configuration is in use."
     : "";
   speedNotice.hidden = !disabledMax;
+  const savedCycles = Number(localStorage.getItem(`dos4all-cpu-cycles:${encodeURIComponent(activeGameId)}`));
+  selectedCycles = Number.isFinite(savedCycles) && savedCycles >= MIN_CYCLES
+    ? Math.min(MAX_CYCLES, savedCycles)
+    : originalCycles;
+  installCycleControls();
+  if (Number.isFinite(savedCycles) && savedCycles >= MIN_CYCLES) {
+    sendBackendEvents(["auto_adjust:0", `cycles:${selectedCycles}`]);
+  }
   if (mode !== "original") sendBackendEvents(speedEvents(mode, originalCycles));
 }
 
@@ -244,6 +314,60 @@ function setSpeed(mode) {
     : applied
       ? "Applied. Some games run too fast or glitch above their intended speed."
       : "Saved; it will apply when the game starts.";
+}
+
+const compatibilityLabels = Object.freeze({
+  unknown: "Unknown",
+  working: "Working",
+  "not-working": "Not working"
+});
+
+function refreshGameCompatibility() {
+  const hasActiveGame = typeof activeGameId === "string" && activeGameId.length > 0;
+  gameCompatibilityPanel.hidden = !hasActiveGame;
+  if (!hasActiveGame) return;
+  try {
+    const storedValue = window.Dos4All?.getGameCompatibility?.(activeGameId) || "unknown";
+    const value = Object.prototype.hasOwnProperty.call(compatibilityLabels, storedValue) ? storedValue : "unknown";
+    gameCompatibilityStatus.textContent = compatibilityLabels[value];
+    gameCompatibilitySelect.value = value;
+    gameCompatibilitySelect.disabled = false;
+  } catch (error) {
+    gameCompatibilityStatus.textContent = "Could not read status";
+    gameCompatibilitySelect.value = "unknown";
+    gameCompatibilitySelect.disabled = true;
+    console.error("Dos4All compatibility status read failed", error);
+  }
+}
+
+function setGameCompatibility(value) {
+  if (!paused || typeof activeGameId !== "string" || activeGameId.length === 0) {
+    refreshGameCompatibility();
+    return;
+  }
+  if (!Object.prototype.hasOwnProperty.call(compatibilityLabels, value)) {
+    refreshGameCompatibility();
+    return;
+  }
+  gameCompatibilitySelect.disabled = true;
+  try {
+    if (typeof window.Dos4All?.setGameCompatibility !== "function") {
+      throw new Error("The native compatibility saver is unavailable.");
+    }
+    window.Dos4All.setGameCompatibility(activeGameId, value);
+  } catch (error) {
+    gameCompatibilitySelect.disabled = false;
+    refreshGameCompatibility();
+    console.error("Dos4All compatibility status save failed", error);
+  }
+}
+
+function updateGameCompatibility(value) {
+  if (typeof activeGameId !== "string" || activeGameId.length === 0) return;
+  const normalized = Object.prototype.hasOwnProperty.call(compatibilityLabels, value) ? value : "unknown";
+  gameCompatibilityStatus.textContent = compatibilityLabels[normalized];
+  gameCompatibilitySelect.value = normalized;
+  gameCompatibilitySelect.disabled = false;
 }
 const pressedPointers = new Map();
 const pressedKeyCounts = new Map();
@@ -363,9 +487,11 @@ function releaseAllKeys() {
   }
   pressedPointers.clear();
   pressedKeyCounts.clear();
+  dosJoystick.reset();
 }
 
 const mouseButton = createMouseButtons(() => commandInterface);
+const dosJoystick = createDosJoystick((event) => commandInterface?.sendBackendEvent(event));
 const gamepadMouse = createGamepadMouse(
   () => commandInterface,
   () => Boolean(commandInterface) && !directTouch.hidden && !paused &&
@@ -375,9 +501,9 @@ const gamepadMouse = createGamepadMouse(
 
 function physicalInput(deviceId, id, down) {
   const pointer = `gamepad:${deviceId}:${id}`;
-  if (!directTouch.hidden && (id === "key:102" || id === "key:103")) {
+  if (!directTouch.hidden && (id === "key:102" || id === "key:103") &&
+      gamepadMouse.button(deviceId, Number(id.slice(4)), down)) {
     releasePointer(pointer);
-    gamepadMouse.button(deviceId, Number(id.slice(4)), down);
     return;
   }
   if (!down) {
@@ -391,6 +517,7 @@ function physicalInput(deviceId, id, down) {
 function releaseGamepad(deviceId = null) {
   menuNavigation.release(deviceId);
   gamepadMouse.release(deviceId);
+  dosJoystick.reset();
   const prefix = deviceId === null ? "gamepad:" : `gamepad:${deviceId}:`;
   for (const pointer of pressedPointers.keys()) {
     if (typeof pointer === "string" && pointer.startsWith(prefix)) releasePointer(pointer);
@@ -510,6 +637,7 @@ document.getElementById("gamepad-reset").addEventListener("click", () => {
     else {
       setGameProfileEnabled(localStorage, activeGameId, false);
       resetGamepadMapping(localStorage, activeGameId);
+      resetJoystickEnabled(localStorage, activeGameId);
     }
     if (activeGameId) refreshGamepadMapping();
     renderGamepadSettings();
@@ -532,30 +660,105 @@ document.getElementById("gamepad-recommendation").addEventListener("click", () =
   }
 });
 
+function syncDosJoystickMode() {
+  const active = Boolean(commandInterface) && gamepadJoystickEnabled && !paused && directTouch.hidden;
+  dosJoystick.setEnabled(active);
+  joystickButton.setAttribute("aria-pressed", String(gamepadJoystickEnabled));
+  joystickButton.classList.toggle("active", gamepadJoystickEnabled);
+  joystickButton.title = gamepadJoystickEnabled
+    ? "DOS joystick enabled: left stick moves; A/B are joystick buttons 1/2"
+    : "Enable DOS joystick input for this game";
+}
+
+function setDosJoystickEnabled(enabled) {
+  if (paused) return;
+  try {
+    // Save the preference immediately; syncDosJoystickMode activates it once ci-ready arrives.
+    errorNode.hidden = true;
+    errorNode.textContent = "";
+    if (enabled && !directTouch.hidden) {
+      hideDirectTouch();
+      saveControlMode(null);
+    }
+    if (enabled) {
+      const joystickInputs = [":axis:lx-", ":axis:lx+", ":axis:ly-", ":axis:ly+",
+        ":key:96", ":key:97"];
+      for (const pointer of [...pressedPointers.keys()]) {
+        if (typeof pointer === "string" && joystickInputs.some((input) => pointer.endsWith(input))) {
+          releasePointer(pointer);
+        }
+      }
+    }
+    if (activeGameId) {
+      writeJoystickEnabled(localStorage, activeGameId, enabled);
+    } else {
+      errorNode.textContent = "Joystick mode applies to this session only because the game ID is unavailable.";
+      errorNode.hidden = false;
+    }
+    gamepadJoystickEnabled = enabled;
+    syncDosJoystickMode();
+  } catch (error) {
+    errorNode.textContent = error?.message || "Could not change DOS joystick mode.";
+    errorNode.hidden = false;
+    console.error("Dos4All DOS joystick mode failed", error);
+  }
+}
+
+function toggleDosJoystick() {
+  setDosJoystickEnabled(!gamepadJoystickEnabled);
+}
+
 function refreshGamepadMapping() {
   gamepadMapping = readGamepadMapping(localStorage, activeGameId, gameControlProfile);
+  gamepadJoystickEnabled = activeGameId ? readJoystickEnabled(localStorage, activeGameId) : false;
+  syncDosJoystickMode();
   const recommended = gameControlProfile?.status === "documented" &&
     !hasGamepadMapping(localStorage, activeGameId) && isGameProfileEnabled(localStorage, activeGameId);
   document.getElementById("pause-settings-button").title = recommended
     ? "Settings: suggested gamepad profile active" : "Game settings";
 }
+function renderMouseMode() {
+  pointerButton.textContent = mouseMode === "on" ? "Mouse ON" : "Mouse OFF";
+  pointerButton.setAttribute("aria-pressed", String(mouseMode === "on"));
+  pointerButton.title = mouseMode === "on"
+    ? "Mouse is on. Controller LB is left-click and RB is right-click. Tap to turn mouse off."
+    : "Mouse is off. Tap to enable touchscreen and controller mouse input.";
+}
+
 function hideDirectTouch() {
+  gamepadMouse.release();
   gamepadMouse.release();
   touchMouseController?.releaseAll();
   touchMouseController = null;
   directTouch.hidden = true;
-  pointerButton.textContent = "Pointer";
   mouseClickButton.hidden = true;
+  mouseMode = "off";
+  renderMouseMode();
+  syncDosJoystickMode();
 }
 
 function setTouchMouseButton(button) {
   touchMouseController?.setTouchButton(button);
   touchMouseButton = button;
   const right = button === 1;
-  mouseClickButton.textContent = `Click: ${right ? "Right" : "Left"}`;
+  mouseClickButton.textContent = "Click: " + (right ? "Right" : "Left");
   mouseClickButton.setAttribute("aria-pressed", String(right));
-  mouseClickButton.setAttribute("aria-label",
-    `Touch mouse click: ${right ? "Right" : "Left"}. Switch to ${right ? "left" : "right"} click`);
+  mouseClickButton.setAttribute("aria-label", "Touch mouse button: " +
+    (right ? "Right. Switch to left button" : "Left. Switch to right button"));
+}
+
+function toggleMouseClick() {
+  if (touchMouseController && !paused) setTouchMouseButton(touchMouseButton === 0 ? 1 : 0);
+}
+
+async function cycleMouseMode() {
+  if (!dosPlayer || paused) return;
+  if (mouseMode === "off") {
+    await toggleDirectTouch();
+    return;
+  }
+  hideDirectTouch();
+  saveControlMode(null);
 }
 
 function saveControlMode(mode) {
@@ -662,7 +865,7 @@ async function saveOperation(mode, key, value) {
 }
 
 async function flushSaves() {
-  if (!dosPlayer || hostedSession) return { ok: true, skipped: true };
+  if (!dosPlayer) return { ok: true, skipped: true };
   const status = document.getElementById("save-status");
   try {
     const saved = await saveCoordinator.save(dosPlayer);
@@ -684,6 +887,7 @@ async function flushSaves() {
 async function stop(keepLoading = false) {
   const generation = ++launchGeneration;
   stopInitializationMonitor();
+  stopStartupFallback();
   firstPictureVisible = false;
   updateOverlayVisibility();
   if (!keepLoading) hideLoading();
@@ -691,7 +895,11 @@ async function stop(keepLoading = false) {
   hideDirectTouch();
   setTouchMouseButton(0);
   const current = dosPlayer;
-  const persistFiles = !hostedSession;
+  dosJoystick.setEnabled(false);
+  gamepadJoystickEnabled = false;
+  joystickButton.setAttribute("aria-pressed", "false");
+  joystickButton.classList.remove("active");
+  const persistFiles = true;
   dosPlayer = null;
   await saveCoordinator.stop(current, persistFiles);
   if (generation !== launchGeneration) return false;
@@ -701,7 +909,6 @@ async function stop(keepLoading = false) {
   originalCycles = null;
   speedStatus.textContent = "";
   speedNotice.hidden = true;
-  hostedSession = false;
   document.getElementById("save-button").hidden = false;
   document.getElementById("save-explanation").textContent =
     "Saves DOS files, not emulator save states.";
@@ -713,8 +920,8 @@ async function stop(keepLoading = false) {
   document.body.classList.remove("settings-only");
   document.getElementById("gamepad-menu").hidden = true;
   touchFallback.hidden = true;
-  controlsButton.textContent = "Controls";
   document.getElementById("pause-menu").hidden = true;
+  gameCompatibilityPanel.hidden = true;
   document.getElementById("pause-button").textContent = "Menu";
   document.getElementById("player").replaceChildren();
   errorNode.hidden = true;
@@ -724,17 +931,19 @@ async function stop(keepLoading = false) {
 function setPaused(value) {
   if (!dosPlayer) return;
   paused = Boolean(value);
+  document.body.classList.toggle("game-paused", paused);
   if (paused) {
     releaseAllKeys();
     hideDirectTouch();
     touchFallback.hidden = true;
-    controlsButton.textContent = "Controls";
     document.getElementById("gamepad-menu").hidden = true;
   }
   dosPlayer.setPaused(paused);
+  syncDosJoystickMode();
   if (paused) void flushSaves();
   document.getElementById("pause-menu").hidden = !paused;
   if (paused) {
+    refreshGameCompatibility();
     document.getElementById("resume-button").focus();
     requestLibraryState();
   } else {
@@ -770,7 +979,6 @@ async function toggleControls() {
     if (!touchFallback.hidden) {
       releaseAllKeys();
       touchFallback.hidden = true;
-      controlsButton.textContent = "Controls";
       saveControlMode(null);
       updateOverlayVisibility();
       return;
@@ -781,7 +989,6 @@ async function toggleControls() {
     hideDirectTouch();
     renderTouchControls();
     touchFallback.hidden = false;
-    controlsButton.textContent = "Hide controls";
     saveControlMode("keyboard");
     updateOverlayVisibility();
   } catch (error) {
@@ -803,9 +1010,13 @@ async function toggleDirectTouch() {
       throw new Error("The game input interface is not ready yet.");
     }
     const profile = await loadTouchProfile();
+    if (gamepadJoystickEnabled) {
+      writeJoystickEnabled(localStorage, activeGameId, false);
+      gamepadJoystickEnabled = false;
+      syncDosJoystickMode();
+    }
     releaseAllKeys();
     touchFallback.hidden = true;
-    controlsButton.textContent = "Controls";
     releaseGamepad();
     touchMouseController = createTouchMouseController(
       {
@@ -821,7 +1032,8 @@ async function toggleDirectTouch() {
     setTouchMouseButton(touchMouseButton);
     directTouch.hidden = false;
     mouseClickButton.hidden = false;
-    pointerButton.textContent = "Hide pointer";
+    mouseMode = "on";
+    renderMouseMode();
     saveControlMode("pointer");
     updateOverlayVisibility();
   } catch (error) {
@@ -853,64 +1065,46 @@ let closingGame = false;
 async function closeGame() {
   if (!dosPlayer || closingGame) return;
   closingGame = true;
-  const generation = launchGeneration;
   const button = document.getElementById("close-game-button");
   button.disabled = true;
-  button.textContent = "Saving\u2026";
+  button.textContent = "Closing\u2026";
   try {
-    const result = await flushSaves();
-    if (!result.ok || generation !== launchGeneration) return;
+    // Return immediately. Native returnToLibrary hides the player and invokes
+    // stop(), which persists pending DOS-file changes asynchronously.
     window.Dos4All.returnToLibrary();
   } catch (error) {
     document.getElementById("save-status").textContent =
       `Could not close the game: ${error?.message || error}`;
     console.error("Dos4All close game failed", error);
-  } finally {
     closingGame = false;
     button.disabled = false;
     button.textContent = "Close game";
   }
 }
 
-async function launch(bundleUrl, gameId, title, dosboxConf = null) {
+async function launch(bundleUrl, gameId, title) {
   timingOrigin = performance.now();
   showLoading(title || "DOS game", "Preparing game files…");
   if (!(await stop(true))) return;
+  // The player WebView is reused between games, so clear the previous
+  // game's in-progress close state before exposing the next game.
+  closingGame = false;
+  const closeButton = document.getElementById("close-game-button");
+  closeButton.disabled = false;
+  closeButton.textContent = "Close game";
   const generation = launchGeneration;
   if (typeof window.Dos !== "function") {
     throw new Error("The packaged js-dos runtime is unavailable.");
   }
   const parsed = new URL(bundleUrl, location.origin);
-  const allowedPath = dosboxConf === null
-    ? ["/bundles/", "/installed/", "/sessions/"]
-    : ["/hosted/"];
+  const allowedPath = ["/bundles/", "/installed/", "/sessions/"];
   if (parsed.origin !== location.origin || !allowedPath.some((root) => parsed.pathname.startsWith(root))) {
     throw new Error("The selected bundle is outside the local library.");
   }
 
-  let initFs;
-  if (dosboxConf !== null) {
-    if (typeof dosboxConf !== "string" || !dosboxConf.trim()) {
-      throw new Error("The provider startup configuration is missing.");
-    }
-    try {
-      const response = await fetch(parsed.href, { cache: "no-store" });
-      if (!response.ok) throw new Error(`The online archive could not be loaded: HTTP ${response.status}`);
-      initFs = new Uint8Array(await response.arrayBuffer());
-    } catch (error) {
-      if (generation !== launchGeneration) return;
-      throw error;
-    }
-    if (generation !== launchGeneration) return;
-    markTiming("archive-in-player");
-  }
   activeGameId = gameId;
-  hostedSession = dosboxConf !== null;
-  document.getElementById("save-button").hidden = hostedSession;
-  if (hostedSession) {
-    document.getElementById("save-explanation").textContent =
-      "Online session: progress saving is unavailable.";
-  }
+  failureReportedGeneration = -1;
+  document.getElementById("save-button").hidden = false;
   titleNode.textContent = title || "DOS game";
   errorNode.hidden = true;
   try {
@@ -934,7 +1128,7 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
     refreshGamepadMapping();
     showLoading(null, "Loading the emulator runtime…");
     dosPlayer = window.Dos(document.getElementById("player"), {
-      ...(hostedSession ? { dosboxConf, initFs } : { url: parsed.href }),
+      url: parsed.href,
       pathPrefix: new URL("../emulators/", location.href).href,
       opfsRoot: "dos4all-bundle-cache",
       fsChanges: {
@@ -945,7 +1139,7 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
         delete: async (key) => saveOperation("readwrite", key, null)
       },
       autoStart: true,
-      autoSave: !hostedSession,
+      autoSave: true,
       runInBackground: false,
       renderAspect: "AsIs",
       imageRendering: "pixelated",
@@ -962,6 +1156,7 @@ async function launch(bundleUrl, gameId, title, dosboxConf = null) {
         if (event === "ci-ready") {
           stopInitializationMonitor();
           commandInterface = arg;
+          syncDosJoystickMode();
           showLoading(null, "DOS is running · waiting for the game's first picture…");
           monitorStartup(arg, generation);
           restoreControlMode();
@@ -981,6 +1176,8 @@ window.Dos4AllPlayer = {
   openSettings() {
     if (dosPlayer && paused) window.Dos4All.openSettings();
   },
+  setGameCompatibility,
+  updateGameCompatibility,
   setLibraryState,
   libraryStateFailed(gameId) {
     if (gameId !== activeGameId) return;
@@ -1003,19 +1200,10 @@ window.Dos4AllPlayer = {
       await launch(bundleUrl, gameId, title);
     } catch (error) {
       hideLoading();
+      reportExoDosLaunchFailure("bundle-init", error?.stack || error?.message || "The bundle could not be started.");
       errorNode.textContent = error?.message || "The bundle could not be started.";
       errorNode.hidden = false;
       console.error("Dos4All player launch failed", error);
-    }
-  },
-  async launchHosted(bundleUrl, gameId, title, dosboxConf) {
-    try {
-      await launch(bundleUrl, gameId, title, dosboxConf);
-    } catch (error) {
-      hideLoading();
-      errorNode.textContent = error?.message || "The online game could not be started.";
-      errorNode.hidden = false;
-      console.error("Dos4All online player launch failed", error);
     }
   },
   async stop() {
@@ -1039,8 +1227,14 @@ window.Dos4AllPlayer = {
   toggleDirectTouch() {
     return toggleDirectTouch();
   },
+  cycleMouseMode() {
+    return cycleMouseMode();
+  },
   toggleMouseClick() {
-    if (touchMouseController && !paused) setTouchMouseButton(touchMouseButton === 0 ? 1 : 0);
+    toggleMouseClick();
+  },
+  toggleDosJoystick() {
+    toggleDosJoystick();
   },
   toggleGamepadSettings() {
     toggleGamepadSettings();
@@ -1050,12 +1244,18 @@ window.Dos4AllPlayer = {
   },
   gamepadButton(deviceId, keyCode, down) {
     if (menuNavigation.button(deviceId, keyCode, down)) return;
+    const joystickButton = keyCode === 96 ? 0 : keyCode === 97 ? 1 : null;
+    if (joystickButton !== null) dosJoystick.setButton(joystickButton, down);
+    if (gamepadJoystickEnabled && !paused && directTouch.hidden && joystickButton !== null) return;
     physicalInput(deviceId, `key:${keyCode}`, down);
   },
   gamepadAxes(deviceId, lx, ly, hx, hy, rx, ry, lt, rt) {
     if (menuNavigation.axes(deviceId, lx, ly, hx, hy)) return;
+    const joystickActive = gamepadJoystickEnabled && !paused && directTouch.hidden;
+    dosJoystick.setAxes(lx, ly);
     if (!directTouch.hidden) gamepadMouse.axes(deviceId, lx, ly, rx, ry);
     for (const [axis, value] of Object.entries({ lx, ly, hx, hy, rx, ry, lt, rt })) {
+      if (joystickActive && ["lx", "ly"].includes(axis)) continue;
       if (!directTouch.hidden && ["lx", "ly", "rx", "ry"].includes(axis)) continue;
       for (const [id, down] of axisDirections(axis, value)) physicalInput(deviceId, id, down);
     }

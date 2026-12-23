@@ -30,7 +30,7 @@ export function createGamepadMouse(getInterface, isEnabled, mouseButton, options
   function release(deviceId = null) {
     for (const [id] of devices) {
       if (deviceId !== null && id !== deviceId) continue;
-      for (const button of [0, 1]) mouseButton(`stick:${id}`, button, false);
+      for (const keyCode of [102, 103]) mouseButton(`stick:${id}:${keyCode}`, keyCode === 102 ? 0 : 1, false);
       devices.delete(id);
     }
     if (devices.size === 0 && frame !== null) {
@@ -80,7 +80,7 @@ export function createGamepadMouse(getInterface, isEnabled, mouseButton, options
       if (keyCode !== 102 && keyCode !== 103) return false;
       if (isEnabled()) {
         device(id);
-        mouseButton(`stick:${id}`, keyCode === 102 ? 0 : 1, down);
+        mouseButton(`stick:${id}:${keyCode}`, keyCode === 102 ? 0 : 1, down);
       } else {
         release(id);
       }

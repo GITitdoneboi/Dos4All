@@ -78,6 +78,27 @@ export function readGamepadMapping(storage, gameId, profile = null) {
       : Object.prototype.hasOwnProperty.call(recommendation, id) ? recommendation[id] : defaults[id]]));
 }
 
+const joystickStoragePrefix = "dos4all-gamepad-joystick:";
+
+export function readJoystickEnabled(storage, gameId) {
+  storageKey(gameId);
+  const value = storage.getItem(joystickStoragePrefix + encodeURIComponent(gameId));
+  if (value === null) return false;
+  if (value !== "0" && value !== "1") throw new Error("The saved joystick preference is invalid.");
+  return value === "1";
+}
+
+export function writeJoystickEnabled(storage, gameId, enabled) {
+  storageKey(gameId);
+  if (typeof enabled !== "boolean") throw new Error("Joystick preference must be a boolean.");
+  storage.setItem(joystickStoragePrefix + encodeURIComponent(gameId), enabled ? "1" : "0");
+}
+
+export function resetJoystickEnabled(storage, gameId) {
+  storageKey(gameId);
+  storage.removeItem(joystickStoragePrefix + encodeURIComponent(gameId));
+}
+
 function validHttpsSource(source) {
   try { return typeof source === "string" && new URL(source).protocol === "https:"; }
   catch { return false; }

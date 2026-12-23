@@ -1,0 +1,50 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d5d208f..7cf414e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -112,0 +113 @@ if(${EMSCRIPTEN})
++		"-lworkerfs.js"
+
+diff --git a/native/libzip/jsdos-libzip.c b/native/libzip/jsdos-libzip.c
+index e4cb8a0..8f6c571 100644
+--- a/native/libzip/jsdos-libzip.c
++++ b/native/libzip/jsdos-libzip.c
+@@ -86,0 +87,23 @@ static int is_dir(const char *dir) {
++/* Large game images are mounted read-only through WORKERFS and exposed at
++ * their original DOS paths with symlinks. They are source assets, not mutable
++ * game files, so never follow those links while creating a save archive. */
++static int is_file_backed_mount_link(const char *path) {
++#ifdef EMSCRIPTEN
++    struct stat st;
++    if (lstat(path, &st) != 0 || !S_ISLNK(st.st_mode)) {
++        return 0;
++    }
++
++    char target[1024];
++    ssize_t length = readlink(path, target, sizeof(target) - 1);
++    if (length <= 0) {
++        return 0;
++    }
++    target[length] = '\0';
++    return strstr(target, "/.dos4all-large/") != NULL;
++#else
++    (void)path;
++    return 0;
++#endif
++}
++
+@@ -128,0 +152,7 @@ int zip_recursively(zip_t *zipArchive, const char *directory, double changedAfte
++            /* The private WORKERFS backing tree contains read-only source
++             * images. Exclude it from both full and incremental save archives. */
++            if (strcmp(nameInArchive, ".dos4all-large") == 0 ||
++                strncmp(nameInArchive, ".dos4all-large/", sizeof(".dos4all-large/") - 1) == 0) {
++                free(nameInFs);
++                continue;
++            }
+@@ -141,0 +172,6 @@ int zip_recursively(zip_t *zipArchive, const char *directory, double changedAfte
++                /* Do not follow aliases back into the private WORKERFS mount:
++                 * the same image is also visible at its original game path. */
++                if (is_file_backed_mount_link(nameInFs)) {
++                    free(nameInFs);
++                    continue;
++                }

@@ -1,14 +1,156 @@
 diff --git a/src/host/bundle-storage.ts b/src/host/bundle-storage.ts
-index 99e57a9b..b610333c 100644
+index 99e57a9b..0b807514 100644
 --- a/src/host/bundle-storage.ts
 +++ b/src/host/bundle-storage.ts
-@@ -43,0 +44 @@ export async function bundleFromUrl(url: string, store: Store): Promise<Uint8Arr
+@@ -3 +3 @@ import { brCdn, isDhry2Bundle } from "../v8/config";
+-import { Store, getNonSerializableStore } from "../store";
++import { Store, getNonSerializableStore, LargeFileEntry } from "../store";
+@@ -41,0 +42,35 @@ export async function changesFromUrl(url: string, store: Store): Promise<Uint8Ar
++
++export async function largeFilesFromUrl(url: string): Promise<LargeFileEntry[]> {
++    if (!url.startsWith("https://appassets.androidplatform.net/sessions/")) {
++        return [];
++    }
++
++    const response = await fetch(url + ".large-files.json", { cache: "no-store" });
++    if (response.status === 404) {
++        return [];
++    }
++    if (!response.ok) {
++        throw new Error("Unable to read large-file manifest (" + response.status + ")");
++    }
++
++    const manifest = await response.json();
++    if (!Array.isArray(manifest)) {
++        throw new Error("Invalid large-file manifest");
++    }
++
++    const base = new URL(url);
++    return manifest.map((entry: any) => {
++        if (!entry || typeof entry.path !== "string" || typeof entry.url !== "string" ||
++            !Number.isSafeInteger(entry.size) || entry.size <= 0 || entry.path.startsWith("/") ||
++            entry.path.split("/").some((part: string) =>
++                part.length === 0 || part === "." || part === ".." || part.includes("\\"))) {
++            throw new Error("Invalid file-backed bundle entry");
++        }
++        const fileUrl = new URL(entry.url, base);
++        if (fileUrl.origin !== base.origin || !fileUrl.pathname.startsWith("/sessions/")) {
++            throw new Error("Large-file URL is outside the local session directory");
++        }
++        return { path: entry.path, url: fileUrl.toString(), size: entry.size };
++    });
++}
++
+@@ -43,0 +79 @@ export async function bundleFromUrl(url: string, store: Store): Promise<Uint8Arr
 +    const isLocalLibraryBundle = url.startsWith("https://appassets.androidplatform.net/");
-@@ -45 +46 @@ export async function bundleFromUrl(url: string, store: Store): Promise<Uint8Arr
+@@ -45 +81 @@ export async function bundleFromUrl(url: string, store: Store): Promise<Uint8Arr
 -        if (!isDhry2Bundle(url)) {
 +        if (!isLocalLibraryBundle && !isDhry2Bundle(url)) {
-@@ -68 +69,3 @@ export async function bundleFromUrl(url: string, store: Store): Promise<Uint8Arr
+@@ -68 +104,3 @@ export async function bundleFromUrl(url: string, store: Store): Promise<Uint8Arr
 -    putBundle(url, complete, opfsRoot).catch(console.error);
 +    if (!isLocalLibraryBundle) {
 +        putBundle(url, complete, opfsRoot).catch(console.error);
 +    }
+@@ -80,0 +119,25 @@ async function readResponseBody(response: Response, url: string,
++    // Local Android bundles normally have a Content-Length. Allocate the final
++    // buffer once and copy each network chunk directly into it. Retaining all
++    // chunks and then concatenating them temporarily doubles bundle memory.
++    if (Number.isSafeInteger(length) && length > 0) {
++        const complete = new Uint8Array(length);
++        let received = 0;
++        while (true) {
++            const { done, value } = await reader.read();
++            if (done) break;
++            if (value.length > length - received) {
++                await reader.cancel();
++                throw new Error("Bundle response exceeded its declared Content-Length");
++            }
++            complete.set(value, received);
++            received += value.length;
++            const bytes = Math.min(url.startsWith(brCdn) ? received / 2 : received, length);
++            onProgress(bytes, length);
++        }
++        if (received !== length) {
++            throw new Error("Bundle response ended before its declared Content-Length");
++        }
++        return complete;
++    }
++
++    // Unknown-length responses retain the compatibility path.
+@@ -85,5 +148 @@ async function readResponseBody(response: Response, url: string,
+-
+-        if (done) {
+-            break;
+-        }
+-
++        if (done) break;
+@@ -92 +150,0 @@ async function readResponseBody(response: Response, url: string,
+-
+@@ -97 +154,0 @@ async function readResponseBody(response: Response, url: string,
+-    let offset = 0;
+@@ -98,0 +156 @@ async function readResponseBody(response: Response, url: string,
++    let offset = 0;
+@@ -103 +160,0 @@ async function readResponseBody(response: Response, url: string,
+-
+diff --git a/src/player-api-load.ts b/src/player-api-load.ts
+index 3dee9702..f4974f32 100644
+--- a/src/player-api-load.ts
++++ b/src/player-api-load.ts
+@@ -4 +4 @@ import { dosSlice } from "./store/dos";
+-import { changesFromUrl, bundleFromFile, bundleFromUrl } from "./host/bundle-storage";
++import { changesFromUrl, bundleFromFile, bundleFromUrl, largeFilesFromUrl } from "./host/bundle-storage";
+@@ -8 +8 @@ import { storageSlice } from "./store/storage";
+-import { getNonSerializableStore, LoadedBundle } from "./store";
++import { getNonSerializableStore, LoadedBundle, LargeFileEntry } from "./store";
+@@ -45,0 +46 @@ export async function loadBundleFromConfg(config: DosConfig, initFs: InitFs | nu
++        largeFiles: [],
+@@ -54 +55,2 @@ export async function loadBundleFromUrl(url: string, store: Store) {
+-        store);
++        store,
++        largeFilesFromUrl(url));
+@@ -61 +63,2 @@ async function doLoadBundle(bundleName: string,
+-                            store: Store) {
++                            store: Store,
++                            largeFilesPromise: Promise<LargeFileEntry[]> | null = null) {
+@@ -65,0 +69 @@ async function doLoadBundle(bundleName: string,
++        const largeFiles = largeFilesPromise === null ? [] : await largeFilesPromise;
+@@ -75,0 +80 @@ async function doLoadBundle(bundleName: string,
++            largeFiles,
+diff --git a/src/player-editor.ts b/src/player-editor.ts
+index b77b89b7..c819251c 100644
+--- a/src/player-editor.ts
++++ b/src/player-editor.ts
+@@ -167,0 +168 @@ export function getEditor(store: Store): DosEditorApi {
++                largeFiles: [],
+@@ -212,0 +214 @@ export function getEditor(store: Store): DosEditorApi {
++                largeFiles: [],
+diff --git a/src/store.ts b/src/store.ts
+index 7ad0624a..d72d9780 100644
+--- a/src/store.ts
++++ b/src/store.ts
+@@ -14,0 +15,6 @@ import { opfsSlice, OpfsState } from "./host/opfs";
++export interface LargeFileEntry {
++    path: string;
++    url: string;
++    size: number;
++}
++
+@@ -20,0 +27 @@ export interface LoadedBundle {
++    largeFiles: LargeFileEntry[],
+diff --git a/src/window/dos/dos-window.tsx b/src/window/dos/dos-window.tsx
+index 522775a2..1dbfd7f2 100644
+--- a/src/window/dos/dos-window.tsx
++++ b/src/window/dos/dos-window.tsx
+@@ -34,0 +35 @@ export function DosWindow(props: {
++    const useWorker = worker || (nonSerializableStore.loadedBundle?.largeFiles.length ?? 0) > 0;
+@@ -70 +71 @@ export function DosWindow(props: {
+-                if (backendHardware && nonSerializableStore.options.backendHardware) {
++                if (backendHardware && nonSerializableStore.options.backendHardware && loadedBundle.largeFiles.length === 0) {
+@@ -127 +128 @@ export function DosWindow(props: {
+-                const useMcpServer = backend === "dosboxX" && worker && mcpServerPort !== 0;
++                const useMcpServer = backend === "dosboxX" && useWorker && mcpServerPort !== 0;
+@@ -144 +145 @@ export function DosWindow(props: {
+-                return (emulators as any)[backendName + (worker ? "Worker" : "Direct")](bundles, {
++                return (emulators as any)[backendName + (useWorker ? "Worker" : "Direct")](bundles, {
+@@ -148,0 +150 @@ export function DosWindow(props: {
++                    largeFiles: loadedBundle.largeFiles,

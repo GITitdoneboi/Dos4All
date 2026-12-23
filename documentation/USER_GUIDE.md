@@ -29,9 +29,14 @@ bundle without downloading it again. One compact panel contains progress,
 library actions and CPU speed. Its **Settings** entry contains gamepad mappings,
 this-game/default MIDI SoundFonts and MT-32 ROM options. MIDI changes take effect
 on the next game launch; they do not change a game's requested audio device.
-**Close game** saves pending DOS-file changes before returning to the library;
-a save failure keeps the
-game open. This does not save the emulator's running state.
+**Close game** returns to the library and the player shutdown path attempts
+to persist pending DOS-file changes before stopping js-dos. The save and
+shutdown steps use bounded waits; failures are reported by the app and do
+not keep the catalogue hidden. The pause-menu button briefly shows
+**Closing…** while the close request is handed to Android. Its transient
+state is reset before each new game starts, so a previous session cannot
+leave the next game's close button disabled. This does not save the
+emulator's running state.
 Touch reveals a full-width number/function-key strip and an aligned Y/N/A-G
 column with matching spacing and squarer key corners, reserving game-display
 space for both. **Controls** and the emulator keyboard
@@ -112,7 +117,12 @@ configuration index and only the selected game, not the full collection.
 Title screenshots are looked up in the public eXoDOS metadata archive when
 an unambiguous match exists. A cached public ZIP member listing selects the
 actual JPG, PNG or GIF screenshot rather than guessing its filename. Online
-browsing does not require installing a game; missing artwork shows a placeholder. Some games
+browsing does not require installing a game; missing artwork shows a placeholder.
+DOS catalogue list rows remain text-only. Visible and near-visible rows quietly
+prefetch artwork in the background, so opening a game's details does not have to
+start the first artwork request. Artwork windows show a small loading spinner/status
+while artwork is queued or fetched, then clear it on success or show an
+unavailable/retry state when no image is returned. Some games
 require unsupported configurations, multiple drives or scripts and are
 reported as unsupported rather than converted silently.
 Public availability is not a license.
@@ -174,12 +184,15 @@ and gestures have focused automated tests, but their effect in a game and save
 persistence with changed files remain unverified. A keyboard/pointer mode
 choice is saved per local game; automated persistence tests pass, and the
 emulator restored pointer mode after relaunching the same synthetic bundle.
-In **Pointer** mode either analog stick moves the DOS mouse, L1 holds the left
-button and R1 holds the right button for clicking or dragging. Stick dead zone
-is 20%; those controls return to their saved keyboard mappings outside Pointer
-mode. Touchscreen pointer input remains available alongside the controller.
-In Pointer mode, **Click: Left / Right** switches touchscreen taps and drags
-between mouse buttons. Left-click mode still supports long-press right click;
+When **Mouse** mode is enabled, either analog stick moves the DOS mouse, LB
+holds the left button and RB holds the right button for clicking or dragging.
+Both shoulder buttons work at the same time; they no longer send their normal
+Q/E keyboard mappings in Mouse mode. Turning Mouse off restores the saved
+keyboard mappings. Touchscreen pointer input remains available alongside the
+controller, with its own Click: Left/Right selector.
+In Pointer mode, touchscreen taps and drags default to **left-click**.
+The **Click: Left / Right** toolbar control switches them to right-click and
+back. Left-click mode still supports long-press right click;
 physical mouse and controller button assignments are unchanged.
 Through the launcher, Alien Carnage reached its title screen and Captain Comic
 its start menu in the local player on the Android emulator;

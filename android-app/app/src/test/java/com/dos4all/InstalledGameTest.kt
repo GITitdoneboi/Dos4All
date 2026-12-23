@@ -85,6 +85,31 @@ class InstalledGameTest {
     }
 
     @Test
+    fun mountsCueAfterSwitchingToTheMountedCDrive() {
+        val directory = temporaryFolder.newFolder("cue-installed")
+        val installer = InstalledGameInstaller(directory, MemoryInstalledCatalog())
+        val original = installer.install(
+            "internet-archive:astrock-test", "Astrock test", "Internet Archive",
+            zip(
+                "CD/DISC.CUE" to "FILE \"DISC.BIN\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n".toByteArray(),
+                "CD/DISC.BIN" to byteArrayOf(1, 2, 3),
+                "ASTRODOS/ASTRODOS.EXE" to byteArrayOf(4, 5, 6)
+            ),
+            "[autoexec]\n@echo off\nmount c .\nc:\ncd ASTRODOS\nASTRODOS\nexit"
+        )
+
+        val prepared = installer.prepareForLaunch(original)
+        val configuration = ZipFile(File(directory, prepared.fileName)).use { archive ->
+            archive.getInputStream(archive.getEntry(JsDosBundleWriter.CONFIG_PATH)).reader().readText()
+        }
+        assertEquals(
+            "[autoexec]\n@echo off\nmount c .\nc:\nimgmount d \"CD/DISC.CUE\" -t cdrom\ncd ASTRODOS\nASTRODOS\nexit",
+            configuration
+        )
+        assertEquals(prepared, installer.prepareForLaunch(prepared))
+    }
+
+    @Test
     fun rejectsUnsafeArchivePathsAndLeavesNoPartialInstall() {
         val directory = temporaryFolder.newFolder("installed")
         val catalog = MemoryInstalledCatalog()
@@ -162,6 +187,40 @@ class InstalledGameTest {
             assertEquals("[autoexec]\nGAME.EXE",
                 zip.getInputStream(zip.getEntry(".jsdos/dosbox.conf")).reader().readText())
         }
+    }
+
+    @Test
+    fun stagesLargeCueReferencedDiscImageOutsideTheJsDosZip() {
+        val source = temporaryFolder.newFile("large-cd.zip")
+        val chunk = ByteArray(1024 * 1024)
+        val imageBytes = 65L * 1024 * 1024
+        ZipOutputStream(source.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("GAME/CD/disc.cue"))
+            zip.write("FILE \"cd.BIN\" BINARY\nTRACK 01 MODE1/2352\nINDEX 01 00:00:00\n".toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("GAME/CD/cd.BIN"))
+            repeat((imageBytes / chunk.size).toInt()) { zip.write(chunk) }
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("GAME/START.EXE"))
+            zip.write(byteArrayOf(1, 2, 3))
+            zip.closeEntry()
+        }
+        val sessions = temporaryFolder.newFolder("large-cd-session")
+        val staged = SessionBundleStaging(sessions).stage(
+            source, "[autoexec]\nimgmount d GAME/CD/disc.cue -t cdrom", "session-1.jsdos")
+
+        ZipFile(staged).use { zip ->
+            assertEquals(null, zip.getEntry("GAME/CD/cd.BIN"))
+            assertTrue(zip.getEntry("GAME/CD/disc.cue") != null)
+            assertEquals(3L, zip.getEntry("GAME/START.EXE").size)
+        }
+        val sidecarDirectory = File(sessions, "session-1.jsdos.large")
+        val sidecar = File(sidecarDirectory, "large-0000.bin")
+        val manifest = File(sessions, "session-1.jsdos.large-files.json").readText()
+        assertEquals(imageBytes, sidecar.length())
+        assertTrue(manifest.contains("GAME/CD/cd.BIN"))
+        assertTrue(manifest.contains("large-0000.bin"))
+        assertTrue(manifest.contains(imageBytes.toString()))
     }
 
     @Test

@@ -1,5 +1,8 @@
 # Generated outputs and local credentials
 /build/
+/release/
+*.p12
+*.jks
 /android-app/build/
 /android-app/.gradle/
 /android-app/app/build/

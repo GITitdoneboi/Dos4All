@@ -59,6 +59,19 @@ class ThumbnailDiskCacheTest {
     }
 
     @Test
+    fun defaultCacheAcceptsLargeArtworkUpToTwoMiB() {
+        val directory = folder.newFolder("large-thumbnails")
+        val cache = ThumbnailDiskCache(directory)
+        val image = ByteArray(1_500_000) { (it % 251).toByte() }
+
+        cache.put("large-artwork", image)
+
+        assertArrayEquals(image, cache.get("large-artwork")?.bytes)
+        assertThrows(IOException::class.java) {
+            cache.put("oversized-artwork", ByteArray(2 * 1024 * 1024 + 1))
+        }
+    }
+    @Test
     fun ignoresUnrelatedFilesAndRemovesInvalidEntries() {
         val directory = folder.newFolder("thumbnails")
         val other = File(directory, "unrelated").apply { writeText("keep") }

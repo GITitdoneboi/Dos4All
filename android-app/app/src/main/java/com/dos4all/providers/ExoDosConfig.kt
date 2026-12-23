@@ -34,6 +34,7 @@ internal object ExoDosConfig {
         configuration: String,
         selectedSoundFont: Boolean = false,
         selectedMt32: Boolean = false,
+        bestEffort: Boolean = false,
         approveBuiltInAudio: () -> Boolean
     ): String {
         var section = ""
@@ -47,9 +48,9 @@ internal object ExoDosConfig {
             val header = sectionName.matchEntire(line)
             if (header != null) {
                 section = header.groupValues[1].lowercase()
-                if (!seen.add("[$section]")) throw IOException("Unsupported eXoDOS configuration: duplicate section $section")
+                if (!seen.add("[$section]") && !bestEffort) throw IOException("Unsupported eXoDOS configuration: duplicate section $section")
             } else if (section != "autoexec" && '=' in line && !line.startsWith("#") && !line.startsWith(";") &&
-                !seen.add("$section.${line.substringBefore('=').trim().lowercase()}")) {
+                !seen.add("$section.${line.substringBefore('=').trim().lowercase()}") && !bestEffort) {
                 throw IOException("Unsupported eXoDOS configuration: duplicate setting in $section")
             }
             if (header == null && section == "midi" && !line.startsWith("#") && !line.startsWith(";") &&
@@ -72,7 +73,7 @@ internal object ExoDosConfig {
         val fallback = (requestsMt32 && !selectedMt32) || (!selectedSoundFont &&
             mpu != "none" && (requestsBank && midiDevice in setOf(null, "auto", "default", "fluidsynth") ||
                 midiDevice in setOf("auto", "default")))
-        if (fallback && !approveBuiltInAudio()) {
+        if (fallback && !bestEffort && !approveBuiltInAudio()) {
             throw IOException("Requested MIDI audio is unavailable. Built-in AdLib fallback was not approved.")
         }
         section = ""
@@ -108,7 +109,7 @@ internal object ExoDosConfig {
                             "fluid.soundfont", "midi.fluid.soundfont" -> value.endsWith(".sf2")
                             else -> true
                         }
-                        if (!supported) throw IOException("Unsupported eXoDOS configuration: $section.$key=$value")
+                        if (!supported && !bestEffort) throw IOException("Unsupported eXoDOS configuration: $section.$key=$value")
                     }
                     when {
                         setting && section == "midi" && key.startsWith("mt32.") -> Unit
@@ -128,7 +129,8 @@ internal object ExoDosConfig {
     fun translate(
         directory: String, configuration: String, zip: ZipFile, selectedSoundFont: Boolean = false,
         selectedMt32: Boolean = false,
-        approveMcbCompatibility: () -> Boolean = { false }
+        approveMcbCompatibility: () -> Boolean = { false },
+        bestEffort: Boolean = false
     ): String {
         fun unsupported(reason: String): Nothing = throw IOException("Unsupported eXoDOS configuration: $reason")
         val mt32Mode = selectedMt32 && Mt32Configuration.requests(configuration)
@@ -167,13 +169,13 @@ internal object ExoDosConfig {
             val header = sectionName.matchEntire(line)
             if (header != null) {
                 section = header.groupValues[1].lowercase()
-                if (!seen.add("[$section]")) unsupported("duplicate section $section")
+                if (!seen.add("[$section]") && !bestEffort) unsupported("duplicate section $section")
                 if (section == "mt32") {
                     if (mt32Mode && selectedMt32) {
                         continue
                     }
                     if (!approveMcbCompatibility()) {
-                        unsupported("MT-32 ROM/settings require an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                        unsupported("MT-32 ROMs are missing or not configured. The kernel panic may be caused by missing MT-32 ROM files. Open Settings > MT-32 ROM settings and select both the Control ROM and PCM ROM before launching this game again. A SoundFont is not a substitute.")
                     }
                     stagingCompatibility = true
                     continue
@@ -182,21 +184,29 @@ internal object ExoDosConfig {
                         "sblaster", "gus", "speaker", "joystick", "serial", "dos", "ipx", "pci",
                         "composite", "voodoo", "mouse", "reelmagic", "imfc", "innovation",
                         "ethernet", "fluidsynth", "autoexec")) {
-                    unsupported("section $section")
+                    if (bestEffort) continue else unsupported("section $section")
                 }
                 continue
             }
             if (section == "mt32" && !mt32Mode) continue
+            if (bestEffort && section !in setOf("sdl", "dosbox", "render", "cpu", "mixer", "midi", "fluid",
+                    "sblaster", "gus", "speaker", "joystick", "serial", "dos", "ipx", "pci",
+                    "composite", "voodoo", "mouse", "reelmagic", "imfc", "innovation",
+                    "ethernet", "fluidsynth", "autoexec")) continue
             if (section == "autoexec") {
                 commands += line.removePrefix("@").trim()
                 continue
             }
             val eq = line.indexOf('=')
-            if (section.isEmpty() || eq <= 0) unsupported("invalid setting")
+            if (section.isEmpty() || eq <= 0) {
+                if (bestEffort) continue else unsupported("invalid setting")
+            }
             val key = line.substring(0, eq).trim().lowercase()
             val originalValue = line.substring(eq + 1).trim()
             val value = originalValue.lowercase()
-            if (!seen.add("$section.$key")) unsupported("duplicate $section.$key")
+            if (!seen.add("$section.$key") && !bestEffort) unsupported("duplicate $section.$key")
+            if (bestEffort && section in setOf("midi", "fluid", "fluidsynth") &&
+                key in setOf("mididevice", "mpu401", "midiconfig", "fluid.soundfont", "soundfont", "gain")) continue
             if (mt32Mode && "$section.$key" in setOf("fluid.soundfont", "midi.fluid.soundfont")) {
                 if (!value.endsWith(".sf2")) unsupported("$section.$key=$value")
                 settings.getOrPut(section) { mutableListOf() } += "# Inactive FluidSynth setting: $key=$originalValue"
@@ -314,7 +324,7 @@ internal object ExoDosConfig {
                         continue
                     }
                 "midi.mididevice" -> {
-                    if (value in setOf("mt32", "mt-32") && !mt32Mode) unsupported("MT-32 requires a selected control and PCM ROM pair")
+                    if (value in setOf("mt32", "mt-32") && !mt32Mode) unsupported("MT-32 ROMs are missing or not configured. The kernel panic may be caused by missing MT-32 ROM files. Open Settings > MT-32 ROM settings and select both the Control ROM and PCM ROM before launching this game again.")
                     if (value == "fluidsynth" && !selectedSoundFont) bankRequired()
                     value == "none" || mt32Mode && value == "mt32" ||
                         selectedSoundFont && value in setOf("fluidsynth", "default", "auto")
@@ -327,7 +337,7 @@ internal object ExoDosConfig {
                     if (!selectedSoundFont && value.endsWith(".sf2")) bankRequired()
                     mt32Mode && value.isEmpty() || selectedSoundFont && (value.isEmpty() || value.endsWith(".sf2"))
                 }
-                "midi.mt32.romdir" -> unsupported("MT-32 requires an MT-32 emulator and ROMs; a SoundFont is not a substitute")
+                "midi.mt32.romdir" -> unsupported("MT-32 ROMs are missing or not configured. The kernel panic may be caused by missing MT-32 ROM files. Open Settings > MT-32 ROM settings and select both the Control ROM and PCM ROM before launching this game again. A SoundFont is not a substitute.")
                 "sblaster.sb_filter" -> {
                     if (value !in setOf("auto", "sb1", "sb2", "sbpro1", "sbpro2", "sb16", "modern", "off")) {
                         unsupported("sblaster.sb_filter=$value is unsupported")
@@ -458,15 +468,19 @@ internal object ExoDosConfig {
                     }
                 else -> false
             }
-            if (!output) unsupported("$section.$key=$value")
+            if (!output) {
+                if (bestEffort) continue else unsupported("$section.$key=$value")
+            }
             if (section != "sdl") settings.getOrPut(section) { mutableListOf() } +=
                 "$key=${if ("$section.$key" in setOf("fluid.soundfont", "midi.fluid.soundfont", "midi.midiconfig")) originalValue else value}"
         }
         val cpuSettings = settings["cpu"].orEmpty()
         if ("cputype=386_prefetch" in cpuSettings && "core=simple" in cpuSettings) {
-            unsupported("cpu.cputype=386_prefetch requires cpu.core=auto or normal")
+            if (bestEffort) settings["cpu"] = cpuSettings.filterNot { it == "core=simple" }.toMutableList()
+            else unsupported("cpu.cputype=386_prefetch requires cpu.core=auto or normal")
         }
-        if ("[autoexec]" !in seen) unsupported("missing startup commands")
+        if ("[autoexec]" !in seen && !bestEffort) unsupported("missing startup commands")
+        if (bestEffort) return bestEffortTranslation(directory, settings, commands, zip)
         var mounted = false
         var drive = false
         var exited = false
@@ -637,6 +651,172 @@ internal object ExoDosConfig {
             if (workingDirectory.isNotEmpty()) append("cd \\").append(workingDirectory.replace('/', '\\')).append('\n')
             append(program).append('\n')
             if (exited) append("exit\n")
+        }
+    }
+
+    private fun automaticCuePath(zip: ZipFile): String? {
+        val entries = zip.entries().asSequence().filter { !it.isDirectory }.toList()
+        val entryPaths = entries.map { it.name.lowercase() }.toSet()
+        val candidates = entries.filter { it.name.endsWith(".cue", true) && it.size in 1L..65536L }
+            .mapNotNull { cue ->
+                val pathParts = cue.name.replace('\\', '/').split('/')
+                if (pathParts.any { it.isEmpty() || it == "." || it == ".." } ||
+                    cue.name.startsWith('/') || '\\' in cue.name) return@mapNotNull null
+                val text = runCatching {
+                    zip.getInputStream(cue).use { input -> input.readBytes().toString(Charsets.ISO_8859_1) }
+                }.getOrNull() ?: return@mapNotNull null
+                val fileLines = text.lineSequence().map(String::trim)
+                    .filter { it.startsWith("FILE ", true) }.toList()
+                val filePattern = Regex("""^FILE\s+"([^"]{1,251})"\s+BINARY$""", RegexOption.IGNORE_CASE)
+                val references = fileLines.mapNotNull { filePattern.matchEntire(it)?.groupValues?.get(1) }
+                val hasDataTrack = Regex("""^\s*TRACK\s+\d{1,2}\s+MODE1/(?:2048|2352)\s*$""",
+                    setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE)).containsMatchIn(text)
+                if (fileLines.isEmpty() || references.size != fileLines.size || !hasDataTrack) return@mapNotNull null
+                val parent = cue.name.substringBeforeLast('/', "")
+                val validReferences = references.all { reference ->
+                    val name = reference.replace('\\', '/')
+                    if (name.contains('/') || name in setOf(".", "..") || ':' in name ||
+                        !name.substringAfterLast('.', "").lowercase().let { it in setOf("bin", "img", "iso") }) {
+                        false
+                    } else {
+                        val imagePath = listOf(parent, name).filter(String::isNotEmpty).joinToString("/")
+                        imagePath.lowercase() in entryPaths &&
+                            entries.firstOrNull { it.name.equals(imagePath, true) }?.size?.let { it in 1L..(1024L * 1024L * 1024L) } == true
+                    }
+                }
+                cue.name.takeIf { validReferences }
+            }
+        return candidates.singleOrNull()
+    }
+
+    /**
+     * Catalogue-wide fallback: preserve the game's own DOS startup commands and let DOSBox
+     * interpret them. Only standard eXoDOS archive mounts are rewritten; unsafe external mounts
+     * are ignored. ZIP path validation remains enforced by the bundle writer.
+     */
+    private fun bestEffortTranslation(
+        directory: String,
+        settings: LinkedHashMap<String, MutableList<String>>,
+        commands: List<String>,
+        zip: ZipFile
+    ): String {
+        val archiveDirectories = linkedSetOf("")
+        zip.entries().asSequence().forEach { entry ->
+            val path = entry.name.replace('\\', '/').trimEnd('/').lowercase()
+            if (path.isEmpty()) return@forEach
+            val parts = path.split('/')
+            val limit = if (entry.isDirectory) parts.size else parts.size - 1
+            for (count in 1..limit) archiveDirectories += parts.take(count).joinToString("/")
+        }
+
+        fun archivePath(raw: String): String? {
+            val path = raw.removeSurrounding("\"").replace('\\', '/')
+            if (!path.startsWith("./eXoDOS/", true)) return null
+            val relative = path.substring("./eXoDOS/".length).trimEnd('/')
+            val parts = relative.split('/')
+            if (parts.isEmpty() || parts.any { it.isEmpty() || it == "." || it == ".." || !name.matches(it) }) return null
+            return parts.joinToString("/")
+        }
+
+        val hasExplicitCdMount = commands.any { raw ->
+            val command = raw.trim().removePrefix("@").trim()
+            imageMount.matches(command) || directoryMount.matches(command) ||
+                Regex("(?i)^(?:imgmount|mount)\\s+d\\b").containsMatchIn(command)
+        }
+        val automaticCue = if (hasExplicitCdMount) null else automaticCuePath(zip)
+        val floppy = linkedMapOf<String, String>()
+        val startup = mutableListOf<String>()
+        var hasCdDrive = automaticCue != null
+        var disc: ExoDosDisc? = automaticCue?.let { ExoDosDisc(it, emptySet(), emptySet(), emptyMap()) }
+        var cdDirectory: String? = null
+        var explicitDirectory = false
+        var defaultDirectory: String? = null
+        var currentDirectory = ""
+
+        for (raw in commands) {
+            val command = raw.trim().removePrefix("@").trim()
+            if (command.isEmpty()) continue
+            val lower = command.lowercase()
+            val image = imageMount.matchEntire(command)
+            val cdMount = directoryMount.matchEntire(command)
+            val floppyMatch = floppyMount.matchEntire(command)
+            when {
+                mount.matchEntire(command) != null -> Unit
+                lower == "c:" -> Unit
+                image != null -> {
+                    val path = archivePath(image.groupValues[1])
+                    if (path != null && path.substringBefore('/').equals(directory, true)) {
+                        // Keep an archive-contained CD mount when ISO inspection cannot parse the disc.
+                        val inspected = runCatching { ExoDosDisc.inspect(zip, path) }.getOrNull()
+                        disc = inspected ?: ExoDosDisc(path, emptySet(), emptySet(), emptyMap())
+                        hasCdDrive = true
+                    }
+                }
+                cdMount != null -> {
+                    val path = archivePath(cdMount.groupValues[1])
+                    if (path != null && path.substringBefore('/').equals(directory, true) &&
+                        path.lowercase() in archiveDirectories) {
+                        cdDirectory = path
+                        hasCdDrive = true
+                    }
+                }
+                floppyMatch != null -> {
+                    val letter = floppyMatch.groupValues[1].lowercase()
+                    val path = archivePath(".\\eXoDOS\\${floppyMatch.groupValues[2]}")
+                    if (path != null && path.substringBefore('/').equals(directory, true) &&
+                        path.lowercase() in archiveDirectories) floppy.putIfAbsent(letter, path)
+                }
+                lower == "d:" -> if (hasCdDrive) startup += "d:"
+                lower.startsWith("mount ") || lower.startsWith("imgmount ") -> Unit
+                directoryArgument(command) != null -> {
+                    val requested = directoryArgument(command).orEmpty()
+                    if (!(requested == ".." && currentDirectory.isEmpty())) {
+                        val rootResolved = normalizedDirectory(currentDirectory, requested)
+                        val gameRoot = directory.takeIf {
+                            currentDirectory.isEmpty() && !requested.replace('\\', '/').startsWith('/') &&
+                                it.lowercase() in archiveDirectories
+                        }
+                        val gameResolved = gameRoot?.let { base ->
+                            normalizedDirectory(base, requested)?.takeIf { it.lowercase() in archiveDirectories }
+                        }
+                        val resolved = when {
+                            rootResolved != null && rootResolved.lowercase() in archiveDirectories -> rootResolved
+                            gameResolved != null -> {
+                                if (defaultDirectory == null) defaultDirectory = gameRoot
+                                gameResolved
+                            }
+                            else -> rootResolved
+                        }
+                        if (resolved != null) {
+                            currentDirectory = resolved
+                            explicitDirectory = true
+                            startup += command
+                        }
+                    }
+                }
+                else -> startup += command
+            }
+        }
+
+        if (defaultDirectory == null && !explicitDirectory && directory.lowercase() in archiveDirectories) {
+            defaultDirectory = directory
+        }
+        return buildString {
+            settings.forEach { (section, values) ->
+                if (values.isNotEmpty()) {
+                    append("[").append(section).append("]\n")
+                    values.distinct().forEach { append(it).append('\n') }
+                }
+            }
+            append("[autoexec]\n@echo off\nmount c .\nc:\n")
+            floppy.forEach { (letter, path) ->
+                append("mount ").append(letter).append(" \"").append(path)
+                    .append("\" -t floppy\n")
+            }
+            disc?.let { append("imgmount d \"").append(it.path).append("\" -t cdrom\n") }
+            cdDirectory?.let { append("mount d \"").append(it).append("\" -t cdrom\n") }
+            if (defaultDirectory != null) append("cd ").append(defaultDirectory).append('\n')
+            startup.forEach { append(it).append('\n') }
         }
     }
 

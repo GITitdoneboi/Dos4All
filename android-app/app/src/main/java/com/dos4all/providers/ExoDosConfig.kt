@@ -654,6 +654,41 @@ internal object ExoDosConfig {
         }
     }
 
+    private fun automaticCuePath(zip: ZipFile): String? {
+        val entries = zip.entries().asSequence().filter { !it.isDirectory }.toList()
+        val entryPaths = entries.map { it.name.lowercase() }.toSet()
+        val candidates = entries.filter { it.name.endsWith(".cue", true) && it.size in 1L..65536L }
+            .mapNotNull { cue ->
+                val pathParts = cue.name.replace('\\', '/').split('/')
+                if (pathParts.any { it.isEmpty() || it == "." || it == ".." } ||
+                    cue.name.startsWith('/') || '\\' in cue.name) return@mapNotNull null
+                val text = runCatching {
+                    zip.getInputStream(cue).use { input -> input.readBytes().toString(Charsets.ISO_8859_1) }
+                }.getOrNull() ?: return@mapNotNull null
+                val fileLines = text.lineSequence().map(String::trim)
+                    .filter { it.startsWith("FILE ", true) }.toList()
+                val filePattern = Regex("""^FILE\s+"([^"]{1,251})"\s+BINARY$""", RegexOption.IGNORE_CASE)
+                val references = fileLines.mapNotNull { filePattern.matchEntire(it)?.groupValues?.get(1) }
+                val hasDataTrack = Regex("""^\s*TRACK\s+\d{1,2}\s+MODE1/(?:2048|2352)\s*$""",
+                    setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE)).containsMatchIn(text)
+                if (fileLines.isEmpty() || references.size != fileLines.size || !hasDataTrack) return@mapNotNull null
+                val parent = cue.name.substringBeforeLast('/', "")
+                val validReferences = references.all { reference ->
+                    val name = reference.replace('\\', '/')
+                    if (name.contains('/') || name in setOf(".", "..") || ':' in name ||
+                        !name.substringAfterLast('.', "").lowercase().let { it in setOf("bin", "img", "iso") }) {
+                        false
+                    } else {
+                        val imagePath = listOf(parent, name).filter(String::isNotEmpty).joinToString("/")
+                        imagePath.lowercase() in entryPaths &&
+                            entries.firstOrNull { it.name.equals(imagePath, true) }?.size?.let { it in 1L..(1024L * 1024L * 1024L) } == true
+                    }
+                }
+                cue.name.takeIf { validReferences }
+            }
+        return candidates.singleOrNull()
+    }
+
     /**
      * Catalogue-wide fallback: preserve the game's own DOS startup commands and let DOSBox
      * interpret them. Only standard eXoDOS archive mounts are rewritten; unsafe external mounts
@@ -683,12 +718,19 @@ internal object ExoDosConfig {
             return parts.joinToString("/")
         }
 
+        val hasExplicitCdMount = commands.any { raw ->
+            val command = raw.trim().removePrefix("@").trim()
+            imageMount.matches(command) || directoryMount.matches(command) ||
+                Regex("(?i)^(?:imgmount|mount)\\s+d\\b").containsMatchIn(command)
+        }
+        val automaticCue = if (hasExplicitCdMount) null else automaticCuePath(zip)
         val floppy = linkedMapOf<String, String>()
         val startup = mutableListOf<String>()
-        var hasCdDrive = false
-        var disc: ExoDosDisc? = null
+        var hasCdDrive = automaticCue != null
+        var disc: ExoDosDisc? = automaticCue?.let { ExoDosDisc(it, emptySet(), emptySet(), emptyMap()) }
         var cdDirectory: String? = null
         var explicitDirectory = false
+        var defaultDirectory: String? = null
         var currentDirectory = ""
 
         for (raw in commands) {
@@ -704,10 +746,10 @@ internal object ExoDosConfig {
                 image != null -> {
                     val path = archivePath(image.groupValues[1])
                     if (path != null && path.substringBefore('/').equals(directory, true)) {
-                        runCatching { ExoDosDisc.inspect(zip, path) }.getOrNull()?.let {
-                            disc = it
-                            hasCdDrive = true
-                        }
+                        // Keep an archive-contained CD mount when ISO inspection cannot parse the disc.
+                        val inspected = runCatching { ExoDosDisc.inspect(zip, path) }.getOrNull()
+                        disc = inspected ?: ExoDosDisc(path, emptySet(), emptySet(), emptyMap())
+                        hasCdDrive = true
                     }
                 }
                 cdMount != null -> {
@@ -729,7 +771,23 @@ internal object ExoDosConfig {
                 directoryArgument(command) != null -> {
                     val requested = directoryArgument(command).orEmpty()
                     if (!(requested == ".." && currentDirectory.isEmpty())) {
-                        normalizedDirectory(currentDirectory, requested)?.let { resolved ->
+                        val rootResolved = normalizedDirectory(currentDirectory, requested)
+                        val gameRoot = directory.takeIf {
+                            currentDirectory.isEmpty() && !requested.replace('\\', '/').startsWith('/') &&
+                                it.lowercase() in archiveDirectories
+                        }
+                        val gameResolved = gameRoot?.let { base ->
+                            normalizedDirectory(base, requested)?.takeIf { it.lowercase() in archiveDirectories }
+                        }
+                        val resolved = when {
+                            rootResolved != null && rootResolved.lowercase() in archiveDirectories -> rootResolved
+                            gameResolved != null -> {
+                                if (defaultDirectory == null) defaultDirectory = gameRoot
+                                gameResolved
+                            }
+                            else -> rootResolved
+                        }
+                        if (resolved != null) {
                             currentDirectory = resolved
                             explicitDirectory = true
                             startup += command
@@ -740,7 +798,9 @@ internal object ExoDosConfig {
             }
         }
 
-        val defaultDirectory = directory.takeIf { !explicitDirectory && it.lowercase() in archiveDirectories }
+        if (defaultDirectory == null && !explicitDirectory && directory.lowercase() in archiveDirectories) {
+            defaultDirectory = directory
+        }
         return buildString {
             settings.forEach { (section, values) ->
                 if (values.isNotEmpty()) {

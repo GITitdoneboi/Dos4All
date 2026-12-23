@@ -451,7 +451,8 @@ class ExoDosProviderTest {
     }
 
     private fun discZip(raw: Boolean, batch: String = "@RUN +S", cueName: String = "DISC.IMG",
-        corrupt: Boolean = false, imageName: String = "DISC"): File {
+        corrupt: Boolean = false, imageName: String = "DISC", multiTrack: Boolean = false,
+        paddingBytes: Int = 0): File {
         val image = ByteArray(24 * 2048)
         fun record(name: ByteArray, block: Int, size: Int, directory: Boolean = false): ByteArray {
             val length = 33 + name.size + if (name.size % 2 == 0) 1 else 0
@@ -478,16 +479,20 @@ class ExoDosProviderTest {
         }
         commands.copyInto(image, 22 * 2048)
         "synthetic".toByteArray().copyInto(image, 23 * 2048)
-        val payload = if (raw) ByteArray(24 * 2352).apply {
+        val payload = if (raw) ByteArray((if (multiTrack) 30 else 24) * 2352 + paddingBytes).apply {
             for (sector in 0..23) image.copyInto(this, sector * 2352 + 16,
                 sector * 2048, (sector + 1) * 2048)
         } else image
+        val cue = buildString {
+            append("""FILE "$cueName" BINARY
+TRACK 1 MODE1/${if (raw) 2352 else 2048}
+INDEX 1 00:00:00""")
+            if (multiTrack) append("\nTRACK 2 AUDIO\nINDEX 1 00:00:24")
+        }
         val file = folder.newFile()
         ZipOutputStream(file.outputStream()).use { output ->
             for ((path, bytes) in listOf(
-                "GAME/CD/$imageName.CUE" to """FILE "$cueName" BINARY
-                    TRACK 1 MODE1/${if (raw) 2352 else 2048}
-                    INDEX 1 00:00:00""".trimIndent().toByteArray(),
+                "GAME/CD/$imageName.CUE" to cue.toByteArray(),
                 "GAME/CD/$imageName.IMG" to payload,
                 "GAME/CD/DISC.ISO" to image,
                 "GAME/RUN.EXE" to "synthetic".toByteArray(),
@@ -523,6 +528,147 @@ class ExoDosProviderTest {
                 discConfig.replace("\nd:", "\nc:").replace("call START", "RUN"), input)
             assertTrue(hostStartup.contains("mount c .\nc:\n"))
             assertTrue(hostStartup.contains("cd \\GAME\nRUN\n"))
+        }
+    }
+
+    @Test fun acceptsCdImageLargerThanGeneralBundleEntryLimit() {
+        ZipFile(discZip(raw = true, paddingBytes = 3 * 1024 * 1024)).use { input ->
+            val actual = ExoDosProvider.translateConfig("GAME", discConfig, input)
+            assertTrue(actual.contains("""imgmount d "GAME/CD/DISC.CUE" -t cdrom
+d:
+call START"""))
+        }
+    }
+
+    @Test fun bestEffortAutoMountsSingleValidCueAfterSwitchingToCDrive() {
+        val cue = """
+            FILE "Astrorck.BIN" BINARY
+            TRACK 01 MODE1/2352
+            INDEX 01 00:00:00
+            TRACK 02 AUDIO
+            PREGAP 00:02:00
+            INDEX 01 25:29:43
+        """.trimIndent()
+        val archive = zip(
+            "Astrorck/CD/Astrorck.CUE" to cue,
+            "Astrorck/CD/Astrorck.BIN" to "synthetic BIN",
+            "Astrorck/ASTRODOS/ASTRODOS.EXE" to "synthetic EXE"
+        )
+        val source = """
+            [dosbox]
+            machine=svga_s3
+            memsize=63
+            [autoexec]
+            mount c .
+            c:
+            cd ASTRODOS
+            ASTRODOS
+            exit
+        """.trimIndent()
+        try {
+            ZipFile(archive).use { input ->
+                val translated = ExoDosConfig.translate("Astrorck", source, input, bestEffort = true)
+                assertTrue(translated.contains("""mount c .
+c:
+imgmount d "Astrorck/CD/Astrorck.CUE" -t cdrom
+cd Astrorck
+cd ASTRODOS
+ASTRODOS"""))
+            }
+        } finally { archive.delete() }
+    }
+
+    @Test fun bestEffortResolvesRelativeStartupFolderInsideArchiveGameDirectory() {
+        val archive = zip(
+            "Astrorck/ASTRODOS/ASTRODOS.EXE" to "synthetic EXE",
+            "Astrorck/ASTRODOS/DOS4GW.EXE" to "synthetic runtime",
+            "Astrorck/OTHER/OTHER.EXE" to "other game"
+        )
+        val source = """
+            [dosbox]
+            machine=svga_s3
+            [autoexec]
+            mount c .
+            c:
+            cd ASTRODOS
+            ASTRODOS
+            exit
+        """.trimIndent()
+        try {
+            ZipFile(archive).use { input ->
+                val translated = ExoDosConfig.translate("Astrorck", source, input, bestEffort = true)
+                assertTrue(translated.contains("""mount c .
+c:
+cd Astrorck
+cd ASTRODOS
+ASTRODOS"""))
+            }
+        } finally { archive.delete() }
+    }
+
+    @Test fun bestEffortDoesNotGuessWhenMultipleValidCuesExist() {
+        val cue = """
+            FILE "DISC.BIN" BINARY
+            TRACK 01 MODE1/2048
+            INDEX 01 00:00:00
+        """.trimIndent()
+        val archive = zip(
+            "GAME/CD1/DISC1.CUE" to cue,
+            "GAME/CD1/DISC.BIN" to "disc one",
+            "GAME/CD2/DISC2.CUE" to cue,
+            "GAME/CD2/DISC.BIN" to "disc two"
+        )
+        val source = """
+            [dosbox]
+            machine=svga_s3
+            [autoexec]
+            mount c .
+            c:
+            RUN
+            exit
+        """.trimIndent()
+        try {
+            ZipFile(archive).use { input ->
+                val translated = ExoDosConfig.translate("GAME", source, input, bestEffort = true)
+                assertFalse(translated.contains("imgmount d"))
+            }
+        } finally { archive.delete() }
+    }
+
+    @Test fun bestEffortRetainsCdMountForUninspectableMultiTrackCue() {
+        val cue = """
+            FILE "cd.BIN" BINARY
+            TRACK 1 MODE1/2352
+            INDEX 1 00:00:00
+            TRACK 2 AUDIO
+            INDEX 1 00:00:10
+        """.trimIndent()
+        val source = """
+            [dosbox]
+            machine=svga_s3
+            memsize=63
+            [autoexec]
+            mount c .
+            imgmount d "./eXoDOS/DBorD/CD/cd.cue" -t cdrom
+            d:
+            call wildwest
+            exit
+        """.trimIndent()
+        val game = zip("DBorD/CD/cd.cue" to cue, "DBorD/CD/cd.BIN" to "synthetic BIN")
+        try { ZipFile(game).use { input ->
+            val result = ExoDosConfig.translate("DBorD", source, input, bestEffort = true)
+            assertTrue(result.contains("""imgmount d "DBorD/CD/cd.cue" -t cdrom"""))
+            assertTrue(result.contains("""d:
+call wildwest"""))
+        } } finally { game.delete() }
+    }
+
+    @Test fun acceptsMultiTrackDataCueWithAudioTracks() {
+        ZipFile(discZip(raw = true, multiTrack = true)).use { input ->
+            val actual = ExoDosProvider.translateConfig("GAME", discConfig, input)
+            assertTrue(actual.contains("""imgmount d "GAME/CD/DISC.CUE" -t cdrom
+d:
+call START"""))
         }
     }
 

@@ -1051,19 +1051,17 @@ let closingGame = false;
 async function closeGame() {
   if (!dosPlayer || closingGame) return;
   closingGame = true;
-  const generation = launchGeneration;
   const button = document.getElementById("close-game-button");
   button.disabled = true;
-  button.textContent = "Saving\u2026";
+  button.textContent = "Closing\u2026";
   try {
-    const result = await flushSaves();
-    if (!result.ok || generation !== launchGeneration) return;
+    // Return immediately. Native returnToLibrary hides the player and invokes
+    // stop(), which persists pending DOS-file changes asynchronously.
     window.Dos4All.returnToLibrary();
   } catch (error) {
     document.getElementById("save-status").textContent =
       `Could not close the game: ${error?.message || error}`;
     console.error("Dos4All close game failed", error);
-  } finally {
     closingGame = false;
     button.disabled = false;
     button.textContent = "Close game";

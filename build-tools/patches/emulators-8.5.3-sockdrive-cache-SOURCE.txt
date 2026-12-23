@@ -1,0 +1,13 @@
+Dos4All Sockdrive range-cache patch for js-dos/emulators 8.5.3.
+
+Upstream Sockdrive fetched disk ranges on demand and persisted those ranges in its
+worker-side OPFS store, but the C++ RangeCache retained every range in memory
+until the virtual disk closed. This patch adds a 64 MiB least-recently-used
+cache, copies requested sectors into the caller buffer while the cache lock is
+held, and keeps the existing asynchronous range-fetch and per-sector write
+paths intact.
+
+The JavaScript Sockdrive worker implementation is assembled into wdosbox-x.js
+by the upstream gulpfile. The normal DOSBox worker does not include Sockdrive.
+The patch is applied against the pinned emulator source commit
+e6f4e5449a5b17ae3ea0fdccfd453c8d299e9ea5.

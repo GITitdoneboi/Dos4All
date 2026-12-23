@@ -103,16 +103,30 @@ internal class InstalledGameInstaller(
 ) {
     @Synchronized
     fun prepareForLaunch(game: InstalledGame): InstalledGame {
-        if (!game.id.startsWith("internet-archive:") || !isComplete(game)) return game
+        if (!isComplete(game)) return game
         val file = File(directory, game.fileName)
-        val configuration = ZipFile(file).use { zip ->
+        val repair = ZipFile(file).use { zip ->
             val entry = zip.getEntry(JsDosBundleWriter.CONFIG_PATH)
                 ?: throw IOException("The installed game is missing its startup configuration.")
             if (entry.size !in 1L..65536L) throw IOException("The installed startup configuration is invalid.")
-            zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
-        }
-        val repaired = ArchiveReleaseResolver.repairLegacyStartup(configuration) ?: return game
-        return install(game.id, game.title, game.sourceLabel, file, repaired)
+            val configuration = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val legacy = if (game.id.startsWith("internet-archive:"))
+                ArchiveReleaseResolver.repairLegacyStartup(configuration) else null
+            if (legacy != null) return@use legacy
+            if (Regex("(?im)^\\s*imgmount\\s+[d-z]\\b").containsMatchIn(configuration)) return@use null
+            val cue = zip.entries().asSequence().filter { !it.isDirectory && it.name.endsWith(".cue", true) }
+                .map { it.name }.sortedBy { it.lowercase() }.firstOrNull() ?: return@use null
+            val lines = configuration.replace("\r\n", "\n").replace('\r', '\n').lines()
+            val autoexec = lines.indexOfFirst { it.trim().equals("[autoexec]", true) }
+            if (autoexec < 0) return@use null
+            val mount = lines.indexOfFirst { it.trim().matches(Regex("(?i)^mount\\s+c\\s+\\.?$")) }
+            if (mount < 0) return@use null
+            val activeDrive = (mount + 1 until lines.size).firstOrNull {
+                lines[it].trim().matches(Regex("(?i)^c:\\s*$"))
+            } ?: return@use null
+            lines.toMutableList().apply { add(activeDrive + 1, "imgmount d \"$cue\" -t cdrom") }.joinToString("\n")
+        } ?: return game
+        return install(game.id, game.title, game.sourceLabel, file, repair)
     }
 
     @Synchronized
@@ -261,7 +275,7 @@ internal class SessionBundleStaging(private val directory: File) {
 
     fun stage(zip: File, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank? = null,
               isCancelled: () -> Boolean = { false }, mt32: Mt32RomStore.Pair? = null): File =
-        zip.inputStream().use { stageInput(it, dosboxConf, fileName, bank, JsdosBundleValidator.MAX_EXPANDED_BYTES, isCancelled, mt32) }
+        stageZipFile(zip, dosboxConf, fileName, bank, JsdosBundleValidator.MAX_EXPANDED_BYTES, isCancelled, mt32)
 
     fun readConfiguration(source: File): String =
         ZipFile(source).use { zip ->
@@ -314,7 +328,85 @@ internal class SessionBundleStaging(private val directory: File) {
 
     fun stageExisting(source: File, fileName: String, bank: SoundFontStore.Bank?, mt32: Mt32RomStore.Pair? = null): File {
         val configuration = readConfiguration(source)
-        return stageInput(source.inputStream(), configuration, fileName, bank, JsdosBundleValidator.MAX_EXPANDED_BYTES, mt32 = mt32)
+        return stageZipFile(source, configuration, fileName, bank, JsdosBundleValidator.MAX_EXPANDED_BYTES, mt32 = mt32)
+    }
+
+    private fun stageZipFile(source: File, dosboxConf: String, fileName: String,
+                             bank: SoundFontStore.Bank?, maxBytes: Long,
+                             isCancelled: () -> Boolean = { false }, mt32: Mt32RomStore.Pair? = null): File {
+        if (!fileName.matches(Regex("^[a-z0-9-]{1,64}\\.jsdos$"))) {
+            throw IOException("The session bundle name is invalid.")
+        }
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IOException("Could not create session storage.")
+        }
+        val target = File(directory, fileName)
+        val partial = File(directory, "$fileName.partial")
+        val sidecarName = "$fileName.large"
+        val sidecarPartial = File(directory, "$sidecarName.partial")
+        val sidecarTarget = File(directory, sidecarName)
+        val manifestTarget = File(directory, "$fileName.large-files.json")
+        val manifestPartial = File(directory, "${manifestTarget.name}.partial")
+        partial.delete()
+        sidecarPartial.deleteRecursively()
+        manifestPartial.delete()
+
+        val requestsMt32 = Mt32Configuration.requests(dosboxConf)
+        val selectedBank = bank.takeUnless { requestsMt32 || dosboxConf.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE) }
+        val selectedMt32 = mt32.takeUnless { dosboxConf.startsWith(SoundFontConfiguration.ADLIB_FALLBACK_NOTICE) }
+        val configuration = if (requestsMt32) Mt32Configuration.apply(dosboxConf, selectedMt32 != null)
+            else SoundFontConfiguration.apply(dosboxConf, selectedBank != null)
+
+        try {
+            if (requestsMt32) selectedMt32?.validate()
+            val largeFiles = ZipFile(source).use { zip ->
+                FileOutputStream(partial).use { output ->
+                    val staged = JsDosBundleWriter.write(zip, configuration, output, sidecarPartial,
+                        selectedBank, maxUncompressedBytes = maxBytes,
+                        preserveConfiguration = selectedBank != null || selectedMt32 != null,
+                        isCancelled = isCancelled, mt32 = selectedMt32)
+                    output.fd.sync()
+                    staged
+                }
+            }
+            if (isCancelled()) throw java.io.InterruptedIOException("The operation was cancelled.")
+            if (largeFiles.isNotEmpty()) {
+                if (sidecarTarget.exists() && !sidecarTarget.deleteRecursively()) {
+                    throw IOException("Could not replace previous file-backed bundle data.")
+                }
+                moveIntoPlace(sidecarPartial, sidecarTarget)
+                val manifest = JSONArray()
+                largeFiles.forEach { large ->
+                    manifest.put(JSONObject()
+                        .put("path", large.path)
+                        .put("url", "./$sidecarName/${large.fileName}")
+                        .put("size", large.size))
+                }
+                FileOutputStream(manifestPartial).use { output ->
+                    output.write(manifest.toString().toByteArray(Charsets.UTF_8))
+                    output.fd.sync()
+                }
+                moveIntoPlace(manifestPartial, manifestTarget)
+            } else {
+                sidecarPartial.deleteRecursively()
+                sidecarTarget.deleteRecursively()
+                manifestPartial.delete()
+                manifestTarget.delete()
+            }
+            moveIntoPlace(partial, target)
+        } catch (error: Exception) {
+            partial.delete()
+            sidecarPartial.deleteRecursively()
+            manifestPartial.delete()
+            throw if (error is IOException) error else IOException("Could not stage the session bundle.", error)
+        }
+
+        directory.listFiles()?.forEach { file ->
+            if (file != target && file != sidecarTarget && file != manifestTarget && !file.deleteRecursively()) {
+                file.deleteOnExit()
+            }
+        }
+        return target
     }
 
     private fun stageInput(source: java.io.InputStream, dosboxConf: String, fileName: String, bank: SoundFontStore.Bank?, maxBytes: Long,
@@ -350,7 +442,7 @@ internal class SessionBundleStaging(private val directory: File) {
             throw if (error is IOException) error else IOException("Could not stage the session bundle.", error)
         }
         directory.listFiles()?.forEach { file ->
-            if (file.name != target.name && !file.delete()) {
+            if (file != target && !file.deleteRecursively()) {
                 file.deleteOnExit()
             }
         }

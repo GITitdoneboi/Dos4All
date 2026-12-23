@@ -1812,3 +1812,41 @@ body.game-paused #player-toolbar #pause-button {
   background-color: #161305 !important;
   color: var(--dos-warning) !important;
 }
+
+/* DOS-style loading meter: recessed track, stepped frame and segmented gradient fill. */
+#loading-bar {
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 18px !important;
+  min-height: 18px !important;
+  padding: 2px !important;
+  border: 2px solid var(--dos-border, #3d586f) !important;
+  border-radius: 0 !important;
+  background: #080f1b !important;
+  color: var(--dos-accent, #75d6c1) !important;
+  accent-color: var(--dos-accent, #75d6c1) !important;
+  box-shadow: inset 0 0 0 1px #030812, 0 1px 0 rgba(255,255,255,.05) !important;
+  image-rendering: pixelated;
+  overflow: hidden;
+}
+#loading-bar::-webkit-progress-bar {
+  background: #080f1b !important;
+  border-radius: 0 !important;
+}
+#loading-bar::-webkit-progress-value {
+  border-radius: 0 !important;
+  background-color: #27b9a2 !important;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(4,20,32,.22) 0 3px, transparent 3px 12px),
+    linear-gradient(90deg, #1769b2 0%, #248ed0 32%, #36c9bd 72%, #9be8a4 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(0,0,0,.22) !important;
+}
+#loading-bar::-moz-progress-bar {
+  border-radius: 0 !important;
+  background-color: #27b9a2 !important;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(4,20,32,.22) 0 3px, transparent 3px 12px),
+    linear-gradient(90deg, #1769b2 0%, #248ed0 32%, #36c9bd 72%, #9be8a4 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(0,0,0,.22) !important;
+}

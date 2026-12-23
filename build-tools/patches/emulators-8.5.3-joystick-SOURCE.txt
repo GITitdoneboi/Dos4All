@@ -18,3 +18,6 @@ joystick implementation or alter DOSBox's guest-side 0x201 interface.
 The corresponding source remains available in the pinned upstream repository.
 The patch is applied during Build-EmulatorsAudio.ps1 and the generated
 runtime includes this source notice and patch.
+
+
+The worker protocol also mounts large local bundle files through Emscripten WORKERFS. The file-backed entries are supplied by the js-dos large-file manifest and remain read-only, avoiding whole-image WebAssembly allocations.

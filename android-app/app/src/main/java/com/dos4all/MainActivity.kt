@@ -4903,7 +4903,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         prepareLocalLaunch(game.id, game.title, file) { playGameReady(game) }
     }
 
-    private fun prepareLocalLaunch(id: String, title: String, file: File, ready: () -> Unit) {
+    private fun prepareLocalLaunch(id: String, title: String, file: File, prepare: () -> Unit = {}, ready: () -> Unit) {
         providerLaunchQueue.clear()
         val generation = ++hostedLoadGeneration
         stagedLocalUrl = null
@@ -4913,6 +4913,7 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
         showPlayerLoading(title, "Preparing game…")
         Thread({
             try {
+                prepare()
                 val staging = SessionBundleStaging(sessionDirectory)
                 val configuration = staging.readConfiguration(file)
                 val explicitBank = soundFonts.get(id).takeIf { SoundFontConfiguration.requestsMidiBank(configuration) }
@@ -5762,24 +5763,16 @@ class MainActivity : Activity(), InputManager.InputDeviceListener {
 
     private fun playInstalled(selected: InstalledGame) {
         if (soundFontImportBusy()) return
-        val game = try {
+        if (!installedInstaller.isComplete(selected)) {
+            showError("Incomplete install", IllegalStateException(selected.title + " is missing its files."))
+            return
+        }
+        prepareLocalLaunch(selected.id, selected.title, File(installedDirectory, selected.fileName), prepare = {
             installedInstaller.prepareForLaunch(selected).also {
-                if (it != selected) Log.i("Dos4All", "Updated generated Archive startup for ${it.id}")
+                if (it != selected) Log.i("Dos4All", "Updated generated Archive startup for " + it.id)
             }
-        } catch (error: IOException) {
-            showError("Could not prepare ${selected.title}", error)
-            return
-        }
-        if (!installedInstaller.isComplete(game)) {
-            showError(
-                "Incomplete install",
-                IllegalStateException("${game.title} is missing its files. Remove it and save it again. Saved game files were not deleted.")
-            )
-            return
-        }
-        prepareLocalLaunch(game.id, game.title, File(installedDirectory, game.fileName)) { playInstalledReady(game) }
+        }) { playInstalledReady(selected) }
     }
-
     private fun playInstalledReady(game: InstalledGame) {
         providerLaunchQueue.clear()
         try {

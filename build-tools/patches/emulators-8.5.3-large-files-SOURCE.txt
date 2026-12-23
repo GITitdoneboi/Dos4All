@@ -1,0 +1,7 @@
+Dos4All file-backed large bundle support for the pinned js-dos emulators 8.5.3 source.
+
+This patch links Emscripten WORKERFS into the WebAssembly runtime. The worker-side asynchronous mount implementation is part of the updated worker-protocol.cpp diff in emulators-8.5.3-joystick.patch, because that source file is also modified by the existing joystick integration.
+
+Large read-only bundle entries are fetched as Blob objects and exposed through WORKERFS, allowing DOSBox-X to seek and read them without allocating one contiguous WebAssembly buffer.
+
+The save packer excludes the private .dos4all-large WORKERFS backing tree and skips original-path symlinks targeting that tree. This prevents read-only CD/DVD image payloads from being copied into incremental or full game-save archives.

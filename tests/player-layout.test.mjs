@@ -274,22 +274,16 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
     }
     const close = await evaluate(`(async () => {
       const originalSave = layoutPlayer.save;
-      layoutPlayer.save = () => new Promise((resolve,reject) => { window.rejectLayoutSave = reject; });
-      const first = Dos4AllPlayer.closeGame();
-      await new Promise(resolve => setTimeout(resolve,0));
-      const blockedWhileSaving = document.getElementById("close-game-button").disabled && libraryReturns === 0;
+      layoutPlayer.save = () => new Promise(() => {});
+      const started = performance.now();
       await Dos4AllPlayer.closeGame();
-      rejectLayoutSave(Error("Synthetic save failure"));
-      await first;
-      const stayedOnFailure = libraryReturns === 0 && !document.getElementById("pause-menu").hidden &&
-        document.getElementById("save-status").textContent === "Synthetic save failure" &&
-        !document.getElementById("close-game-button").disabled;
+      const elapsed = performance.now() - started;
+      const returnedImmediately = libraryReturns === 1;
       layoutPlayer.save = originalSave;
-      await Dos4AllPlayer.closeGame();
-      return {blockedWhileSaving,stayedOnFailure,libraryReturns};
+      return {returnedImmediately, elapsed};
     })()`);
-    assert.deepEqual(close, { blockedWhileSaving:true, stayedOnFailure:true, libraryReturns:1 },
-      "Close game waits for saves and does not leave on a save failure");
+    assert.equal(close.returnedImmediately, true, "Close game returns to the library without waiting for a pending save");
+    assert.ok(close.elapsed < 1000, `Close game completes within one second (actual ${close.elapsed.toFixed(1)}ms)`);
     await evaluate(`(async () => {
       const badBundle = await emulators.bundleUpdateConfig(layoutFixtureBundle, {
         dosboxConf: "[midi]\\nmpu401=uart\\nmididevice=mt32\\n[autoexec]\\necho MT-32 regression fixture",

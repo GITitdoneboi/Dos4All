@@ -1090,6 +1090,12 @@ async function launch(bundleUrl, gameId, title) {
   timingOrigin = performance.now();
   showLoading(title || "DOS game", "Preparing game files…");
   if (!(await stop(true))) return;
+  // The player WebView is reused between games, so clear the previous
+  // game's in-progress close state before exposing the next game.
+  closingGame = false;
+  const closeButton = document.getElementById("close-game-button");
+  closeButton.disabled = false;
+  closeButton.textContent = "Close game";
   const generation = launchGeneration;
   if (typeof window.Dos !== "function") {
     throw new Error("The packaged js-dos runtime is unavailable.");

@@ -314,6 +314,9 @@ test("landscape controls and pause menu fit, and closing waits for a successful 
     assert.equal(failure.unobscured, true, "runtime panels do not obscure the error or recovery instructions");
     assert.match(failure.message, /MT-32: control ROM is missing or unreadable/);
     assert.match(failure.message, /Menu > Settings/);
+    const closeStateAfterNewLaunch = await evaluate("(() => { const button = document.getElementById('close-game-button'); return {text:button.textContent, disabled:button.disabled}; })()");
+    assert.deepEqual(closeStateAfterNewLaunch, {text:"Close game", disabled:false},
+      "a new game launch resets the previous game's pending close state");
     await screenshot("landscape-startup-error");
     await evaluate("Dos4AllPlayer.setPaused(true); Dos4AllPlayer.openSettings();");
     assert.equal(await evaluate("settingsRequests"), 5, "Settings remains available after startup failure");

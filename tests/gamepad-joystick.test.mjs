@@ -72,13 +72,14 @@ test("toolbar button is adjacent to Mouse and the worker reaches DOSBox joystick
   const toolbar = html.slice(html.indexOf('<header id="player-toolbar">'), html.indexOf("</header>"));
   assert.ok(toolbar.indexOf('id="pointer-button"') < toolbar.indexOf('id="joystick-button"'));
   assert.match(toolbar, /id="pointer-button"[^>]*cycleMouseMode\(\)">Mouse OFF<\/button>/);
-  assert.doesNotMatch(toolbar, /mouse-click-button|mouse-left-button|mouse-right-button/);
+  assert.match(toolbar, /id="mouse-click-button"[^>]*toggleMouseClick\(\)[^>]*hidden>Click: Left<\/button>/);
+  assert.doesNotMatch(toolbar, /mouse-left-button|mouse-right-button/);
   assert.match(toolbar, /id="joystick-button"[^>]*aria-pressed="false"/);
 
   const player = await readFile(
     new URL("../android-app/app/src/main/assets/player/player.js", import.meta.url), "utf8"
   );
-  assert.match(player, /let touchMouseButton = 1/);
+  assert.match(player, /let touchMouseButton = 0/);
   assert.match(player, /sendBackendEvent\(event\)/);
   assert.match(player, /dosJoystick\.setAxes\(lx, ly\)/);
   assert.match(player, /if \(!commandInterface\) \{/);

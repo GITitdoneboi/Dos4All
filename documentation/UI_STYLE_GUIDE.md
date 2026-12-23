@@ -176,3 +176,11 @@ This is an audit list of opaque `0xFFRRGGBB` literals, including palette tokens,
 This is an audit list of six-digit CSS hex colours. Runtime-injected semantic variables take precedence for theme-dependent colours.
 
 `#002126`, `#030812`, `#030918`, `#061027`, `#06143B`, `#07112D`, `#07112D`, `#071326`, `#07152F`, `#080F1B`, `#08152E`, `#0B1220`, `#0B1718`, `#10DDE8`, `#11151C`, `#11161D`, `#111D2D`, `#111E3A`, `#142B55`, `#151C25`, `#161305`, `#171300`, `#171303`, `#1769B2`, `#193769`, `#1B2EAA`, `#1C080B`, `#1C232D`, `#202B38`, `#211A08`, `#24152B`, `#244B83`, `#248ED0`, `#27313E`, `#27B9A2`, `#302708`, `#31496F`, `#35404D`, `#36C9BD`, `#3D586F`, `#425365`, `#4C83FF`, `#592A32`, `#667780`, `#6AA0FF`, `#725600`, `#75D6C1`, `#8092B1`, `#9BE8A4`, `#A8BEDB`, `#AAB3C1`, `#B88E44`, `#B9822D`, `#BF7A82`, `#CBD4DF`, `#F2F5F8`, `#F4E3A8`, `#F4F6FA`, `#F4F6FF`, `#FF8997`, `#FFB8BF`, `#FFC0C7`, `#FFD21F`, `#FFE16A`
+
+## 7. Catalogue filter controls
+
+- The DOS launcher Filter Catalogue dialog uses stacked section labels at 13sp monospace bold in the palette muted colour. Spinner controls are 44dp high and use the current dialog context, field surface and border palette.
+- Filter order: Genre, Publisher, Year Range, Compatibility. Publisher and genre are eXoDOS metadata filters; they are disabled with an explicit source/data-unavailable message where metadata is not available.
+- Publisher options are distinct, case-insensitive de-duplicated names sorted alphabetically. Selection composes with search, genre, year and compatibility/favourites; Clear resets every filter.
+- RGB Classic and eXoDOS catalogue lists use 60-item initial pages and incremental append controls; new pages retain selection and scroll position.
+- Publisher is source metadata, not a guessed value from game titles. Missing/blank publishers remain unclassified and do not match a selected publisher.

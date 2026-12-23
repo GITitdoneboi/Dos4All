@@ -70,9 +70,9 @@ apply.
 
 ### Install
 
-Download the published **Dos4All 1.1.1** APK from [GitHub Releases](https://github.com/GITitdoneboi/Dos4All/releases/tag/v1.1.1). The published release requires Android 8.0 (API 26) or newer. Its APK SHA-256 is:
+Download the published **Dos4All 1.1.2** APK from [GitHub Releases](https://github.com/GITitdoneboi/Dos4All/releases/tag/v1.1.2). The published release requires Android 8.0 (API 26) or newer. Its APK SHA-256 is:
 
-`3f17228c649a5db6a85fb903c19969031d1a0b5155b80db1b6de969378b6e9b5`
+`3bf10ac4e3027d54de959b4171cd9a010c74fed914ed03a9a8b95c4365c4cbbf`
 
 The documented source build workflow produces a **debug APK** for development
 and testing. A release build from the Gradle project is unsigned and must be

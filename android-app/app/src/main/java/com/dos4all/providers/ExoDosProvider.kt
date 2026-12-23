@@ -170,29 +170,34 @@ internal class ExoDosProvider(private val cacheDir: File) {
     @Volatile private var cachedGameDetailsSha1: String? = null
     private val gameDetailsLock = Any()
 
-    fun fetchDetails(entry: ExoDosEntry): ExoDosArtwork.GameDetails? = synchronized(gameDetailsLock) {
-        val archive = index().artworkArchive ?: return@synchronized null
-        val details = if (cachedGameDetailsSha1 == archive.sha1) cachedGameDetails else null
-        val parsed = details ?: run {
-            val file = File(cacheDir, "exodos-game-details-" + archive.sha1 + ".xml")
-            if (!file.isFile || file.length() !in 1L..(48L * 1024 * 1024)) {
-                val download = fetchArtworkMember(memberUrl(archive, "xml/all/MS-DOS.xml"), 48 * 1024 * 1024)
-                    ?: throw IOException("The eXoDOS game description catalogue is unavailable.")
-                val temporary = File.createTempFile("exodos-game-details-", ".part", cacheDir)
-                try {
-                    temporary.writeBytes(download.bytes)
-                    moveIntoPlace(temporary, file)
-                } finally {
-                    if (temporary.exists() && !temporary.delete()) throw IOException("Could not remove temporary eXoDOS descriptions.")
+    fun fetchDetailsIndex(): Map<String, ExoDosArtwork.GameDetails> = synchronized(gameDetailsLock) {
+        val archive = index().artworkArchive ?: return@synchronized emptyMap()
+        if (cachedGameDetailsSha1 == archive.sha1) {
+            cachedGameDetails?.let { return@synchronized it }
+        }
+        val file = File(cacheDir, "exodos-game-details-" + archive.sha1 + ".xml")
+        if (!file.isFile || file.length() !in 1L..(48L * 1024 * 1024)) {
+            val download = fetchArtworkMember(memberUrl(archive, "xml/all/MS-DOS.xml"), 48 * 1024 * 1024)
+                ?: throw IOException("The eXoDOS game description catalogue is unavailable.")
+            val temporary = File.createTempFile("exodos-game-details-", ".part", cacheDir)
+            try {
+                temporary.writeBytes(download.bytes)
+                moveIntoPlace(temporary, file)
+            } finally {
+                if (temporary.exists() && !temporary.delete()) {
+                    throw IOException("Could not remove temporary eXoDOS descriptions.")
                 }
             }
-            ExoDosArtwork.details(file.readBytes()).also {
-                cachedGameDetails = it
-                cachedGameDetailsSha1 = archive.sha1
-            }
         }
+        ExoDosArtwork.details(file.readBytes()).also {
+            cachedGameDetails = it
+            cachedGameDetailsSha1 = archive.sha1
+        }
+    }
+
+    fun fetchDetails(entry: ExoDosEntry): ExoDosArtwork.GameDetails? {
         val key = entry.fileName.substringAfterLast('/').removeSuffix(".zip").lowercase()
-        parsed[key]
+        return fetchDetailsIndex()[key]
     }
 
     fun fetchArtwork(id: String): ThumbnailDownload? {

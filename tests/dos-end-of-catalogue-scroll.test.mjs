@@ -16,14 +16,14 @@ function section(start, end) {
 
 test("table and grid artwork scans binary-search the visible row range", () => {
   const scan = section("private fun loadVisibleThumbnailsNow()", "private fun releaseOffscreenThumbnail(");
-  assert.match(scan, /localGamesScroll\.scrollY - margin - dp\(240\)/);
-  assert.match(scan, /val scanBottom = localGamesScroll\.scrollY \+ localGamesScroll\.height \+ margin/);
-  assert.match(scan, /while \(low < high\)[\s\S]*val child = localGames\.getChildAt\(middle\)[\s\S]*child\.top < scanTop/);
-  assert.match(scan, /val endExclusive = if \(boundsReady\) low else childCount/);
-  assert.match(scan, /for \(i in first until endExclusive\)/);
-  assert.doesNotMatch(scan, /for \(i in 0 until localGames\.childCount\)/);
-  assert.match(scan, /val nearViewport = top \+ child\.height >= viewport\.top - margin/);
-  assert.match(scan, /if \(!nearViewport\) \{\s*releaseOffscreenThumbnail/);
+  assert.match(scan, /::localGames\.isInitialized && ::localGamesScroll\.isInitialized/);
+  assert.match(scan, /visibleGridChildRange\(grid, viewport, margin\)/);
+  assert.match(scan, /visibleGridChildRange\(localGames, viewport, margin \+ dp\(240\)\)/);
+  assert.match(scan, /activeArtworkTargets/);
+  assert.doesNotMatch(scan, /for \(i in 0 until (?:grid|localGames)\.childCount\)/);
+  const range = section("private fun visibleGridChildRange(", "private fun loadVisibleThumbnailsNow()");
+  assert.match(range, /while \(low < high\)/);
+  assert.match(range, /grid\.getChildAt\(middle\)\.top/);
 });
 
 test("Load More appends the next eXoDOS page in both table and grid layouts", () => {
@@ -50,4 +50,26 @@ test("slow local thumbnail scans report bounded child visits", () => {
   assert.match(scan, /localRowsVisited\+\+/);
   assert.match(scan, /thumbnail scan elapsed=/);
   assert.match(scan, /localChildrenVisited=\$localRowsVisited/);
+});
+
+
+test("RGB Classic Games renders and appends in 60-item pages in both layouts", () => {
+  const refresh = section("private fun refreshLibraryContent()", "private fun retroGridParams(");
+  assert.match(refresh, /val retroClassicVisibleGames = retroClassicGames\.take\(retroClassicShown\)/);
+  assert.match(refresh, /retroClassicVisibleGames\.forEachIndexed/);
+  assert.match(refresh, /retroClassicVisibleGames\.size < retroClassicGames\.size/);
+  assert.match(refresh, /addClassicLoadMoreButton/);
+  const append = section("private fun appendMoreClassicGames()", "private fun retroGridParams(");
+  assert.match(append, /val first = retroClassicShown/);
+  assert.match(append, /val end = minOf\(first \+ 60, entries\.size\)/);
+  assert.match(append, /if \(!dosGridView\)[\s\S]*dosClassicCatalogueRow/);
+  assert.match(append, /else[\s\S]*dosClassicCatalogueCard/);
+  assert.match(append, /RGB incremental append added=/);
+});
+
+test("D-pad navigation extends RGB by appending the next page without a full refresh", () => {
+  const move = section("private fun moveDosCatalogueSelection(", "override fun dispatchKeyEvent(");
+  assert.match(move, /"RGB" -> targetIndex >= retroClassicShown/);
+  assert.match(move, /if \(dosCatalogSource == "RGB"\) \{[\s\S]*appendMoreClassicGames\(\)/);
+  assert.match(move, /scheduleDosCatalogueNavigationDetailsRefresh\(\)/);
 });

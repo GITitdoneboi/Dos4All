@@ -64,7 +64,7 @@ test('all native alert and catalogue menus use the shared DOS dialog theme', () 
   assert.equal((source.match(/AlertDialog\.Builder\(this(?:@MainActivity)?\)/g) || []).length, 1, 'only the non-DOS branch of the shared factory may use the default builder');
   assert.match(source, /dosDialogContext\(\), android\.R\.layout\.simple_spinner_dropdown_item/);
   assert.match(source, /val loadingBar = dosLoadingProgressBar\(\)\.apply \{ isIndeterminate = true \}/);
-  assert.match(source, /setTitle\("Loading genres"\)/);
+  assert.match(source, /setTitle\("Loading catalogue metadata"\)/);
   assert.doesNotMatch(source, /android\.app\.ProgressDialog/);
   assert.match(styles, /name="DosDialogTheme"/);
   assert.match(styles, /#10DDE8/);

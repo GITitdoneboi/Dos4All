@@ -1,3 +1,12 @@
+
+## 1.1.2 (2026-12-23)
+
+- Add a publisher filter alongside genre, year and compatibility for the eXoDOS catalogue. Publisher options are sourced from the shared description archive, deduplicated and sorted, and compose with all existing filters.
+- Load and parse the eXoDOS description index once to produce both publisher and genre maps instead of performing one metadata lookup per game.
+- Move RGB Classic catalogue filtering, favourites/compatibility/year predicates and sorting to the background catalogue worker.
+- Guard thumbnail scans against an uninitialised local scroll view and callbacks arriving during Activity teardown.
+- Binary-search the visible child range for classic, archive, eXoDOS and local artwork grids; track only near-viewport image targets and release provider thumbnails as they leave the range.
+
 # Changelog
 
 ## 1.1.1 (2026-12-23)

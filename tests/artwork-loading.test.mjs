@@ -18,15 +18,16 @@ test("DOS list rows stay text-only and carry invisible artwork prefetch targets"
   assert.doesNotMatch(activity, /dosArtworkThumbnail/);
 });
 
-test("DOS list mode prefetches visible rows and rescans as the list scrolls", () => {
+test("DOS list and grid modes prefetch only visible rows and safely handle early scroll callbacks", () => {
   const scannerStart = activity.indexOf("private fun loadVisibleThumbnailsNow()");
   const scannerEnd = activity.indexOf("private fun releaseOffscreenThumbnail", scannerStart);
   assert.ok(scannerStart >= 0 && scannerEnd > scannerStart);
   const scanner = activity.slice(scannerStart, scannerEnd);
-  assert.match(scanner, /val scanTop = \(localGamesScroll\.scrollY - margin - dp\(240\)\)/);
-  assert.match(scanner, /for \(i in first until endExclusive\)/);
-  assert.match(scanner, /if \(usesDosGameLauncher\(\) && !dosGridView\) \{[\s\S]*?image = child\.getChildAt\(child\.childCount - 1\) as\? ImageView/);
-  assert.match(scanner, /val artwork = child\.getChildAt\(0\) as\? FrameLayout/);
+  assert.match(scanner, /::localGames\.isInitialized && ::localGamesScroll\.isInitialized/);
+  assert.match(scanner, /visibleGridChildRange\(localGames, viewport, margin \+ dp\(240\)\)/);
+  assert.match(scanner, /activeArtworkTargets/);
+  assert.match(scanner, /for \(i in visibleGridChildRange\(grid, viewport, margin\)\)/);
+  assert.match(activity, /private fun visibleGridChildRange\(/);
   assert.match(scanner, /if \(!nearViewport\) \{\s*releaseOffscreenThumbnail/);
   assert.match(scanner, /loadThumbnail\(pending\.url, image, fallback, pending\.retriesRemaining, priority\)/);
   assert.match(scanner, /loadImportedArtwork\(pending\.game, image, fallback\)/);
